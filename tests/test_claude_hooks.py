@@ -226,6 +226,28 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git push", branch="dev-claude/topic", config=config_of(
             {"push.default": ["upstream", "current"], "branch.dev-claude/topic.merge": ["refs/heads/main"]})))
 
+    def test_powershell_paths_and_unresolved_destinations(self):
+        self.assertEqual(list(command_guard.segments("git -C C:\\work\\repo push origin HEAD", "powershell")),
+                         [["git", "-C", "C:\\work\\repo", "push", "origin", "HEAD"]])
+        self.assertEqual(command_guard.substitutions("echo `git push origin main`", "powershell"), [])
+        self.assertEqual(command_guard.verdict("cd C:\\work\\repo; git switch main; git push origin HEAD",
+                                               config=no_config, shell="powershell"), command_guard.REASONS["main"])
+        self.assertIsNone(command_guard.verdict('git commit -m "line one`nline two"', config=no_config,
+                                                shell="powershell"))
+        missing = str(Path(tempfile.gettempdir()) / "no-such-checkout-for-guard-tests")
+        for command in ("git push origin HEAD", "git push", f"git -C {missing} push origin HEAD"):
+            with self.subTest(command=command):
+                self.assertEqual(command_guard.verdict(command, cwd=missing, config=no_config),
+                                 command_guard.REASONS["unresolved"])
+        with mock.patch.object(command_guard, "current_branch", return_value=None):
+            self.assertEqual(command_guard.verdict("git push origin HEAD", config=no_config),
+                             command_guard.REASONS["unresolved"])
+
+    def test_detached_head_is_not_a_branch(self):
+        detached = subprocess.CompletedProcess([], 0, stdout="HEAD\n", stderr="")
+        with mock.patch.object(command_guard.subprocess, "run", return_value=detached):
+            self.assertIsNone(command_guard.current_branch("."))
+
     def test_command_scoped_and_environment_configuration_is_honoured(self):
         self.assert_blocked(["git -c remote.origin.push=HEAD:main push", "git -c push.default=upstream push"], "main",
                             config=config_of({"branch.dev-claude/topic.merge": ["refs/heads/main"]}))
@@ -332,6 +354,8 @@ class CommandGuardTests(unittest.TestCase):
         self.assertEqual(run(b"\xff\xfe").returncode, 2)
         self.assertEqual(run({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}).returncode, 2)
         self.assertEqual(run({"tool_name": "mcp__github__get_pull_request", "tool_input": {}}).returncode, 0)
+        windows = run({"tool_name": "PowerShell", "tool_input": {"command": "git -C C:\\work\\roads-of-jade push origin HEAD"}})
+        self.assertEqual(windows.returncode, 2)
 
 
 if __name__ == "__main__":

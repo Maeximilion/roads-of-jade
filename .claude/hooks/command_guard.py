@@ -49,6 +49,8 @@ REASONS = {
                "git push origin <branch>.",
     "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables, which the guard cannot "
                 "read. Name source and destination explicitly: git push origin <branch>:<branch>.",
+    "unresolved": "Blocked: the guard could not determine which branch this push updates (detached HEAD, a "
+                  "missing checkout or an unreadable path). Name it explicitly: git push origin <branch>:<branch>.",
     "unparsed": "Blocked: the command guard could not parse a command that mentions push or merge. Split it into "
                 "simpler commands, or write long text to a file first.",
     "input": "Blocked: the command guard could not read its input as UTF-8 JSON.",
@@ -68,8 +70,13 @@ def strip_heredocs(text):
     return "\n".join(kept)
 
 
-def segments(command):
-    text = strip_heredocs(command.replace("\r\n", "\n").replace("\\\n", " "))
+def segments(command, shell="bash"):
+    text = strip_heredocs(command.replace("\r\n", "\n"))
+    if shell == "powershell":
+        # PowerShell has no backslash escapes: keep Windows paths such as C:\work\repo intact.
+        text = text.replace("\\", "\\\\")
+    else:
+        text = text.replace("\\\n", " ")
     lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     current = []
@@ -229,6 +236,8 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
     destinations = [destination.removeprefix("refs/heads/") for destination in destinations]
     if "main" in destinations:
         return REASONS["main"]
+    if any(not destination for destination in destinations):
+        return REASONS["unresolved"]
     if force:
         return REASONS["force"]
     if lease and not all(OWN_BRANCH.match(destination) for destination in destinations):
@@ -303,10 +312,11 @@ def current_branch(directory):
                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
-    return result.stdout.strip() if result.returncode == 0 else None
+    name = result.stdout.strip() if result.returncode == 0 else ""
+    return name if name and name != "HEAD" else None  # "HEAD" means detached: no branch to resolve
 
 
-def substitutions(command):
+def substitutions(command, shell="bash"):
     """Texts of command substitutions (backticks and $(...)) outside single quotes."""
     found, index, quote = [], 0, None
     while index < len(command):
@@ -317,9 +327,9 @@ def substitutions(command):
             quote = "'"
         elif char == '"':
             quote = None if quote == '"' else '"'
-        elif char == "\\":
+        elif char == "\\" and shell != "powershell":
             index += 1
-        elif char == "`":
+        elif char == "`" and shell != "powershell":  # in PowerShell the backtick is the escape character
             end = command.find("`", index + 1)
             if end == -1:
                 break
@@ -351,16 +361,16 @@ def git_config(directory):
     return read
 
 
-def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None):
+def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None, shell="bash"):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
-        for inner in substitutions(strip_heredocs(command)):
-            reason = verdict(inner, cwd, branch, config, depth + 1)
+        for inner in substitutions(strip_heredocs(command), shell):
+            reason = verdict(inner, cwd, branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
     try:
-        parsed = list(segments(command))
+        parsed = list(segments(command, shell))
     except ValueError:
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
     here = cwd
@@ -401,7 +411,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             for index, arg in enumerate(args[:-1]):
                 if arg.lower() in SHELL_COMMAND_FLAGS:
                     # The nested shell starts where this command has moved to, with the same switches.
-                    reason = verdict(args[index + 1], here, branch, config, depth + 1, simulated)
+                    nested = "powershell" if word in ("pwsh", "powershell") else "bash"
+                    reason = verdict(args[index + 1], here, branch, config, depth + 1, simulated, nested)
                     if reason:
                         return reason
                     break
@@ -419,7 +430,7 @@ def main():
     if tool.startswith("mcp__"):
         reason = REASONS["merge"] if MERGE_TOOL.search(tool) else None
     else:
-        reason = verdict(command, cwd=event.get("cwd"))
+        reason = verdict(command, cwd=event.get("cwd"), shell="powershell" if tool == "PowerShell" else "bash")
     if reason:
         print(reason, file=sys.stderr)
         return 2
