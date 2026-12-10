@@ -9,6 +9,7 @@ Handover: Roads of Jade
 Route: claude-opus-5-5 high (automation and hooks guard authority and money; content design)
 Package: none (repository tooling and design: PR #150), then G03 packages
 Branch: ccr-12800635-0v6z0q at 2f9b9e3, PR #150 (open); handover on the draft PR of branch claude/handover-2026-12-10
+Work branch: ccr-12800635-0v6z0q (the head of PR #150). Get it with "git fetch origin" and "git switch ccr-12800635-0v6z0q" (tracks origin/ccr-12800635-0v6z0q). Commit and push only there, plain push, never force. Read claude/handover-2026-12-10 but never commit on it. Work after #150 has merged starts on a new dev-claude/<topic> branch from origin/main.
 Gate state: running G03 (PR #151 merged 2026-12-10, eligible MMO-G03-01 to MMO-G03-07)
 Done: Claude Code setup, design and exception lanes, acceptance-starts-next-gate, content research parts 1 to 3, G03 activation; 170 tests and source_check pass on 2f9b9e3; every Codex and Graphify thread on #150 resolved
 Open: 1. fix the confirmed bypass-hunt findings on #150 (high first), 2. implement the owner's merge rule (Claude merges clean PRs), 3. /ponytail-review of the #150 diff, 4. owner bypass-merges #150, 5. content topics and G03 packages
@@ -23,6 +24,15 @@ Do not: expect policy-check to pass on #150 before it lands (the base gate.py la
 - **PR #151** merged by the owner at 21:54 UTC: `governance/gates.json` on `main` is `running`, `active_gate` G03, eligible MMO-G03-01 to MMO-G03-07.
 - **Ruleset "Protect main"** (read 2026-12-10): pull request required, merge commits only, review threads must be resolved, required checks `policy-check` and `automation-tests` with strict up-to-date branches, no bypass actors. Branches are deleted after merge.
 - **German catalog page** for the owner: a private claude.ai artifact the owner has the link to; it mirrors `docs/content-research.md` in German. The German sources stayed in the cloud session; the repository holds the English text only (`CLAUDE.md`: everything written to the repository is English).
+
+## Branches
+
+| Branch | Role | What to do |
+|---|---|---|
+| `ccr-12800635-0v6z0q` | Head of PR #150; the cloud session's branch | The local session's work branch until #150 merges: `git fetch origin`, `git switch ccr-12800635-0v6z0q` (creates a local branch that tracks `origin/ccr-12800635-0v6z0q`), then commit and push there with a plain `git push`. Never force-push it once the owner starts the bypass merge. If a push is rejected because the remote moved, `git fetch origin ccr-12800635-0v6z0q` and `git merge --no-edit FETCH_HEAD`, then push again. |
+| `claude/handover-2026-12-10` | Head of draft PR #152 | Read only: `git show origin/claude/handover-2026-12-10:docs/handover/<file>`. Close #152 once the work is taken over. |
+| `main` | Protected; G03 running since #151 | Never commit or push on it. Keep the local `main` fast-forwarded (`AGENTS.md`). |
+| `dev-claude/<topic>` | New work after #150 has merged | Branch from current `origin/main` (`CONTRIBUTING.md`), one package or design topic per branch and PR, for example `dev-claude/g03-01-...` for `/task MMO-G03-01` or `dev-claude/content-estates` for the next content topic. GitHub deletes `ccr-12800635-0v6z0q` after #150 merges. |
 
 ## Owner decisions and instructions from this session
 
