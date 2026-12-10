@@ -365,6 +365,12 @@ class CommandGuardTests(unittest.TestCase):
             "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/12/merge",
             "gh -R org/repo pr merge 5", "gh --repo org/repo pr merge 5 --squash",
             "gh pr -R o/r merge 5", "gh pr --repo=o/r merge 5 --squash", "gh pr --repo o/r merge 5", "gh pr -Ro/r merge 5",
+            "curl -sX PUT https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl -sXPUT https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl -fsSLX PUT https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl -sX POST https://api.github.com/repos/o/r/merges",
+            "curl -T body.json https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl --upload-file body.json https://api.github.com/repos/o/r/pulls/5/merge",
         ], "merge")
 
     def test_blocks_pushes_to_main(self):
@@ -426,6 +432,7 @@ class CommandGuardTests(unittest.TestCase):
                         "git commit -m 'docs: never git push --force here'",
                         "git commit -F - <<'EOF'\nit's fine: never gh pr merge or git push origin main\nEOF",
                         "curl -x proxy:8080 https://api.github.com/repos/o/r/pulls/12",
+                        "curl -sH 'X-Test: PUT' https://api.github.com/repos/o/r/pulls/12/merge",
                         "echo \"it's", "python -m unittest discover -s tests -p 'test_*.py'"):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))

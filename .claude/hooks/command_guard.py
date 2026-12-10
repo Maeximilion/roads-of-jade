@@ -34,6 +34,7 @@ BRANCH_MERGE = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/merges/?(?:$|[?#])")
 MERGE_MUTATION = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|mergeBranch)\b")
 MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
+CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
 SHELL_COMMAND_FLAGS = {"-c", "-command", "-lc", "-ic"}
 CHECKED = {"git", "gh", "cd", "pushd", "set-location"} | HTTP_CLIENTS | SHELLS
@@ -369,8 +370,8 @@ def check_gh(args):
     return merge_request(method, [endpoint or ""], " ".join(args))
 
 
-def check_http(args):
-    method, has_body, urls = None, False, []
+def check_http(args, client="curl"):
+    method, has_body, upload, urls = None, False, False, []
     for index, arg in enumerate(args):
         lowered = arg.lower()
         following = args[index + 1] if index + 1 < len(args) else ""
@@ -382,9 +383,19 @@ def check_http(args):
             method = arg.split("=", 1)[1].upper()
         elif lowered in ("-d", "--data", "--data-raw", "--data-binary", "--json", "-body", "--post-data"):
             has_body = True
+        elif arg == "--upload-file":
+            upload = True
+        elif client == "curl" and arg.startswith("-") and not arg.startswith("--"):
+            # A short-option cluster such as -sX PUT or -fsSLXPUT: the first option that takes a value ends it.
+            for position, letter in enumerate(arg[1:], 1):
+                if letter in CURL_SHORT_OPTIONS_WITH_VALUE:
+                    if letter == "X":
+                        method = (arg[position + 1:] or following).upper()
+                    upload, has_body = upload or letter == "T", has_body or letter in "dF"
+                    break
         elif "://" in arg or arg.startswith("api.github.com"):
             urls.append(arg.split("api.github.com/", 1)[-1])
-    method = method or ("POST" if has_body else "GET")
+    method = method or ("PUT" if upload else "POST" if has_body else "GET")
     return merge_request(method, urls, " ".join(args))
 
 
@@ -505,7 +516,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             if reason:
                 return reason
         elif word in HTTP_CLIENTS:
-            reason = check_http(args)
+            reason = check_http(args, word)
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
