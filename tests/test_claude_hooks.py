@@ -201,6 +201,7 @@ class CommandGuardTests(unittest.TestCase):
             "git -C /home/user/roads-of-jade push origin main", "git -c push.default=current push origin main",
             'git push origin "main"', "git push origin 'HEAD:main'", "(git push origin main)",
             "git push \\\n  origin main", "git switch main && git push", "git checkout main; git push -u origin HEAD",
+            "git push --repo=origin main", "git push --repo origin main", "git push --repo=origin HEAD:main",
         ], "main")
         self.assert_blocked(["git push -u origin HEAD", "git push"], "main", branch="main")
 
@@ -216,6 +217,7 @@ class CommandGuardTests(unittest.TestCase):
 
     def test_lease_pushes_only_to_own_session_branches(self):
         self.assert_blocked(["git push --force-with-lease origin dev-codex/someone-else",
+                             "git push --repo=origin --force-with-lease dev-codex/someone-else",
                              "git push --force-with-lease origin topic"], "lease")
         for command in ("git push --force-with-lease origin ccr-12800635-0v6z0q",
                         "git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease"):

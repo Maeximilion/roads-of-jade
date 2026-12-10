@@ -117,7 +117,7 @@ def switched_branch(subcommand, args):
 
 
 def check_push(args, current):
-    force = lease = False
+    force = lease = repo_given = False
     positional = []
     index = 0
     while index < len(args):
@@ -133,7 +133,9 @@ def check_push(args, current):
                 lease = True
             elif name in ("--mirror", "--all", "--branches", "--delete", "--prune"):
                 return REASONS["bulk"]
-            elif name in PUSH_OPTIONS_WITH_VALUE and "=" not in arg:
+            if name == "--repo":
+                repo_given = True
+            if name in PUSH_OPTIONS_WITH_VALUE and "=" not in arg:
                 index += 1
         elif arg.startswith("-") and len(arg) > 1:
             if "f" in arg[1:]:
@@ -145,8 +147,10 @@ def check_push(args, current):
         else:
             positional.append(arg)
         index += 1
+    # With --repo the repository is not positional, so every positional argument is a refspec.
+    refspecs = positional if repo_given else positional[1:]
     destinations = []
-    for refspec in positional[1:]:
+    for refspec in refspecs:
         if refspec.startswith("+"):
             force, refspec = True, refspec[1:]
         if refspec.startswith(":"):
@@ -155,7 +159,7 @@ def check_push(args, current):
         if destination in ("HEAD", "@"):
             destination = current() or ""
         destinations.append(destination.removeprefix("refs/heads/"))
-    if not positional[1:]:
+    if not refspecs:
         destinations.append(current() or "")
     if "main" in destinations:
         return REASONS["main"]
