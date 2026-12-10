@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -242,6 +243,13 @@ class CommandGuardTests(unittest.TestCase):
             {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/main"]}))
         self.assert_blocked(["git push origin dev-claude/topic"], "main", config=config_of(
             {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/main"]}))
+        upstream_main = {"push.default": ["upstream"], "branch.dev-claude/topic.merge": ["refs/heads/main"]}
+        self.assert_blocked(["git push -u origin dev-claude/topic", "git push origin refs/heads/dev-claude/topic"], "main",
+                            config=config_of(upstream_main))
+        self.assert_blocked(["git -c push.default=tracking push origin dev-claude/topic"], "main", config=config_of(
+            {"branch.dev-claude/topic.merge": ["refs/heads/main"]}))
+        self.assertIsNone(command_guard.verdict("git push origin HEAD", branch="dev-claude/topic",
+                                                config=config_of(upstream_main)))
         self.assert_blocked(["git push"], "refspec", config=config_of({"push.default": ["matching"]}))
         self.assert_blocked(["git push"], "refspec", config=config_of({"remote.origin.push": ["refs/heads/*:refs/heads/*"]}))
         for values in ({}, {"push.default": ["simple"]}, {"push.default": ["upstream"],
@@ -261,14 +269,28 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git push", branch="dev-claude/topic", config=config_of(
             {"push.default": ["upstream", "current"], "branch.dev-claude/topic.merge": ["refs/heads/main"]})))
 
+    def test_combined_shell_flags_and_heredoc_scripts_are_checked(self):
+        self.assert_blocked(["bash -ec 'git fetch -q origin && git push origin HEAD:main'", "sh -xc 'git push origin main'",
+                             "bash -euxc 'git push origin main'", "bash <<'EOF'\nset -e\ngit push origin HEAD:main\nEOF",
+                             "sh -s <<EOF\ngit push origin HEAD:main\nEOF", "cd x && bash << EOF\ngit push origin main\nEOF"],
+                            "main")
+        for command in ("bash ./build.sh && cat <<'EOF'\ngit push origin main\nEOF", "bash --rcfile x -i",
+                        "python - <<'EOF'\nprint('git push origin main')\nEOF"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_powershell_paths_and_unresolved_destinations(self):
         self.assertEqual(list(command_guard.segments("git -C C:\\work\\repo push origin HEAD", "powershell")),
-                         [["git", "-C", "C:\\work\\repo", "push", "origin", "HEAD"]])
+                         [("", ["git", "-C", "C:\\work\\repo", "push", "origin", "HEAD"])])
         self.assertEqual(command_guard.substitutions("echo `git push origin main`", "powershell"), [])
         self.assertEqual(command_guard.verdict("cd C:\\work\\repo; git switch main; git push origin HEAD",
                                                config=no_config, shell="powershell"), command_guard.REASONS["main"])
         self.assertIsNone(command_guard.verdict('git commit -m "line one`nline two"', config=no_config,
                                                 shell="powershell"))
+        for command, reason in (("git push origin `\n HEAD:main", "main"), ("gh pr `\n merge 150", "merge")):
+            with self.subTest(command=command):
+                self.assertEqual(command_guard.verdict(command, config=no_config, shell="powershell"),
+                                 command_guard.REASONS[reason])
         missing = str(Path(tempfile.gettempdir()) / "no-such-checkout-for-guard-tests")
         for command in ("git push origin HEAD", "git push", f"git -C {missing} push origin HEAD"):
             with self.subTest(command=command):
@@ -296,6 +318,18 @@ class CommandGuardTests(unittest.TestCase):
         detached = subprocess.CompletedProcess([], 0, stdout="HEAD\n", stderr="")
         with mock.patch.object(command_guard.subprocess, "run", return_value=detached):
             self.assertIsNone(command_guard.current_branch("."))
+
+    def test_a_tag_named_main_does_not_hide_the_branch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder, check=True,
+                               capture_output=True)
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "start")
+            git("tag", "main")
+            self.assertEqual(command_guard.current_branch(folder), "main")
+            self.assertEqual(command_guard.verdict("git push origin HEAD", cwd=folder, config=no_config),
+                             command_guard.REASONS["main"])
 
     def test_wildcard_refspecs_are_refused(self):
         self.assert_blocked(["git push origin 'refs/heads/*:refs/heads/*'", "git push origin refs/heads/*:refs/heads/*",
@@ -348,7 +382,98 @@ class CommandGuardTests(unittest.TestCase):
             "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{pullRequestId:\"x\"}){clientMutationId}}'",
             "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/12/merge",
             "gh -R org/repo pr merge 5", "gh --repo org/repo pr merge 5 --squash",
+            "gh pr -R o/r merge 5", "gh pr --repo=o/r merge 5 --squash", "gh pr --repo o/r merge 5", "gh pr -Ro/r merge 5",
+            "curl -sX PUT https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl -sXPUT https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl -fsSLX PUT https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl -sX POST https://api.github.com/repos/o/r/merges",
+            "curl -T body.json https://api.github.com/repos/o/r/pulls/5/merge",
+            "curl --upload-file body.json https://api.github.com/repos/o/r/pulls/5/merge",
         ], "merge")
+
+    def test_merges_only_as_a_merge_commit_pinned_to_the_full_head(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        for command in (f"gh pr merge 12 --merge --match-head-commit {sha}",
+                        f"gh pr merge --match-head-commit {sha} 12 --merge",
+                        f"gh pr merge 12 --merge --match-head-commit={sha} --repo Maeximilion/roads-of-jade",
+                        f"gh -R o/r pr merge 12 --merge --match-head-commit {sha}",
+                        f"gh pr merge 12 -R o/r --match-head-commit {sha} --merge"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+                self.assertIsNone(command_guard.verdict(command, config=no_config, shell="powershell"))
+        self.assert_blocked([
+            f"gh pr merge 12 --squash --match-head-commit {sha}", f"gh pr merge 12 --rebase --match-head-commit {sha}",
+            f"gh pr merge 12 --merge --squash --match-head-commit {sha}", f"gh pr merge 12 -m --match-head-commit {sha}",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --admin", f"gh pr --admin merge 12 --merge --match-head-commit {sha}",
+            f"gh --admin pr merge 12 --merge --match-head-commit {sha}",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --auto", f"gh pr merge 12 --auto --merge",
+            "gh pr merge 12 --merge", f"gh pr merge 12 --merge --match-head-commit {sha[:7]}",
+            f"gh pr merge 12 --merge --match-head-commit {sha.upper()}", f"gh pr merge 12 --merge --match-head-commit {sha}0",
+            "gh pr merge 12 --merge --match-head-commit", "gh pr merge 12 --merge --match-head-commit $SHA",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --match-head-commit {sha}",
+            f"gh pr merge --merge --match-head-commit {sha}", f"gh pr merge topic --merge --match-head-commit {sha}",
+            f"gh pr merge 12 13 --merge --match-head-commit {sha}", f"gh pr merge $N --merge --match-head-commit {sha}",
+            f"gh pr merge 12 --merge=false --match-head-commit {sha}", f"gh pr merge 12 --merge --match-head-commit {sha} -d",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --disable-auto",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --",
+            f"echo --admin | xargs gh pr merge 12 --merge --match-head-commit {sha}",
+            f"gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=merge -f sha={sha}",
+        ], "merge")
+        self.assertEqual(command_guard.mcp_reason("mcp__github__merge_pull_request", {"sha": sha}),
+                         command_guard.REASONS["merge"])
+
+    def test_graphql_merges_in_heredocs_and_pipes(self):
+        mutation = 'mutation { mergePullRequest(input: {pullRequestId: "PR_x", mergeMethod: SQUASH}) { clientMutationId } }'
+        self.assert_blocked([f"gh api graphql -F query=@- <<'EOF'\n{mutation}\nEOF",
+                             "gh api graphql --input - <<EOF\n{\"query\": \"mutation { enablePullRequestAutoMerge(input: {}) "
+                             "{ clientMutationId } }\"}\nEOF",
+                             f"curl -X POST https://api.github.com/graphql -d @- <<EOF\n{mutation}\nEOF",
+                             f"echo '{mutation}' | gh api graphql -F query=@-"], "merge")
+        self.assertIsNone(command_guard.verdict("gh api graphql -F query=@- <<'EOF'\nquery { viewer { login } }\nEOF",
+                                                branch="dev-claude/topic", config=no_config))
+
+    def test_api_writes_to_main_are_pushes(self):
+        self.assert_blocked(["gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc -F force=true",
+                             "gh api -X DELETE repos/o/r/git/refs/heads/main",
+                             "curl -X PATCH https://api.github.com/repos/o/r/git/refs/heads/main -d '{\"sha\": \"abc\"}'",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=main -f message=x -f content=eA==",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f message=x -f content=eA==",
+                             "gh api -X DELETE repos/o/r/contents/docs/x.md -f message=x -f sha=abc",
+                             # A branch=<name> text outside gh's own fields names no branch.
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f message='bump branch=dev' -f content=eA==",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f message=x -f content=eA== # branch=dev",
+                             "cat <<EOF\n{\"branch\": \"dev\"}\nEOF\ngh api -X PUT repos/o/r/contents/docs/x.md -f message=x",
+                             "curl -X PUT https://api.github.com/repos/o/r/contents/x.md -d '{\"message\": \"'branch': dev\"}'",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev -f branch=main -f message=x",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -F branch=@name.txt -f message=x",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev --input - <<EOF\n{\"message\": \"x\"}\nEOF"],
+                            "main")
+        for command in ("gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev-claude/topic -f message=x -f content=eA==",
+                        "gh api -X PUT repos/o/r/contents/docs/x.md --raw-field=branch=dev-claude/topic -f message=x",
+                        "gh api -X PUT repos/o/r/contents/docs/x.md --input - <<EOF\n"
+                        "{\"branch\": \"dev-claude/topic\", \"message\": \"x\"}\nEOF",
+                        "curl -X PUT https://api.github.com/repos/o/r/contents/x.md -d '{\"branch\": \"dev-claude/topic\"}'",
+                        "gh api repos/o/r/git/refs/heads/main", "gh api repos/o/r/contents/docs/x.md",
+                        "gh api -X PATCH repos/o/r/git/refs/heads/dev-claude/topic -f sha=abc"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
+    def test_mcp_file_and_branch_writes_are_hooked_and_checked(self):
+        settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        matchers = [entry["matcher"] for entry in settings["hooks"]["PreToolUse"]]
+        for tool in ("mcp__github__push_files", "mcp__github__create_or_update_file", "mcp__github__delete_file",
+                     "mcp__github__create_branch", "mcp__github__merge_pull_request"):
+            with self.subTest(tool=tool):
+                self.assertTrue(any(re.fullmatch(matcher, tool) for matcher in matchers))
+        self.assertFalse(any(re.fullmatch(matcher, "mcp__github__get_file_contents") for matcher in matchers))
+        for tool, tool_input, blocked in (("mcp__github__push_files", {"branch": "main", "files": []}, True),
+                                          ("mcp__github__create_or_update_file", {"path": "x"}, True),
+                                          ("mcp__github__delete_file", {"branch": "refs/heads/main"}, True),
+                                          ("mcp__github__create_branch", {"branch": "main"}, True),
+                                          ("mcp__github__push_files", {"branch": "dev-claude/topic"}, False)):
+            with self.subTest(tool=tool, tool_input=tool_input):
+                self.assertEqual(command_guard.mcp_reason(tool, tool_input),
+                                 command_guard.REASONS["main"] if blocked else None)
 
     def test_blocks_pushes_to_main(self):
         self.assert_blocked([
@@ -369,11 +494,87 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git commit -m 'never run `git push origin main`'",
                                                 branch="dev-claude/topic", config=no_config))
 
+    def test_refspecs_from_substitutions_or_variables_are_unresolved(self):
+        self.assert_blocked(['git push -u origin "$(git branch --show-current)"',
+                             "git push -u origin $(git rev-parse --abbrev-ref HEAD)",
+                             "git push origin `git branch --show-current`", 'git push origin "$BRANCH"',
+                             "git push origin ${BRANCH}:${BRANCH}", "git push $REMOTE"], "unresolved", branch="main")
+
+    def test_redirections_are_not_arguments(self):
+        self.assert_blocked(["git push origin HEAD:main>/dev/null 2>&1", "git push origin main>push.log",
+                             "git push origin HEAD:main<in", "git push origin main 2>>err.log"], "main")
+        for command in ("git push --force-with-lease origin dev-claude/topic 2>&1", "git push -u origin HEAD >push.log 2>&1",
+                        "git push origin dev-claude/topic &>push.log"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_branch_switches_are_tracked_per_checkout(self):
         self.assert_blocked(["git -C /other switch dev-claude/x && git -C /repo push origin HEAD",
                              "cd /other && git switch dev-claude/x && cd /repo && git push origin HEAD"], "main", branch="main")
         self.assert_blocked(["cd /repo && git switch main && git push"], "main")
         self.assertIsNone(command_guard.verdict("cd /other && git switch main && cd /repo && git push origin HEAD",
+                                                branch="dev-claude/topic", config=no_config))
+
+    def test_a_switch_counts_only_when_the_push_needs_it_to_succeed(self):
+        self.assert_blocked(["git switch dev-claude/new-topic\ngit push -u origin HEAD",
+                             "git branch dev-claude/fix\ngit switch -c dev-claude/fix\ngit push -u origin HEAD",
+                             "git switch -c dev-claude/x || git push origin HEAD",
+                             "git switch -c dev-claude/x && git status; git push origin HEAD"], "main", branch="main")
+        # A switch that succeeded earlier in the && chain stays a candidate when a later one fails.
+        self.assert_blocked(["git switch main && git switch -c dev-claude/new; git push -q origin HEAD",
+                             "git switch main && git switch dev-claude/nonexistent; git push origin HEAD",
+                             "git switch main && git switch dev-claude/a && git switch dev-claude/b\ngit push origin HEAD"],
+                            "main")
+        self.assert_blocked(["git switch -c dev-claude/x\ngit push --force-with-lease origin HEAD"], "lease",
+                            branch="dev-codex/other")
+        for command, branch in (("git switch -c dev-claude/x && git push -u origin HEAD", "main"),
+                                ("git switch -c dev-claude/x && git push --force-with-lease origin HEAD", "dev-codex/other"),
+                                ("git switch main; git switch -c dev-claude/x && git push origin HEAD", "dev-claude/y")):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch=branch, config=no_config))
+
+    def test_subshells_and_popd_restore_the_directory(self):
+        branches = {os.path.normpath("/main"): "main", os.path.normpath("/wt"): "dev-claude/wt"}
+        with mock.patch.object(command_guard, "current_branch", side_effect=branches.get):
+            for command, reason in (("cd /main && (cd /wt && git status -s) && git push -u origin HEAD", "main"),
+                                    ("cd /main && pushd /wt && git status -s && popd && git push -u origin HEAD", "main"),
+                                    ("cd /main && (cd /wt && git status -s) && git push", "main"),
+                                    ("cd /wt && popd && git push origin HEAD", "unresolved"),
+                                    ("cd /main && cd /wt && cd - && git push origin HEAD", "unresolved")):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, config=no_config), command_guard.REASONS[reason])
+            self.assertIsNone(command_guard.verdict("cd /main && (cd /wt && git push -u origin HEAD)", config=no_config))
+
+    def test_a_switch_counts_in_every_folder_of_its_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True, capture_output=True)
+            os.mkdir(os.path.join(folder, "docs"))
+            for command in ("git switch main && git merge --ff-only dev-claude/topic && cd docs && git push",
+                            "git switch main && git -C docs push origin HEAD",
+                            "cd docs && git switch main && cd .. && git push origin HEAD"):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch="dev-claude/topic", config=no_config),
+                                     command_guard.REASONS["main"])
+
+    def test_checkouts_that_keep_or_hide_the_branch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "a").write_text("a", encoding="utf-8")
+            for command in ("git checkout . && git push -u origin HEAD", "git checkout a && git push -u origin HEAD",
+                            "git checkout dev-claude/x -- a && git push origin HEAD",
+                            "git checkout dev-claude/x a && git push origin HEAD"):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch="main", config=no_config),
+                                     command_guard.REASONS["main"])
+        self.assert_blocked(["git checkout -t origin/main && git merge --ff-only dev-claude/topic && git push origin HEAD",
+                             "git switch --track origin/main && git push", "git checkout --track=direct origin/main && git push"],
+                            "main")
+        self.assert_blocked(["gh pr checkout 140 && git commit --amend --no-edit && git push --force-with-lease origin HEAD",
+                             "gh co 140 && git push --force-with-lease", "gh pr -R o/r checkout 140 && git push origin HEAD",
+                             "git rebase -q HEAD dev-codex/other && git push --force-with-lease origin HEAD",
+                             "git rebase origin/main main && git push origin HEAD",
+                             "git switch - && git push origin HEAD", "git checkout - && git push",
+                             "git switch --detach origin/main && git push origin HEAD"], "unresolved")
+        self.assertIsNone(command_guard.verdict("git rebase origin/main && git push --force-with-lease origin HEAD",
                                                 branch="dev-claude/topic", config=no_config))
 
     def test_blocks_force_pushes(self):
@@ -389,11 +590,68 @@ class CommandGuardTests(unittest.TestCase):
     def test_lease_pushes_only_to_own_session_branches(self):
         self.assert_blocked(["git push --force-with-lease origin dev-codex/someone-else",
                              "git push --repo=origin --force-with-lease dev-codex/someone-else",
-                             "git push --force-with-lease origin topic"], "lease")
-        for command in ("git push --force-with-lease origin ccr-12800635-0v6z0q",
-                        "git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease"):
+                             "git push --force-with-lease origin topic",
+                             "git push --force-with-lease origin ccr-12800635-0v6z0q",
+                             "git push --force-with-lease origin HEAD:claude/other-session"], "lease")
+        for command in ("git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease",
+                        "git push --force-with-lease origin HEAD"):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
+    def test_heads_prefixed_destinations_name_the_branch(self):
+        self.assert_blocked(["git push origin HEAD:heads/main", "git push origin heads/main",
+                             "git push origin dev-claude/topic:refs/heads/main"], "main")
+        self.assert_blocked(["git push --force-with-lease origin HEAD:heads/dev-codex/other"], "lease")
+        for command in ("git push origin HEAD:refs/heads/heads/main",
+                        "git push --force-with-lease origin HEAD:heads/dev-claude/topic"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
+    def test_aliases_and_push_plumbing_are_pushes(self):
+        aliases = config_of({"alias.pu": ["push"], "alias.pp": ["pu origin HEAD:main"], "alias.sh": ["!git push origin"],
+                             "alias.st": ["status"]})
+        self.assert_blocked(["git -c alias.p=push p origin HEAD:main", "git pu origin HEAD:main", "git pp",
+                             "git sh HEAD:main"], "main", config=aliases)
+        self.assert_blocked(["git send-pack ../origin.git HEAD:refs/heads/main", "git subtree push -P lib origin main"],
+                            "unresolved")
+        for command in ("git pu origin dev-claude/topic", "git st", "git status"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=aliases))
+
+    def test_abbreviated_long_options_count(self):
+        self.assert_blocked(["git push --force-w origin HEAD:dev-codex/other",
+                             "git push --force-with origin HEAD:dev-codex/other"], "lease")
+        self.assert_blocked(["git push --del origin x", "git push --mirr origin", "git push --pru origin"], "bulk")
+        self.assertIsNone(command_guard.verdict("git push --dry-run --set-upstream origin dev-claude/topic",
+                                                branch="dev-claude/topic", config=no_config))
+
+    def test_eval_elif_and_xargs_pushes_are_checked(self):
+        self.assert_blocked(["eval 'git push origin HEAD:main'", "eval git push origin HEAD:main",
+                             "if false; then :; elif git push origin HEAD:main; then :; fi"], "main")
+        self.assert_blocked(["echo HEAD:main | xargs git push origin", "B=main; git push origin HEAD:$B",
+                             "echo main | xargs git switch && git push origin HEAD"], "unresolved")
+        self.assertIsNone(command_guard.verdict("git ls-files -z | xargs -0 grep -n push",
+                                                branch="dev-claude/topic", config=no_config))
+
+    def test_another_git_directory_needs_explicit_refspecs(self):
+        self.assert_blocked(["git --git-dir=../work/.git/worktrees/mainwt --work-tree=../mainwt push origin HEAD",
+                             "GIT_DIR=../work/.git/worktrees/mainwt git push origin HEAD", "git --git-dir ../x push",
+                             "env GIT_DIR=../x git push"], "explicit")
+        self.assert_blocked(["git --git-dir=../x push origin HEAD:main"], "main")
+        self.assert_blocked(["git --git-dir=../x push origin dev-claude/x:HEAD"], "unresolved")
+        for command in ("git --git-dir=../x push origin HEAD:dev-claude/topic", "git --work-tree=../wt push origin HEAD"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
+    def test_cmd_and_invoke_expression_are_nested_shells(self):
+        for command in ("cmd /c git push origin HEAD:main", 'cmd.exe /C "git push origin main"',
+                        "Invoke-Expression 'git push origin main'", 'iex "git push origin main"',
+                        "Invoke-Expression -Command 'git push origin main'"):
+            with self.subTest(command=command):
+                self.assertEqual(command_guard.verdict(command, branch="dev-claude/topic", config=no_config,
+                                                       shell="powershell"), command_guard.REASONS["main"])
+        self.assert_blocked(["cmd //c 'git push origin main'"], "main")
+        self.assertIsNone(command_guard.verdict("cmd /c dir C:\\work", config=no_config, shell="powershell"))
 
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
@@ -403,7 +661,23 @@ class CommandGuardTests(unittest.TestCase):
                         "git commit -m 'docs: never git push --force here'",
                         "git commit -F - <<'EOF'\nit's fine: never gh pr merge or git push origin main\nEOF",
                         "curl -x proxy:8080 https://api.github.com/repos/o/r/pulls/12",
+                        "curl -sH 'X-Test: PUT' https://api.github.com/repos/o/r/pulls/12/merge",
                         "echo \"it's", "python -m unittest discover -s tests -p 'test_*.py'"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
+    def test_comments_hide_no_later_line(self):
+        self.assert_blocked(["# publish the topic branch\ngit push origin HEAD:main",
+                             "git status # check state\ngit push origin HEAD:main",
+                             "echo step#1\ngit push origin HEAD:main",
+                             "files=(a b); echo ${#files[@]}; git push origin HEAD:main",
+                             "# let's push\ngit push origin main"], "main")
+        self.assert_blocked(["# hand over\ngh pr merge 150 --squash"], "merge")
+        self.assert_blocked(["git fetch origin # update refs\ngit push --force origin ccr-topic"], "force")
+        self.assertEqual(command_guard.verdict("# push\ngit push origin main", config=no_config, shell="powershell"),
+                         command_guard.REASONS["main"])
+        for command in ("# let's push\ngit push origin dev-claude/topic", 'git commit -m "fix #12"',
+                        "echo '# not a comment' && git push origin dev-claude/topic # git push origin main"):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
@@ -420,7 +694,10 @@ class CommandGuardTests(unittest.TestCase):
                                   capture_output=True, timeout=30, check=False)
         blocked = run({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 1"}})
         self.assertEqual(blocked.returncode, 2)
-        self.assertIn(b"Codex", blocked.stderr)
+        self.assertIn(b"--match-head-commit", blocked.stderr)
+        pinned = run({"tool_name": "Bash", "tool_input": {
+            "command": "gh pr merge 1 --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"}})
+        self.assertEqual(pinned.returncode, 0)
         self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "git status"}}).returncode, 0)
         # U+201D is the bytes E2 80 9D; 0x9D does not exist in cp1252, the Windows default code page.
         quoted = run({"tool_name": "Bash", "tool_input": {"command": "git push origin main && echo \u201ddone\u201d"}})
@@ -430,6 +707,7 @@ class CommandGuardTests(unittest.TestCase):
         self.assertEqual(run(b"\xff\xfe").returncode, 2)
         self.assertEqual(run({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}).returncode, 2)
         self.assertEqual(run({"tool_name": "mcp__github__get_pull_request", "tool_input": {}}).returncode, 0)
+        self.assertEqual(run({"tool_name": "mcp__github__push_files", "tool_input": {"branch": "main"}}).returncode, 2)
         windows = run({"tool_name": "PowerShell", "tool_input": {"command": "git -C C:\\work\\roads-of-jade push origin HEAD"}})
         self.assertEqual(windows.returncode, 2)
         for malformed in ({"tool_name": "Bash", "tool_input": {"command": ["git", "push"]}},

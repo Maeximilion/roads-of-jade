@@ -117,7 +117,15 @@ Plan, build, execute, assess, iterate. Closing the loop belongs to the task: an 
 - Before a task, check open PRs and branches with commits from the last 24 hours (`/task` step 4). If another session or Codex covers the work, comment there instead of opening a second PR.
 - A review finding is a claim to check against the code before any change. Confirmed: fix it with a test. Wrong or outdated: answer in its thread with evidence. Every commit that moves the head needs the review again (`docs/review.md`).
 - **Independent review:** the Codex review bot reviews every PR when it opens (and on `@codex review`); the Claude review workflow of `docs/review.md` runs once PR validation passes. Triage both like any review.
-- **Merging:** `AGENTS.md` authorizes Codex to merge ready PRs on the owner's behalf. Claude Code does not merge in this repository. The command guard hook (`.claude/hooks/command_guard.py`) blocks PR and branch merges through `gh`, the REST and GraphQL APIs, HTTP clients and merge tools of MCP connectors, pushes to `main`, `--force`, `-f` and `+refspec` pushes, bulk or deleting pushes, and lease pushes to branches that are not your own session branch. It is a guard against mistakes, not a security boundary. Hand over the PR with its head SHA and check state.
+- **Merging:** `AGENTS.md` authorizes Codex and Claude to merge ready PRs on the owner's behalf; Claude merges a PR once it is clean, reviewed and fixed (owner, 2026-12-10). The checks follow the owner's `merge_gate.sh` in Maex-Voice-Agent. Before merging, Claude reads the PR's state fresh (`gh pr view <n> --json headRefOid,baseRefName,statusCheckRollup`, `gh api repos/Maeximilion/roads-of-jade/pulls/<n> --jq '{head: .head.sha, mergeable_state}'`, the review threads and comments) and merges only when all of these hold for the same head SHA:
+  1. `policy-check` and `automation-tests` finished green on that exact head (the newest run of each counts), and no other check failed or is still running.
+  2. The Codex review of that head finished with no open finding, and every finding of earlier heads is fixed or answered.
+  3. Every review thread is resolved.
+  4. `mergeable_state` is `clean`: the branch is up to date with `main` and no rule blocks it. A stack merges the lowest prerequisite first (`CONTRIBUTING.md`).
+  5. A governance PR (one that changes `governance/`) only after the owner's `Activate` comment names that exact head.
+  6. Never with a ruleset bypass (`--admin`) or auto-merge. PR #150 is never merged by Claude: it lands through the owner's one-time bypass.
+
+  Then the only merge command is `gh pr merge <n> --merge --match-head-commit <full 40-character head SHA>`, run in the repository's folder; gh refuses it if the head moved after the checks, and Claude starts over on the new head. After the merge: fetch with pruning and fast-forward the local `main` (`AGENTS.md`). If a condition fails or is unclear, hand over the PR with its head SHA and check state instead. The command guard hook (`.claude/hooks/command_guard.py`) checks only that command's shape, not the conditions: it blocks every other PR or branch merge through `gh` (another strategy, a missing or abbreviated `--match-head-commit`, `--admin`, `--auto`), the REST and GraphQL APIs, HTTP clients and merge tools of MCP connectors, pushes to `main` (also REST ref and contents writes and file or branch writes of MCP connectors), `--force`, `-f` and `+refspec` pushes, bulk or deleting pushes, and lease pushes to any branch but your own session branch checked out where the push runs. It is a guard against mistakes, not a security boundary.
 
 ### Session end
 
@@ -166,7 +174,7 @@ Hand over before context compression: at a clean point late in a long session, p
 
 - Start game code for a gate that is not active, or widen a PR beyond its package.
 - Write an owner decision, acceptance date or record link into `governance/`.
-- Merge a PR, push to `main`, or force-push anything but your own session branch with a lease.
+- Merge a PR that is not clean by the conditions under "Merging", merge in any other way than `gh pr merge <n> --merge --match-head-commit <full head SHA>`, push to `main`, or force-push anything but your own session branch with a lease.
 - Import an asset or dependency without its provenance record.
 - Let a client decide visibility, combat, cargo, currency or item ownership.
 - Sell or grant combat or PvP power outside normal play without a recorded owner decision.

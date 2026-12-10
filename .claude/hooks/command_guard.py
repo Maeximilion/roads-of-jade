@@ -1,12 +1,21 @@
-"""PreToolUse hook: block merges, pushes to main and force-pushes to branches Claude does not own.
+"""PreToolUse hook: block unpinned merges, pushes to main and force-pushes to branches Claude does not own.
 
-AGENTS.md authorizes Codex to merge on the owner's behalf, and CONTRIBUTING.md sends every change
-through a topic branch and a PR. Claude Code therefore never merges a PR, never pushes to main, and
-force-pushes (only with a lease) solely to its own session branches (dev-claude/, claude/, ccr-).
+CONTRIBUTING.md sends every change through a topic branch and a PR. Claude Code merges a clean PR only as
+`gh pr merge <number> --merge --match-head-commit <full head SHA>` (owner, 2026-12-10), after the pre-merge
+checks of CLAUDE.md ("Merging"); every other merge (another strategy, --admin, --auto, the REST or GraphQL API,
+merge tools of MCP connectors) is blocked. The guard checks only the command's shape, not the checks. Claude
+never pushes to main and force-pushes (only with a lease) solely to its own session branch: the dev-claude/,
+claude/ or ccr- branch checked out where the push runs.
 
 The command is split into shell segments and tokens with shlex, so text inside quotes (a grep
 pattern, a commit message) is never read as a command. Exit code 2 blocks the call and returns the
 reason to Claude; unreadable input also blocks, because a guard has to fail closed.
+
+Known limits: the guard catches mistakes, not deliberate evasion. It does not read files or pipes that feed
+commands or queries (`bash script.sh`, `... | bash`, `... | iex`, `gh api graphql -F query=@merge.graphql`),
+programs started with their arguments in a list (`Start-Process git -ArgumentList ...`), gh aliases
+(`gh alias set m 'pr merge --admin'`), or environment variables exported in an earlier command
+(`export GIT_DIR=...`, `$env:GIT_DIR = ...`).
 """
 
 import json
@@ -19,41 +28,53 @@ import sys
 OWN_BRANCH = re.compile(r"^(?:dev-claude/|claude/|ccr-)")
 HEREDOC = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
 ARITHMETIC = re.compile(r"\$?\(\((?:[^()]|\([^()]*\))*\)\)")
-PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "if", "while", "until", "&"}
+PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "elif", "if", "while", "until", "&"}
 # Commands that run another command after their own options and values (`env -i git push`).
 WRAPPERS = {"command", "exec", "nohup", "time", "sudo", "doas", "env", "builtin", "nice", "ionice", "timeout",
             "stdbuf", "setsid", "taskset", "chrt", "xargs", "unbuffer"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env",
                           "--super-prefix"}
+REBASE_OPTIONS_WITH_VALUE = {"--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec"}
+# popd with an empty stack and `cd -` lead to a directory the guard does not know; git cannot run there.
+UNKNOWN_DIRECTORY = os.path.normpath("/?unknown-directory")
 PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "--push-option", "--recurse-submodules"}
+PUSH_LONG_OPTIONS = {"--force", "--force-with-lease", "--force-if-includes", "--mirror", "--all", "--branches", "--delete",
+                     "--prune"} | PUSH_OPTIONS_WITH_VALUE
 GH_API_OPTIONS_WITH_VALUE = {"-X", "--method", "-f", "--raw-field", "-F", "--field", "-H", "--header", "--input",
                              "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
 PR_MERGE = re.compile(r"(?:^|/)pulls/\d+/merge/?(?:$|[?#])")
 BRANCH_MERGE = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/merges/?(?:$|[?#])")
 MERGE_MUTATION = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|mergeBranch)\b")
 MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
+MCP_WRITE_TOOL = re.compile(r"push_files|create_or_update_file|delete_file|create_branch", re.IGNORECASE)
+REF_MAIN = re.compile(r"(?:^|/)git/refs/heads/main/?$")
+CONTENTS = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/contents(?:/|$)")
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
-SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
-SHELL_COMMAND_FLAGS = {"-c", "-command", "-lc", "-ic"}
-CHECKED = {"git", "gh", "cd", "pushd", "set-location"} | HTTP_CLIENTS | SHELLS
+CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
+SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd"}
+SHELL_COMMAND_FLAGS = {"-c", "-command"}
+SHELL_COMMAND_CLUSTER = re.compile(r"-[A-Za-z]*c[A-Za-z]*")  # bash -c, -lc, -ec, -euxc
+CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
 
 REASONS = {
-    "merge": "Blocked: Claude Code does not merge in this repository. AGENTS.md authorizes Codex (on the owner's "
-             "behalf) to merge ready PRs. Hand the PR over with its head SHA and check state.",
+    "merge": "Blocked: Claude merges only as `gh pr merge <number> --merge --match-head-commit <full 40-character "
+             "head SHA>` (with -R/--repo at most) after the pre-merge checks in CLAUDE.md (\"Merging\"). "
+             "Other strategies, --admin, --auto, API or GraphQL merges and MCP merge tools are refused.",
     "main": "Blocked: nothing is pushed to main. Push the topic branch and open a PR (CONTRIBUTING.md).",
     "force": "Blocked: no --force, -f or +refspec push. Use --force-with-lease on your own session branch "
              "(dev-claude/, claude/, ccr-), or merge origin into the branch instead.",
-    "lease": "Blocked: a lease push may only target your own session branch (dev-claude/, claude/, ccr-). "
-             "Never rewrite another session's or Codex's branch.",
+    "lease": "Blocked: a lease push may only target your own session branch (dev-claude/, claude/, ccr-), the one "
+             "checked out where the push runs. Never rewrite another session's or Codex's branch.",
     "bulk": "Blocked: --mirror, --all, --branches, --delete, --prune and deleting refspecs touch branches beyond "
             "the topic branch. Push one named branch.",
     "refspec": "Blocked: this push names no single branch. A wildcard refspec, push.default=matching or a "
                "wildcard remote push mapping can update many branches, main included. Name the branch: "
                "git push origin <branch>.",
-    "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables, which the guard cannot "
-                "read. Name source and destination explicitly: git push origin <branch>:<branch>.",
-    "unresolved": "Blocked: the guard could not determine which branch this push updates (detached HEAD, a "
+    "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables or another git directory "
+                "(--git-dir, GIT_DIR), which the guard cannot read. Name source and destination explicitly: "
+                "git push origin <branch>:<branch>.",
+    "unresolved": "Blocked: the guard could not determine which branch this push updates (detached HEAD, a variable, a "
                   "missing checkout or an unreadable path). Name it explicitly: git push origin <branch>:<branch>.",
     "unparsed": "Blocked: the command guard could not parse a command that mentions push or merge. Split it into "
                 "simpler commands, or write long text to a file first.",
@@ -61,40 +82,94 @@ REASONS = {
 }
 
 
-def strip_heredocs(text):
-    """Drop heredoc bodies so their text is never read as commands."""
+def strip_heredocs(text, bodies=None):
+    """Drop heredoc bodies so their text is never read as commands. With a `bodies` list, collect
+    (the text before the body's <<, the body) in it."""
     kept, pending = [], []
     for line in text.split("\n"):
         if pending:
-            if line.strip() == pending[0]:
-                pending.pop(0)
+            if line.strip() == pending[0][0]:
+                _, prefix, body = pending.pop(0)
+                if bodies is not None:
+                    bodies.append((prefix, "\n".join(body)))
+            else:
+                pending[0][2].append(line)
             continue
         kept.append(line)
         # A shift inside $((...)) is arithmetic, not a heredoc opener.
-        pending.extend(match.group(1) for match in HEREDOC.finditer(ARITHMETIC.sub(" ", line)))
+        masked = ARITHMETIC.sub(" ", line)
+        pending.extend((match.group(1), masked[:match.start()], []) for match in HEREDOC.finditer(masked))
     # An opener without its terminator is no heredoc the guard can trust: check every line instead.
     return text if pending else "\n".join(kept)
 
 
+def strip_comments(text, shell="bash"):
+    """Drop comments: from a '#' that starts a word outside quotes to the end of its line."""
+    escape = "`" if shell == "powershell" else "\\"
+    kept, quote, index = [], None, 0
+    while index < len(text):
+        char = text[index]
+        if char == escape and quote != "'":
+            kept.append(text[index:index + 2])
+            index += 2
+            continue
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|()"):
+            end = text.find("\n", index)
+            index = len(text) if end == -1 else end
+            continue
+        kept.append(char)
+        index += 1
+    return "".join(kept)
+
+
 def segments(command, shell="bash"):
+    """(separator, words) per simple command; the separator is the punctuation before it, such as "&&" or ")&&"."""
     text = strip_heredocs(command.replace("\r\n", "\n"))
     if shell == "powershell":
-        # PowerShell has no backslash escapes: keep Windows paths such as C:\work\repo intact.
-        text = text.replace("\\", "\\\\")
+        # A backtick at the end of a line continues it. PowerShell has no backslash escapes: keep Windows
+        # paths such as C:\work\repo intact.
+        text = strip_comments(text.replace("`\n", " "), shell).replace("\\", "\\\\")
     else:
-        text = text.replace("\\\n", " ")
-    lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
+        text = strip_comments(text.replace("\\\n", " "), shell)
+    lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
+    # Comments are gone already; shlex would also start one at a '#' inside a word (step#1, ${#x}).
+    lexer.commenters = ""
     lexer.whitespace_split = True
-    current = []
+    current, target, separator = [], False, ""
     for token in lexer:
-        if token and set(token) <= set(";&|()"):
+        punctuation = bool(token) and set(token) <= set(";&|()<>")
+        if target and not punctuation:
+            target = False
+            continue
+        target = False
+        if punctuation and set(token) & set("<>") and not set(token) & set(";|()"):
+            # A redirection (main>log, 2>&1, &>log) and its target are no arguments; digits before it are its fd.
+            if current and current[-1].isdigit():
+                current.pop()
+            target = True
+        elif punctuation:
             if current:
-                yield current
-            current = []
+                yield separator, current
+                separator = ""
+            separator, current = separator + token, []
         else:
             current.append(token)
     if current:
-        yield current
+        yield separator, current
+
+
+def runs_script(prefix, shell):
+    """Whether the command before a heredoc's << is a shell, which runs the heredoc as its script."""
+    try:
+        words = list(segments(prefix, shell))[-1][1]
+    except (ValueError, IndexError):
+        return False
+    start = command_start(words)
+    return start < len(words) and program(words[start]) in SHELLS
 
 
 def command_start(segment):
@@ -156,16 +231,43 @@ def with_overrides(read, overrides):
     return lambda key: read(key) + overrides.get(key.lower(), [])
 
 
-def switched_branch(subcommand, args):
-    """The branch a `git switch` or `git checkout` segment moves to, if it names one."""
-    for index, arg in enumerate(args):
-        if arg == "--":
-            return None
-        if arg in ("-c", "-C", "-b", "-B", "--create", "--force-create") and index + 1 < len(args):
-            return args[index + 1]
-        if not arg.startswith("-"):
-            return arg
-    return None
+def switched_branch(subcommand, args, where):
+    """Where a `git switch`, `checkout` or `rebase` moves the checkout: a branch, None when it stays on its branch,
+    "" when the guard cannot tell (the previous branch, a detached HEAD, `git rebase <upstream> <branch>`)."""
+    words, index = [], 0
+    while index < len(args):
+        if args[index] in REBASE_OPTIONS_WITH_VALUE and subcommand == "rebase":
+            index += 1
+        elif args[index] in ("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan") and subcommand != "rebase":
+            return args[index + 1] if index + 1 < len(args) else None
+        elif args[index] == "--":
+            return None  # `git checkout <tree-ish> -- <paths>` restores files and stays on the branch
+        elif not args[index].startswith("-"):
+            words.append(args[index])
+        index += 1
+    if subcommand == "rebase":
+        return "" if len(words) >= 2 else None  # with a <branch> argument, rebase checks that branch out first
+    if "-" in args or "--detach" in args or (subcommand == "switch" and "-d" in args):
+        return ""
+    if not words:
+        return None
+    if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))):
+        return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
+    if "-t" in args or any(arg.startswith("--track") for arg in args):
+        # --track without a new name creates the branch named after the remote one: origin/main gives main.
+        return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
+    return words[0]
+
+
+def checkout_of(directory):
+    """The top folder of the checkout that holds `directory`, so a switch counts in all of its folders."""
+    try:
+        result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory or None, capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return directory
+    top = result.stdout.strip() if result.returncode == 0 else ""
+    return os.path.normpath(top) if top else directory
 
 
 def last(values):
@@ -230,6 +332,9 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
             break
         if arg.startswith("--"):
             name = arg.split("=", 1)[0]
+            # git accepts an unambiguous prefix of a long option: --force-w is --force-with-lease, --del is --delete.
+            matches = [option for option in PUSH_LONG_OPTIONS if option.startswith(name)]
+            name = matches[0] if name not in PUSH_LONG_OPTIONS and len(matches) == 1 else name
             if name == "--force":
                 force = True
             elif name in ("--force-with-lease", "--force-if-includes"):
@@ -254,6 +359,8 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
     # With --repo the repository is not positional, so every positional argument is a refspec.
     refspecs = positional if repo_given else positional[1:]
     remote = repo if repo_given else (positional[0] if positional else None)
+    if any("$" in word or "`" in word for word in refspecs + [remote or ""]):
+        return REASONS["unresolved"]  # a variable or substitution is only known when the shell runs
     mappings = config(f"remote.{remote or 'origin'}.push")
     destinations = []
     for refspec in refspecs:
@@ -271,8 +378,11 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
             if explicit_only:
                 return REASONS["explicit"]
             mapped, forced = mapped_destination(destination, mappings)
+            if not mapped and refspec not in ("HEAD", "@") and last(config("push.default")) in ("upstream", "tracking"):
+                # A local branch name goes to its upstream, as refspec_append_mapped() in git's builtin/push.c does.
+                mapped = last(config(f"branch.{refspec.removeprefix('refs/heads/')}.merge"))
             destination, force = mapped or destination, force or forced
-        destinations.append(destination.removeprefix("refs/heads/"))
+        destinations.append(destination)
     if not refspecs and explicit_only:
         return REASONS["explicit"]
     if not refspecs:
@@ -281,32 +391,72 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
         if defaults is None:
             return REASONS["refspec"]
         destinations.extend(defaults)
-    destinations = [destination.removeprefix("refs/heads/") for destination in destinations]
+    # git expands a destination such as heads/main through refs/%s, so it names the branch main too.
+    destinations = [destination.removeprefix("refs/").removeprefix("heads/") for destination in destinations]
     if "main" in destinations:
         return REASONS["main"]
     if any(not destination for destination in destinations):
         return REASONS["unresolved"]
     if force:
         return REASONS["force"]
-    if lease and not all(OWN_BRANCH.match(destination) for destination in destinations):
-        return REASONS["lease"]
+    if lease:
+        own = current()  # another session's claude/ or ccr- branch has the same prefix, so compare the name
+        if not all(destination == own and OWN_BRANCH.match(destination) for destination in destinations):
+            return REASONS["lease"]
     return None
 
 
 GH_GLOBAL_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
 
-def check_gh(args):
-    # Skip options that may precede the subcommand, such as `gh -R owner/repo pr merge 5`.
+def skip_gh_options(args):
     index = 0
     while index < len(args) and args[index].startswith("-"):
         index += 2 if args[index] in GH_GLOBAL_OPTIONS_WITH_VALUE else 1
-    args = args[index:]
-    if len(args) >= 2 and args[0] == "pr" and args[1] == "merge":
-        return REASONS["merge"]
+    return args[index:]
+
+
+def gh_words(args):
+    """gh's arguments without the options before its command and a `pr` subcommand: `gh -R o/r pr -R o/r merge 5`
+    and `gh pr merge 5` both give pr merge 5."""
+    args = skip_gh_options(args)
+    return args[:1] + skip_gh_options(args[1:]) if args[:1] == ["pr"] else args
+
+
+def pinned_merge(args):
+    """Whether gh's arguments are exactly `pr merge <number> --merge --match-head-commit <full SHA>` in any order,
+    with -R/--repo at most. gh reads options anywhere, also before `pr`, so every token is checked."""
+    words, flags, index = [], [], 0
+    while index < len(args):
+        name, equals, value = args[index].partition("=")
+        if name in ("-R", "--repo", "--match-head-commit"):
+            if not equals:
+                index += 1
+                value = args[index] if index < len(args) else ""
+            if name == "--match-head-commit":
+                flags.append(name)
+                if not FULL_SHA.fullmatch(value):
+                    return False
+            elif not value or value.startswith("-"):
+                return False
+        elif args[index].startswith("-"):
+            flags.append(args[index])
+        else:
+            words.append(args[index])
+        index += 1
+    return (len(words) == 3 and words[:2] == ["pr", "merge"] and re.fullmatch(r"[0-9]+", words[2]) is not None
+            and sorted(flags) == ["--match-head-commit", "--merge"])
+
+
+def check_gh(args, command, appended=False):
+    """`appended`: xargs adds arguments the guard cannot see (`--admin`), so no merge passes through it."""
+    if gh_words(args)[:2] == ["pr", "merge"]:
+        return None if pinned_merge(args) and not appended else REASONS["merge"]
+    args = gh_words(args)
     if not args or args[0] != "api":
         return None
-    method, endpoint, has_fields, index = None, None, False, 1
+    method, endpoint, fields, index = None, None, [], 1
     while index < len(args):
         arg = args[index]
         name, _, inline = arg.partition("=")
@@ -314,25 +464,25 @@ def check_gh(args):
             method, index = arg[2:].upper(), index + 1
             continue
         if arg[:2] in ("-f", "-F") and len(arg) > 2 and not arg.startswith("--"):  # compact form: -fkey=value
-            has_fields, index = True, index + 1
+            fields, index = fields + [arg[2:]], index + 1
             continue
         if arg.startswith("-") and (name in GH_API_OPTIONS_WITH_VALUE or arg in GH_API_OPTIONS_WITH_VALUE):
             value = inline if inline and arg.startswith("--") else (args[index + 1] if index + 1 < len(args) else "")
             if name in ("-X", "--method"):
                 method = value.upper()
             if name in ("-f", "--raw-field", "-F", "--field", "--input"):
-                has_fields = True
+                fields.append(value)
             index += 1 if inline and arg.startswith("--") else 2
             continue
         if not arg.startswith("-") and endpoint is None:
             endpoint = arg.split("api.github.com/", 1)[-1].lstrip("/")
         index += 1
-    method = method or ("POST" if has_fields else "GET")
-    return merge_request(method, [endpoint or ""], " ".join(args))
+    method = method or ("POST" if fields else "GET")
+    return merge_request(method, [endpoint or ""], command, fields)
 
 
-def check_http(args):
-    method, has_body, urls = None, False, []
+def check_http(args, client, command):
+    method, bodies, upload, urls = None, [], False, []
     for index, arg in enumerate(args):
         lowered = arg.lower()
         following = args[index + 1] if index + 1 < len(args) else ""
@@ -343,33 +493,76 @@ def check_http(args):
         elif lowered.startswith("--request=") or lowered.startswith("--method="):
             method = arg.split("=", 1)[1].upper()
         elif lowered in ("-d", "--data", "--data-raw", "--data-binary", "--json", "-body", "--post-data"):
-            has_body = True
+            bodies.append(following)
+        elif arg == "--upload-file":
+            upload = True
+        elif client == "curl" and arg.startswith("-") and not arg.startswith("--"):
+            # A short-option cluster such as -sX PUT or -fsSLXPUT: the first option that takes a value ends it.
+            for position, letter in enumerate(arg[1:], 1):
+                if letter in CURL_SHORT_OPTIONS_WITH_VALUE:
+                    if letter == "X":
+                        method = (arg[position + 1:] or following).upper()
+                    upload = upload or letter == "T"
+                    bodies += [arg[position + 1:] or following] if letter in "dF" else []
+                    break
         elif "://" in arg or arg.startswith("api.github.com"):
             urls.append(arg.split("api.github.com/", 1)[-1])
-    method = method or ("POST" if has_body else "GET")
-    return merge_request(method, urls, " ".join(args))
+    method = method or ("PUT" if upload else "POST" if bodies else "GET")
+    return merge_request(method, urls, command, bodies)
 
 
-def merge_request(method, endpoints, text):
+def named_branch(fields, command):
+    """The branch a contents write names: a gh field branch=<name> or the "branch" key of a JSON body.
+    A body read from stdin (`-`, `@-`) may be a heredoc of the command and is then the whole body
+    (gh sends its fields as query parameters); other files are not read."""
+    if "-" in fields or "@-" in fields:
+        heredocs = []
+        strip_heredocs(command.replace("\r\n", "\n"), heredocs)
+        fields = [body for _, body in heredocs]
+    for text in reversed(fields):  # the last of repeated fields wins
+        if text.startswith("branch="):
+            return text.removeprefix("branch=")
+        try:
+            body = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(body, dict) and isinstance(body.get("branch"), str):
+            return body["branch"]
+    return None
+
+
+def merge_request(method, endpoints, command, fields):
+    """`command` is the whole command with its heredoc bodies: a GraphQL query may come from stdin or a heredoc.
+    `fields` are the request's own field and body arguments."""
     for endpoint in endpoints:
         path = endpoint.split("?", 1)[0]
         if PR_MERGE.search(path) and method in ("PUT", "POST"):
             return REASONS["merge"]
         if BRANCH_MERGE.search(path) and method == "POST":
             return REASONS["merge"]
-        if path.rstrip("/").endswith("graphql") and MERGE_MUTATION.search(text):
+        if path.rstrip("/").endswith("graphql") and MERGE_MUTATION.search(command):
             return REASONS["merge"]
+        if REF_MAIN.search(path) and method != "GET":
+            return REASONS["main"]
+        if CONTENTS.search(path) and method in ("PUT", "DELETE"):
+            # A contents write without a branch field goes to the default branch, main.
+            named = named_branch(fields, command)
+            # gh -F branch=@file reads the name from a file the guard does not read.
+            if not named or named.startswith("@") or named.removeprefix("refs/heads/") == "main":
+                return REASONS["main"]
     return None
 
 
 def current_branch(directory):
     try:
-        result = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=directory or None,
+        # Not rev-parse --abbrev-ref: with a tag named main it prints heads/main.
+        result = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=directory or None,
                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
-    name = result.stdout.strip() if result.returncode == 0 else ""
-    return name if name and name != "HEAD" else None  # "HEAD" means detached: no branch to resolve
+    ref = result.stdout.strip() if result.returncode == 0 else ""
+    # A detached HEAD is no symbolic ref: no branch to resolve.
+    return ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else None
 
 
 def substitutions(command, shell="bash"):
@@ -413,7 +606,8 @@ def git_config(directory):
                                     text=True, encoding="utf-8", errors="replace", timeout=5)
         except (OSError, subprocess.SubprocessError):
             return []
-        return result.stdout.split() if result.returncode == 0 else []
+        # One value per line: an alias value such as "push origin HEAD" holds spaces.
+        return result.stdout.splitlines() if result.returncode == 0 else []
     return read
 
 
@@ -421,63 +615,145 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
-        for inner in substitutions(strip_heredocs(command), shell):
+        for inner in substitutions(strip_comments(strip_heredocs(command), shell), shell):
             reason = verdict(inner, cwd, branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
+    bodies = []
+    strip_heredocs(command.replace("\r\n", "\n"), bodies)
+    scripts = [body for prefix, body in bodies if runs_script(prefix, shell)]
     try:
         parsed = list(segments(command, shell))
     except ValueError:
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
-    here = cwd
-    simulated = dict(simulated or {})  # checkout directory -> branch a `git switch` earlier moved to
-    for segment in parsed:
+    here, subshells, pushed = cwd, [], []
+    # checkout -> the branches it may be on: None stands for its branch before the command, "" for an unknown one.
+    simulated = dict(simulated or {})
+    before = {}  # checkout -> every branch it was on during the switches since the last separator other than &&
+
+    def move(where, target):
+        key = checkout_of(where)
+        # A later switch in an && chain may fail: the branch each earlier one reached stays a candidate.
+        earlier = before.setdefault(key, [])
+        earlier += [name for name in simulated.get(key, [None]) if name not in earlier]
+        simulated[key] = [target]
+
+    for separator, segment in parsed:
+        for char in separator:
+            if char == "(":
+                subshells.append(here)
+            elif char == ")" and subshells:
+                here = subshells.pop()  # a cd inside ( ) ends with the subshell
+        if separator.strip("()") != "&&":
+            # This command also runs when an earlier switch failed: the branch before it stays a candidate.
+            for key, earlier in before.items():
+                simulated[key] = simulated[key] + [name for name in earlier if name not in simulated[key]]
+            before.clear()
         start = command_start(segment)
         if start >= len(segment):
             continue
         word, args = program(segment[start]), segment[start + 1:]
         # When the wrapper runs no command the guard checks (env -S 'cmd'), read the wrapper's own options.
         moved_to, split = wrapper_options(segment if word in WRAPPERS else segment[:start])
+        # xargs adds arguments that are only known when it runs.
+        via_xargs = any(program(token) == "xargs" for token in segment[:start])
         if split and depth < 3:
             reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
-        if word in ("cd", "pushd", "set-location") and args:
+        if word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
+            here = pushed.pop() if word == "popd" and pushed else UNKNOWN_DIRECTORY
+        elif word in ("cd", "pushd", "set-location") and args:
+            if word == "pushd":
+                pushed.append(here)
             here = place(here, args[-1])
         elif word == "git":
             directory, overrides, subcommand, rest = git_subcommand(args)
             # Configuration injected through the environment cannot be resolved here.
             environment_config = any(token.split("=", 1)[0].startswith("GIT_CONFIG") for token in segment[:start])
+            # Another git directory has its own HEAD and configuration, which the guard does not read.
+            other_git_dir = any(token.split("=", 1)[0] in ("GIT_DIR", "--git-dir")
+                                for token in segment[:start] + args[:len(args) - len(rest)])
             where = place(place(here, moved_to), directory)
-            if subcommand in ("switch", "checkout"):
-                moved = switched_branch(subcommand, rest)
-                if moved:
-                    simulated[where] = moved
-            elif subcommand == "push":
-                def current(where=where):
-                    return simulated.get(where) or branch or current_branch(where)
-                read = with_overrides(config or git_config(where), overrides)
-                reason = check_push(rest, current, read, explicit_only=environment_config)
-                if reason:
-                    return reason
-        elif word == "gh":
-            reason = check_gh(args)
-            if reason:
-                return reason
-        elif word in HTTP_CLIENTS:
-            reason = check_http(args)
-            if reason:
-                return reason
-        elif word in SHELLS and depth < 3:
-            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`) is checked like a top-level command.
-            for index, arg in enumerate(args[:-1]):
-                if arg.lower() in SHELL_COMMAND_FLAGS:
-                    # The nested shell starts where this command has moved to, with the same switches.
-                    nested = "powershell" if word in ("pwsh", "powershell") else "bash"
-                    reason = verdict(args[index + 1], here, branch, config, depth + 1, simulated, nested)
+            read = with_overrides(config or git_config(where), overrides)
+            seen = set()
+            while subcommand and subcommand not in ("push", "switch", "checkout", "rebase", *seen):
+                # An alias runs another git command (alias.p=push) or, after "!", a shell command with the arguments.
+                seen.add(subcommand)
+                alias = last(read(f"alias.{subcommand}"))
+                if not alias:
+                    break
+                if alias.startswith("!"):
+                    reason = depth < 3 and verdict(f"{alias[1:]} {shlex.join(rest)}", where, branch, config, depth + 1,
+                                                   simulated)
                     if reason:
                         return reason
                     break
+                words = shlex.split(alias)
+                subcommand, rest = (words[0], words[1:] + rest) if words else (None, rest)
+            if subcommand == "send-pack" or (subcommand == "subtree" and "push" in rest):
+                return REASONS["unresolved"]  # plumbing and subtree pushes name refs the guard does not resolve
+            if via_xargs and subcommand == "push":
+                return REASONS["unresolved"]
+            if subcommand in ("switch", "checkout", "rebase"):
+                moved = "" if via_xargs else switched_branch(subcommand, rest, where)
+                if moved is not None:
+                    move(where, moved)
+            elif subcommand == "push":
+                for candidate in [""] if other_git_dir else simulated.get(checkout_of(where), [None]):
+                    def current(candidate=candidate, where=where):
+                        return candidate if candidate is not None else branch or current_branch(where)
+                    reason = check_push(rest, current, read, explicit_only=environment_config or other_git_dir)
+                    if reason:
+                        return reason
+        elif word == "gh":
+            if gh_words(args)[:2] == ["pr", "checkout"] or gh_words(args)[:1] == ["co"]:
+                move(place(here, moved_to), "")  # the PR's branch, which may be anyone's
+            reason = check_gh(args, command, via_xargs)
+            if reason:
+                return reason
+        elif word in HTTP_CLIENTS:
+            reason = check_http(args, word, command)
+            if reason:
+                return reason
+        elif word in ("eval", "invoke-expression", "iex") and depth < 3:
+            # eval and Invoke-Expression run their arguments, joined by spaces, as a command.
+            text = " ".join(arg for arg in args if arg.lower() != "-command")
+            reason = verdict(text, here, branch, config, depth + 1, simulated, shell)
+            if reason:
+                return reason
+        elif word in SHELLS and depth < 3:
+            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `cmd /c ...`, `bash <<EOF`) is checked like a
+            # top-level command. It starts where this command has moved to, with the same switches. cmd keeps
+            # Windows paths as PowerShell does, so it is read like PowerShell.
+            nested = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
+            for index, arg in enumerate(args[:-1]):
+                if word == "cmd" and arg.lower() in ("/c", "/k", "//c", "//k"):
+                    script = " ".join(args[index + 1:])  # cmd runs the rest of its line
+                elif arg.lower() in SHELL_COMMAND_FLAGS or (nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
+                    script = args[index + 1]
+                else:
+                    continue
+                reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                if reason:
+                    return reason
+                break
+            else:
+                for script in scripts:
+                    reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                    if reason:
+                        return reason
+    return None
+
+
+def mcp_reason(tool, tool_input):
+    """MCP connector tools: no merges, and no file or branch write to main or, without a branch, the default branch."""
+    if MERGE_TOOL.search(tool):
+        return REASONS["merge"]
+    if MCP_WRITE_TOOL.search(tool):
+        branch = tool_input.get("branch")
+        if not isinstance(branch, str) or branch.removeprefix("refs/heads/") in ("", "main"):
+            return REASONS["main"]
     return None
 
 
@@ -497,7 +773,7 @@ def main():
         return 2
     try:
         if tool.startswith("mcp__"):
-            reason = REASONS["merge"] if MERGE_TOOL.search(tool) else None
+            reason = mcp_reason(tool, tool_input)
         else:
             reason = verdict(command, cwd=cwd, shell="powershell" if tool == "PowerShell" else "bash")
     except Exception as error:  # a guard that cannot decide blocks
