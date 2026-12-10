@@ -197,7 +197,7 @@ class GateTests(unittest.TestCase):
         repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
         record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
 
-        def check(paths, *, records=(record,), deleted=(), comment=None):
+        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None):
             pr = {"user": {"login": "owner"}, "body": "", "number": 7, "base": {"sha": "base", "repo": repo},
                   "head": {"sha": "head", "repo": repo}}
             files = {"base:governance/gates.json": paused, "base:governance/issues.json": {"issues": rows},
@@ -206,7 +206,10 @@ class GateTests(unittest.TestCase):
 
             def git(args):
                 if args[1] == "show":
-                    return texts[args[-1]].encode() if args[-1] in texts else json.dumps(files[args[-1]]).encode()
+                    key = args[-1]
+                    if key.endswith((".uasset", ".umap")):
+                        return (blobs or {}).get(key.split(":", 1)[1], b"\x00mesh data")
+                    return texts[key].encode() if key in texts else json.dumps(files[key]).encode()
                 if args[1] == "ls-tree":
                     return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode()
                 listed = [p for p in paths if "--diff-filter=AM" not in args or p not in deleted]
@@ -231,6 +234,16 @@ class GateTests(unittest.TestCase):
                      "docs/game.md", "automation/gate.py", "governance/issues.json"):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 check(("docs/design/notes.md", code))
+        guard = "| Asset | `game/Content/RoadsOfJade/Characters/BP_Guard.uasset`, `game/Content/RoadsOfJade/Characters/SK_Guard.uasset`, `game/Content/RoadsOfJade/Maps/L_Huayin.umap` |"
+        for asset, blob in (("game/Content/RoadsOfJade/Characters/BP_Guard.uasset", None),
+                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"..BlueprintGeneratedClass..")):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
+                check((asset,), records=(guard,), blobs={asset: blob} if blob else None)
+        self.assertEqual(check(("game/Content/RoadsOfJade/Characters/SK_Guard.uasset",), records=(guard,)),
+                         ["game/Content/RoadsOfJade/Characters/SK_Guard.uasset"])
+        self.assertEqual(check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=(guard,),
+                               blobs={"game/Content/RoadsOfJade/Maps/L_Huayin.umap": b"LevelScriptBlueprint"}),
+                         ["game/Content/RoadsOfJade/Maps/L_Huayin.umap"])
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):

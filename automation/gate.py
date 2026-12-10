@@ -20,6 +20,10 @@ DESIGN_FILES = {"docs/content-research.md"}
 DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
     f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX"))
 ASSET_DIRS = ("art-source/", "game/Content/")
+# Gameplay logic inside engine assets stays gated even in design folders: Blueprint-family names by
+# Unreal convention, and any non-map asset whose bytes name a generated Blueprint class.
+LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_")
+LOGIC_MARKERS = (b"BlueprintGeneratedClass", b"WidgetBlueprintGeneratedClass", b"AnimBlueprintGeneratedClass")
 # Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
 EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
@@ -154,6 +158,20 @@ def design_paths(paths):
     return bool(paths) and all(path in DESIGN_FILES or path.startswith(DESIGN_DIRS) for path in paths)
 
 
+def gameplay_assets(changed, read_blob):
+    """Changed engine assets that carry gameplay logic and therefore belong behind the gates."""
+    found = []
+    for path in changed:
+        if not path.startswith("game/Content/"):
+            continue
+        name = path.rsplit("/", 1)[-1]
+        if name.startswith(LOGIC_PREFIXES):
+            found.append(path)
+        elif path.endswith(".uasset") and any(marker in read_blob(path) for marker in LOGIC_MARKERS):
+            found.append(path)
+    return found
+
+
 def unrecorded_assets(changed, provenance_text):
     """Added or modified asset files that no docs/provenance record names by path."""
     return [path for path in changed if path.startswith(ASSET_DIRS) and path not in provenance_text]
@@ -225,7 +243,7 @@ def validate_running_change(policy, proposal, evidence, owner):
 
 
 def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False,
-                 changed=None, provenance=lambda: ""):
+                 changed=None, provenance=lambda: "", read_blob=lambda path: b""):
     """Apply identical policy to local Git snapshots and hash-verified reviewer inputs.
 
     allow_exception admits the design lane and the owner exception lane. Only the CI policy check
@@ -234,7 +252,8 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
-    if allow_exception and exception_paths(paths):
+    logic = gameplay_assets(paths if changed is None else changed, read_blob) if allow_exception else []
+    if allow_exception and exception_paths(paths) and not logic:
         validate_registry(policy, registry)
         assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
         missing = unrecorded_assets(assets, provenance()) if assets else []
@@ -248,6 +267,12 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
         except ValueError as error:
             raise ValueError(f"{error} This tooling-only change can pass with the owner's comment "
                              f"'Exception {pr['base']['sha']} {pr['head']['sha']}'.") from error
+    if logic:
+        try:
+            return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
+        except ValueError as error:
+            raise ValueError(f"{error} {logic[0]} carries gameplay logic (Blueprint), which needs a gate "
+                             "package even inside a design folder.") from error
     return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
 
 
@@ -286,7 +311,8 @@ def check_pull_request(event):
         return "\n".join(subprocess.check_output(["git", "show", f"{head}:{name}"]).decode("utf-8", "replace")
                          for name in names)
     return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),
-                        allow_exception=True, changed=changed, provenance=provenance)
+                        allow_exception=True, changed=changed, provenance=provenance,
+                        read_blob=lambda path: subprocess.check_output(["git", "show", f"{head}:{path}"]))
 
 
 if __name__ == "__main__":
