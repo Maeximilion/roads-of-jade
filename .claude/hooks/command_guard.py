@@ -102,8 +102,9 @@ def strip_comments(text, shell="bash"):
 def segments(command, shell="bash"):
     text = strip_heredocs(command.replace("\r\n", "\n"))
     if shell == "powershell":
-        # PowerShell has no backslash escapes: keep Windows paths such as C:\work\repo intact.
-        text = strip_comments(text, shell).replace("\\", "\\\\")
+        # A backtick at the end of a line continues it. PowerShell has no backslash escapes: keep Windows
+        # paths such as C:\work\repo intact.
+        text = strip_comments(text.replace("`\n", " "), shell).replace("\\", "\\\\")
     else:
         text = strip_comments(text.replace("\\\n", " "), shell)
     lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")

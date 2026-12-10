@@ -269,6 +269,10 @@ class CommandGuardTests(unittest.TestCase):
                                                config=no_config, shell="powershell"), command_guard.REASONS["main"])
         self.assertIsNone(command_guard.verdict('git commit -m "line one`nline two"', config=no_config,
                                                 shell="powershell"))
+        for command, reason in (("git push origin `\n HEAD:main", "main"), ("gh pr `\n merge 150", "merge")):
+            with self.subTest(command=command):
+                self.assertEqual(command_guard.verdict(command, config=no_config, shell="powershell"),
+                                 command_guard.REASONS[reason])
         missing = str(Path(tempfile.gettempdir()) / "no-such-checkout-for-guard-tests")
         for command in ("git push origin HEAD", "git push", f"git -C {missing} push origin HEAD"):
             with self.subTest(command=command):
