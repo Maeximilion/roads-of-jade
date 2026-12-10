@@ -166,7 +166,15 @@ def check_push(args, current):
     return None
 
 
+GH_GLOBAL_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
+
+
 def check_gh(args):
+    # Skip options that may precede the subcommand, such as `gh -R owner/repo pr merge 5`.
+    index = 0
+    while index < len(args) and args[index].startswith("-"):
+        index += 2 if args[index] in GH_GLOBAL_OPTIONS_WITH_VALUE else 1
+    args = args[index:]
     if len(args) >= 2 and args[0] == "pr" and args[1] == "merge":
         return REASONS["merge"]
     if not args or args[0] != "api":

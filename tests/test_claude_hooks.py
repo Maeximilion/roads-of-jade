@@ -61,6 +61,18 @@ class GateSummaryTests(unittest.TestCase):
             summary = session_start.gate_summary(Path(folder))
         self.assertIn("Gate state unreadable", summary)
 
+    def test_unexpected_shapes_do_not_raise(self):
+        for policy, issues in (([], []), ({"project_state": "running", "eligible_issues": "MMO-G03-01"}, "x"),
+                               ({"project_state": "paused", "completed_gates": "G02", "resume_target": "G03"}, [])):
+            with self.subTest(policy=policy), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                (root / "governance").mkdir()
+                (root / "governance" / "gates.json").write_text(json.dumps(policy), encoding="utf-8")
+                (root / "governance" / "issues.json").write_text(json.dumps(issues), encoding="utf-8")
+                summary = session_start.gate_summary(root)
+                self.assertNotIn("G, 0", summary)
+                self.assertTrue(summary.startswith(("Gate state unreadable", "Gate", "Project")), summary)
+
     def test_repository_policy_is_summarized(self):
         self.assertNotIn("unreadable", session_start.gate_summary(ROOT))
 
@@ -70,6 +82,11 @@ class AgentLimitTests(unittest.TestCase):
         for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"):
             with self.subTest(day=day):
                 self.assertIn(f"({day}, CLAUDE.md)", session_start.agent_limit(ROOT, day))
+
+    def test_undecodable_claude_md_gives_no_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "CLAUDE.md").write_bytes(b"| Monday | \xff | x |")
+            self.assertEqual(session_start.agent_limit(Path(folder), "Monday"), "")
 
     def test_unknown_day_and_missing_file_give_no_line(self):
         self.assertEqual(session_start.agent_limit(ROOT, "Someday"), "")
@@ -91,14 +108,37 @@ class SessionStartOutputTests(unittest.TestCase):
 
     def test_sync_failure_becomes_a_warning_line(self):
         failed = subprocess.CompletedProcess([], 1, stdout="", stderr="No checkout of main was found. Fetch completed.")
-        with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), mock.patch.object(session_start.subprocess, "run", return_value=failed):
+        with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
+                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
+                mock.patch.object(session_start.subprocess, "run", return_value=failed):
             line = session_start.sync_main(ROOT)
         self.assertEqual(line, "Main sync warning: No checkout of main was found. Fetch completed.")
 
     def test_sync_timeout_does_not_raise(self):
         with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
+                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
                 mock.patch.object(session_start.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 45)):
             self.assertIn("did not run", session_start.sync_main(ROOT))
+
+    def test_sync_runs_the_helper_from_origin_main_not_the_checkout(self):
+        def git(*args, cwd):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd,
+                           check=True, capture_output=True, timeout=30)
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            git("init", "--bare", "origin.git", cwd=base)
+            git("clone", str(base / "origin.git"), "work", cwd=base)
+            work = base / "work"
+            (work / "automation").mkdir()
+            helper = work / "automation" / "sync_main.py"
+            helper.write_text('print("trusted helper")\n', encoding="utf-8")
+            git("add", ".", cwd=work)
+            git("commit", "-m", "helper", cwd=work)
+            git("push", "origin", "HEAD:main", cwd=work)
+            helper.write_text('print("untrusted helper")\n', encoding="utf-8")
+            with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
+                self.assertEqual(session_start.sync_main(work), "Main sync: trusted helper")
+                self.assertIn("not readable from origin/main", session_start.sync_main(base))
 
 
 class SessionStartOrderTests(unittest.TestCase):
@@ -151,6 +191,7 @@ class CommandGuardTests(unittest.TestCase):
             "gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'",
             "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{pullRequestId:\"x\"}){clientMutationId}}'",
             "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/12/merge",
+            "gh -R org/repo pr merge 5", "gh --repo org/repo pr merge 5 --squash",
         ], "merge")
 
     def test_blocks_pushes_to_main(self):

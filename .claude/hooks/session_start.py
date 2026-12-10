@@ -22,18 +22,26 @@ def project_root():
     return Path(configured) if configured else Path(__file__).resolve().parents[2]
 
 
+def names(value):
+    return [str(item) for item in value] if isinstance(value, list) else []
+
+
 def gate_summary(root):
+    unreadable = "Gate state unreadable ({}); read governance/gates.json before any work."
     try:
         policy = json.loads((root / "governance/gates.json").read_text(encoding="utf-8"))
         registry = json.loads((root / "governance/issues.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        return f"Gate state unreadable ({error.__class__.__name__}); read governance/gates.json before any work."
-    done = ", ".join(policy.get("completed_gates") or []) or "none"
+        return unreadable.format(error.__class__.__name__)
+    if not isinstance(policy, dict) or not isinstance(registry, dict):
+        return unreadable.format("unexpected shape")
+    done = ", ".join(names(policy.get("completed_gates"))) or "none"
     state = policy.get("project_state")
     if state == "running":
-        titles = {issue["id"]: issue for issue in registry.get("issues", [])}
+        issues = registry.get("issues") if isinstance(registry.get("issues"), list) else []
+        titles = {issue.get("id"): issue for issue in issues if isinstance(issue, dict)}
         eligible = []
-        for package in policy.get("eligible_issues") or []:
+        for package in names(policy.get("eligible_issues")):
             issue = titles.get(package, {})
             eligible.append(f"{package} (#{issue.get('github_issue_number', '?')})")
         listed = ", ".join(eligible) or "none"
@@ -48,19 +56,30 @@ def gate_summary(root):
 def sync_main(root):
     if os.environ.get("ROJ_SKIP_SYNC") == "1":
         return "Main sync skipped."
-    script = root / "automation/sync_main.py"
-    if not script.is_file():
-        return "Main sync unavailable: automation/sync_main.py is missing."
+    # Run the helper as committed on origin/main, never the working-tree copy: a checked-out
+    # contributor branch must not get code executed by merely opening a session on it.
+    helper = trusted_helper(root)
+    if helper is None:
+        return "Main sync skipped: automation/sync_main.py is not readable from origin/main."
     # Never wait for a credential prompt: the hook has no terminal and a hung fetch would hide every line.
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     try:
-        result = subprocess.run([sys.executable, str(script)], cwd=root, capture_output=True, text=True,
+        result = subprocess.run([sys.executable, "-"], input=helper, cwd=root, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=SYNC_TIMEOUT_SECONDS, env=env)
     except Exception as error:  # a hook must report, never crash
         return f"Main sync did not run ({error.__class__.__name__})."
     lines = (result.stdout.strip() or result.stderr.strip() or "no output").splitlines()
     prefix = "Main sync" if result.returncode == 0 else "Main sync warning"
     return f"{prefix}: {lines[-1]}"
+
+
+def trusted_helper(root):
+    try:
+        result = subprocess.run(["git", "show", "origin/main:automation/sync_main.py"], cwd=root,
+                                capture_output=True, text=True, encoding="utf-8", errors="strict", timeout=10)
+    except Exception:  # missing git, timeout or undecodable bytes: no trusted helper
+        return None
+    return result.stdout if result.returncode == 0 and result.stdout.strip() else None
 
 
 def last_sunday(year, month):
@@ -90,7 +109,7 @@ def berlin_day(now_utc=None):
 def agent_limit(root, day):
     try:
         text = (root / "CLAUDE.md").read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, ValueError):
         return ""
     for line in text.splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
