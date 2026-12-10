@@ -270,6 +270,11 @@ class GateTests(unittest.TestCase):
         renamed = "game/Content/RoadsOfJade/Characters/guard.uasset"
         with self.assertRaisesRegex(ValueError, "gameplay logic"):
             check((renamed,), records=(f"`{renamed}`",), blobs={renamed: b"\x00Guard_C\x00BlueprintGeneratedClass\x00"})
+        # A Git LFS pointer hides the asset from the scan, so it needs a gate package as well (GATE-DESIGN-04).
+        pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"0" * 64 + b"\nsize 48211\n"
+        for asset in ("game/Content/RoadsOfJade/Characters/B_Guard.uasset", "game/Content/RoadsOfJade/Art/Guard.uasset"):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "Git LFS"):
+                check((asset,), records=(f"`{asset}`",), blobs={f"head:{asset}": pointer})
         # Deleting a Blueprint or stripping its logic is a gameplay change as well (Codex review on PR #150).
         blueprint = "game/Content/RoadsOfJade/Characters/BP_Guard.uasset"
         skeleton = "game/Content/RoadsOfJade/Characters/SK_Guard.uasset"

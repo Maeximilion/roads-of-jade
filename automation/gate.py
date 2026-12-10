@@ -187,7 +187,8 @@ def gameplay_assets(paths, read_blob):
 def defines_logic(name, blob):
     """Art that only references a Blueprint class (an anim notify, a post-process AnimBlueprint) imports the
     marker too; a Blueprint defines its own <name>_C class, a length-prefixed, null-terminated name."""
-    if any(marker in blob for marker in LOGIC_MARKERS):
+    # A Git LFS pointer hides the asset's bytes from the scan, so it fails closed.
+    if b"version https://git-lfs.github.com/spec/" in blob or any(marker in blob for marker in LOGIC_MARKERS):
         return True
     stem = name.rsplit(".", 1)[0].lower()
     # Non-ASCII names are stored as UTF-16, so the marker alone decides for them (fail closed).
@@ -305,7 +306,8 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
             return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
         except ValueError as error:
             raise ValueError(f"{error} {logic[0]} carries gameplay logic or data (a Blueprint, data, AI "
-                             "or input asset), which needs a gate package even inside a design folder.") from error
+                             "or input asset) or hides its content in a Git LFS pointer, which needs a gate package "
+                             "even inside a design folder.") from error
     return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
 
 
