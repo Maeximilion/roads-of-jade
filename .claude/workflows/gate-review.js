@@ -59,7 +59,8 @@ const criteria = () => agent(`List every package of gate ${GATE} from governance
 const lens = l => agent(`Gate ${GATE} review, lens "${l.key}". ${l.prompt} Report only findings with a concrete scenario. ${READ_ONLY}`, { label: `lens:${l.key}`, phase: 'Review', schema: FINDINGS, ...(l.model ? { model: l.model } : {}) })
   .then(r => {
     if (!r) return null
-    const serious = r.findings.filter(f => f.severity !== 'P2').map((f, id) => ({ id, ...f }))
+    // The positional id wins over any id the lens adds: the blocker list below indexes findings by it.
+    const serious = r.findings.filter(f => f.severity !== 'P2').map((f, id) => ({ ...f, id }))
     if (!serious.length) return { lens: l.key, ...r, verdicts: [] }
     return agent(`Try to refute each of these gate ${GATE} findings against the code, docs and GitHub records. One verdict per finding, with its id. Refuted only with evidence that the scenario cannot happen; real when confirmed; unverified when you could not check it. ${READ_ONLY}
 
