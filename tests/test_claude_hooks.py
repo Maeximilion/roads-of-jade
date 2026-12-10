@@ -216,6 +216,16 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git push origin dev-claude/topic", branch="dev-claude/topic",
                                                 config=config_of({"push.default": ["matching"]})))
 
+    def test_nested_shells_repo_option_and_last_value_precedence(self):
+        self.assert_blocked(["cd /repo && git switch main && bash -c 'git push'",
+                             "git switch main && sh -c \"git push origin HEAD\""], "main")
+        self.assert_blocked(["git push --repo=publish", "git push --repo publish"], "main",
+                            config=config_of({"remote.publish.push": ["HEAD:main"]}))
+        self.assert_blocked(["git push"], "main", config=config_of(
+            {"push.default": ["current", "upstream"], "branch.dev-claude/topic.merge": ["refs/heads/main"]}))
+        self.assertIsNone(command_guard.verdict("git push", branch="dev-claude/topic", config=config_of(
+            {"push.default": ["upstream", "current"], "branch.dev-claude/topic.merge": ["refs/heads/main"]})))
+
     def test_command_scoped_and_environment_configuration_is_honoured(self):
         self.assert_blocked(["git -c remote.origin.push=HEAD:main push", "git -c push.default=upstream push"], "main",
                             config=config_of({"branch.dev-claude/topic.merge": ["refs/heads/main"]}))

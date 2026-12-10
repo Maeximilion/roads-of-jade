@@ -116,8 +116,8 @@ def git_subcommand(args):
 
 
 def with_overrides(read, overrides):
-    """Command-scoped `git -c` values come first, ahead of the checkout's configuration."""
-    return lambda key: overrides.get(key.lower(), []) + read(key)
+    """Command-scoped `git -c` values come last, so they win the last-value rule for scalar settings."""
+    return lambda key: read(key) + overrides.get(key.lower(), [])
 
 
 def switched_branch(subcommand, args):
@@ -132,8 +132,9 @@ def switched_branch(subcommand, args):
     return None
 
 
-def first(values):
-    return values[0] if values else None
+def last(values):
+    """Git's precedence for scalar settings: the last value found wins (system, global, local, -c)."""
+    return values[-1] if values else None
 
 
 def mapped_destination(source, mappings):
@@ -147,8 +148,8 @@ def mapped_destination(source, mappings):
 
 def default_destinations(remote, branch, config):
     """Where `git push [remote]` without refspecs goes, or None when it cannot be established."""
-    remote = (remote or first(config(f"branch.{branch}.pushRemote")) or first(config("remote.pushDefault"))
-              or first(config(f"branch.{branch}.remote")) or "origin")
+    remote = (remote or last(config(f"branch.{branch}.pushRemote")) or last(config("remote.pushDefault"))
+              or last(config(f"branch.{branch}.remote")) or "origin")
     mappings = config(f"remote.{remote}.push")
     if mappings:
         destinations = []
@@ -159,9 +160,9 @@ def default_destinations(remote, branch, config):
                 return None
             destinations.append(branch if dst in ("HEAD", "@") else dst)
         return destinations
-    mode = first(config("push.default")) or "simple"
+    mode = last(config("push.default")) or "simple"
     if mode in ("upstream", "tracking"):
-        return [first(config(f"branch.{branch}.merge")) or branch]
+        return [last(config(f"branch.{branch}.merge")) or branch]
     if mode == "matching":
         return None
     return [] if mode == "nothing" else [branch]
@@ -169,6 +170,7 @@ def default_destinations(remote, branch, config):
 
 def check_push(args, current, config=lambda key: [], explicit_only=False):
     force = lease = repo_given = False
+    repo = None
     positional = []
     index = 0
     while index < len(args):
@@ -186,6 +188,7 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
                 return REASONS["bulk"]
             if name == "--repo":
                 repo_given = True
+                repo = arg.split("=", 1)[1] if "=" in arg else (args[index + 1] if index + 1 < len(args) else None)
             if name in PUSH_OPTIONS_WITH_VALUE and "=" not in arg:
                 index += 1
         elif arg.startswith("-") and len(arg) > 1:
@@ -200,7 +203,7 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
         index += 1
     # With --repo the repository is not positional, so every positional argument is a refspec.
     refspecs = positional if repo_given else positional[1:]
-    remote = None if repo_given or not positional else positional[0]
+    remote = repo if repo_given else (positional[0] if positional else None)
     mappings = config(f"remote.{remote or 'origin'}.push")
     destinations = []
     for refspec in refspecs:
@@ -348,7 +351,7 @@ def git_config(directory):
     return read
 
 
-def verdict(command, cwd=None, branch=None, config=None, depth=0):
+def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
@@ -361,7 +364,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0):
     except ValueError:
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
     here = cwd
-    simulated = {}  # checkout directory -> branch a `git switch` earlier in this command moved to
+    simulated = dict(simulated or {})  # checkout directory -> branch a `git switch` earlier moved to
     for segment in parsed:
         start = command_start(segment)
         if start >= len(segment):
@@ -397,7 +400,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0):
             # A nested shell (`bash -c "..."`, `pwsh -Command "..."`) is checked like a top-level command.
             for index, arg in enumerate(args[:-1]):
                 if arg.lower() in SHELL_COMMAND_FLAGS:
-                    reason = verdict(args[index + 1], cwd, branch, config, depth + 1)
+                    # The nested shell starts where this command has moved to, with the same switches.
+                    reason = verdict(args[index + 1], here, branch, config, depth + 1, simulated)
                     if reason:
                         return reason
                     break
