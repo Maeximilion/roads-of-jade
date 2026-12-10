@@ -574,6 +574,14 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git push --dry-run --set-upstream origin dev-claude/topic",
                                                 branch="dev-claude/topic", config=no_config))
 
+    def test_eval_elif_and_xargs_pushes_are_checked(self):
+        self.assert_blocked(["eval 'git push origin HEAD:main'", "eval git push origin HEAD:main",
+                             "if false; then :; elif git push origin HEAD:main; then :; fi"], "main")
+        self.assert_blocked(["echo HEAD:main | xargs git push origin", "B=main; git push origin HEAD:$B",
+                             "echo main | xargs git switch && git push origin HEAD"], "unresolved")
+        self.assertIsNone(command_guard.verdict("git ls-files -z | xargs -0 grep -n push",
+                                                branch="dev-claude/topic", config=no_config))
+
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
                         "gh pr view 12", "git fetch --prune origin && git switch main",

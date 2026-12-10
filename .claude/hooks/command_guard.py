@@ -22,7 +22,7 @@ import sys
 OWN_BRANCH = re.compile(r"^(?:dev-claude/|claude/|ccr-)")
 HEREDOC = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
 ARITHMETIC = re.compile(r"\$?\(\((?:[^()]|\([^()]*\))*\)\)")
-PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "if", "while", "until", "&"}
+PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "elif", "if", "while", "until", "&"}
 # Commands that run another command after their own options and values (`env -i git push`).
 WRAPPERS = {"command", "exec", "nohup", "time", "sudo", "doas", "env", "builtin", "nice", "ionice", "timeout",
             "stdbuf", "setsid", "taskset", "chrt", "xargs", "unbuffer"}
@@ -627,8 +627,12 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 subcommand, rest = (words[0], words[1:] + rest) if words else (None, rest)
             if subcommand == "send-pack" or (subcommand == "subtree" and "push" in rest):
                 return REASONS["unresolved"]  # plumbing and subtree pushes name refs the guard does not resolve
+            # xargs adds arguments that are only known when it runs.
+            via_xargs = any(program(token) == "xargs" for token in segment[:start])
+            if via_xargs and subcommand == "push":
+                return REASONS["unresolved"]
             if subcommand in ("switch", "checkout", "rebase"):
-                moved = switched_branch(subcommand, rest, where)
+                moved = "" if via_xargs else switched_branch(subcommand, rest, where)
                 if moved is not None:
                     move(where, moved)
             elif subcommand == "push":
@@ -646,6 +650,11 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 return reason
         elif word in HTTP_CLIENTS:
             reason = check_http(args, word, command)
+            if reason:
+                return reason
+        elif word == "eval" and depth < 3:
+            # eval runs its arguments, joined by spaces, as a command.
+            reason = verdict(" ".join(args), here, branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
