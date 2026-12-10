@@ -276,18 +276,18 @@ def validate_running_change(policy, proposal, evidence, owner):
 
 
 def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False,
-                 changed=None, provenance=lambda: "", read_blob=lambda path: b""):
+                 changed=None, provenance=lambda: "", read_blob=lambda path: b"", links=()):
     """Apply identical policy to local Git snapshots and hash-verified reviewer inputs.
 
     allow_exception admits the design lane and the owner exception lane. Only the CI policy check
     passes it, so neither lane makes a PR eligible for the automatic paid review (automation/review.py).
     changed lists the added or modified paths, which need provenance records in every PR the CI check sees;
     provenance returns the text of those records. Gameplay logic is classified over every changed path,
-    deletions included.
+    deletions included. links lists symlinks and submodules, whose content the check cannot read.
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
-    logic = gameplay_assets(paths, read_blob) if allow_exception else []
+    logic = ([path for path in paths if path in links] + gameplay_assets(paths, read_blob)) if allow_exception else []
     if allow_exception:
         # Provenance before import holds for every PR, packaged work included, not only for the lanes.
         assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
@@ -309,8 +309,8 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
             return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
         except ValueError as error:
             raise ValueError(f"{error} {logic[0]} carries gameplay logic or data (a Blueprint, data, AI "
-                             "or input asset) or hides its content in a Git LFS pointer, which needs a gate package "
-                             "even inside a design folder.") from error
+                             "or input asset) or hides its content in a Git LFS pointer, a symlink or a submodule, which "
+                             "needs a gate package even inside a design folder.") from error
     return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
 
 
@@ -342,6 +342,9 @@ def check_pull_request(event):
     paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
     changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AMT", "-z",
                                        f"{base}...{head}"]).decode().split("\0")[:-1]
+    raw = subprocess.check_output(["git", "diff", "--no-renames", "--raw", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
+    # ":<old mode> <new mode> <old id> <new id> <status>" then the path; 120000 is a symlink, 160000 a submodule.
+    links = {path for meta, path in zip(raw[::2], raw[1::2]) if {"120000", "160000"} & set(meta[1:].split()[:2])}
 
     def read_blob(path):
         # Base and head contents, whichever exist: a deleted or stripped Blueprint is still a gameplay change.
@@ -361,7 +364,8 @@ def check_pull_request(event):
         return "\n".join(subprocess.check_output(["git", "show", f"{head}:{name}"]).decode("utf-8", "replace")
                          for name in names)
     return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),
-                        allow_exception=True, changed=changed, provenance=provenance, read_blob=read_blob)
+                        allow_exception=True, changed=changed, provenance=provenance, read_blob=read_blob,
+                        links=links)
 
 
 if __name__ == "__main__":

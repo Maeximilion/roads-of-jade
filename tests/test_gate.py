@@ -198,7 +198,8 @@ class GateTests(unittest.TestCase):
         record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
         readme = "| Editable source and export | `art-source/props/cargo-case.blend` |"
 
-        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None, policy=paused, typechanged=()):
+        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None, policy=paused, typechanged=(),
+                  links=()):
             pr = {"user": {"login": "owner"}, "body": "Closes #22", "number": 7, "base": {"sha": "base", "repo": repo},
                   "head": {"sha": "head", "repo": repo}}
             files = {"base:governance/gates.json": policy, "base:governance/issues.json": {"issues": rows},
@@ -218,6 +219,9 @@ class GateTests(unittest.TestCase):
                 if args[1] == "ls-tree":
                     return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode() + \
                         b"docs/provenance/README.md\0"
+                if "--raw" in args:
+                    modes = {p: "160000" if p in links else "100644" for p in paths}
+                    return "".join(f":{modes[p]} {modes[p]} {'1' * 40} {'2' * 40} M\0{p}\0" for p in paths).encode()
                 status = {**dict.fromkeys(paths, "M"), **dict.fromkeys(typechanged, "T"), **dict.fromkeys(deleted, "D")}
                 letters = [arg.split("=", 1)[1] for arg in args if arg.startswith("--diff-filter=")]
                 listed = [p for p in paths if not letters or status[p] in letters[0]]
@@ -320,11 +324,17 @@ class GateTests(unittest.TestCase):
         banner = "game/Content/RoadsOfJade/Art/T_Banner.uasset"
         with self.assertRaisesRegex(ValueError, "names " + banner):
             check((banner,), records=(), typechanged=(banner,))
+        # A submodule or symlink brings in content the check never reads, so it needs a gate package (GATE-DESIGN-08).
+        vendor = "game/Content/RoadsOfJade/Art/VendorPack"
+        for link in (vendor, "art-source/props/case.blend"):
+            with self.subTest(link=link), self.assertRaisesRegex(ValueError, "submodule"):
+                check((link,), records=(f"`{link}`",), links=(link,))
         # Every PR needs provenance for its assets, packaged work and Blueprint drops included (GATE-PROV-01).
         running = dict(paused, project_state="running", active_gate="G03", resume_target=None,
                        eligible_issues=["MMO-G03-01"])
         cart = ("game/Source/RoadsOfJade/Cargo.cpp", "game/Content/RoadsOfJade/Art/SM_CargoCart.uasset")
         self.assertEqual(check(cart, records=(f"`{cart[1]}`",), policy=running), list(cart))
+        self.assertEqual(check((vendor,), records=(f"`{vendor}`",), links=(vendor,), policy=running), [vendor])
         for paths in (cart, (blueprint, skeleton), ("game/Content/RoadsOfJade/Data/DT_Prices.uasset",)):
             with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "provenance"):
                 check(paths, records=(), policy=running)
