@@ -594,6 +594,16 @@ class CommandGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
+    def test_cmd_and_invoke_expression_are_nested_shells(self):
+        for command in ("cmd /c git push origin HEAD:main", 'cmd.exe /C "git push origin main"',
+                        "Invoke-Expression 'git push origin main'", 'iex "git push origin main"',
+                        "Invoke-Expression -Command 'git push origin main'"):
+            with self.subTest(command=command):
+                self.assertEqual(command_guard.verdict(command, branch="dev-claude/topic", config=no_config,
+                                                       shell="powershell"), command_guard.REASONS["main"])
+        self.assert_blocked(["cmd //c 'git push origin main'"], "main")
+        self.assertIsNone(command_guard.verdict("cmd /c dir C:\\work", config=no_config, shell="powershell"))
+
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
                         "gh pr view 12", "git fetch --prune origin && git switch main",

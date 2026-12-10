@@ -10,7 +10,9 @@ pattern, a commit message) is never read as a command. Exit code 2 blocks the ca
 reason to Claude; unreadable input also blocks, because a guard has to fail closed.
 
 Known limits: the guard catches mistakes, not deliberate evasion. It does not read files or pipes that feed
-commands or queries (`bash script.sh`, `... | bash`, `gh api graphql -F query=@merge.graphql`).
+commands or queries (`bash script.sh`, `... | bash`, `... | iex`, `gh api graphql -F query=@merge.graphql`),
+programs started with their arguments in a list (`Start-Process git -ArgumentList ...`), or environment
+variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`).
 """
 
 import json
@@ -48,7 +50,7 @@ CONTENTS = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/contents(?:/|$)")
 BRANCH_FIELD = re.compile(r"""(?:(?:(?<![\w-])|(?<=-[fF]))branch=|["']branch["']\s*:\s*)["']?([^\s"',}]+)""")
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
 CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
-SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
+SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd"}
 SHELL_COMMAND_FLAGS = {"-c", "-command"}
 SHELL_COMMAND_CLUSTER = re.compile(r"-[A-Za-z]*c[A-Za-z]*")  # bash -c, -lc, -ec, -euxc
 CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
@@ -659,21 +661,28 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             reason = check_http(args, word, command)
             if reason:
                 return reason
-        elif word == "eval" and depth < 3:
-            # eval runs its arguments, joined by spaces, as a command.
-            reason = verdict(" ".join(args), here, branch, config, depth + 1, simulated, shell)
+        elif word in ("eval", "invoke-expression", "iex") and depth < 3:
+            # eval and Invoke-Expression run their arguments, joined by spaces, as a command.
+            text = " ".join(arg for arg in args if arg.lower() != "-command")
+            reason = verdict(text, here, branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
-            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `bash <<EOF`) is checked like a top-level
-            # command. It starts where this command has moved to, with the same switches.
-            nested = "powershell" if word in ("pwsh", "powershell") else "bash"
+            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `cmd /c ...`, `bash <<EOF`) is checked like a
+            # top-level command. It starts where this command has moved to, with the same switches. cmd keeps
+            # Windows paths as PowerShell does, so it is read like PowerShell.
+            nested = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
             for index, arg in enumerate(args[:-1]):
-                if arg.lower() in SHELL_COMMAND_FLAGS or (nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
-                    reason = verdict(args[index + 1], here, branch, config, depth + 1, simulated, nested)
-                    if reason:
-                        return reason
-                    break
+                if word == "cmd" and arg.lower() in ("/c", "/k", "//c", "//k"):
+                    script = " ".join(args[index + 1:])  # cmd runs the rest of its line
+                elif arg.lower() in SHELL_COMMAND_FLAGS or (nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
+                    script = args[index + 1]
+                else:
+                    continue
+                reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                if reason:
+                    return reason
+                break
             else:
                 for script in scripts:
                     reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
