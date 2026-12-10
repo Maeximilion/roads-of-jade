@@ -1,6 +1,6 @@
 Work on package $ARGUMENTS (an ID such as MMO-G03-01, or its issue number).
 
-Read every governance file in steps 0 to 2 as committed on `origin/main`, which authorizes work: run `git fetch origin`, then `git show origin/main:governance/gates.json` (likewise `governance/issues.json` and `governance/project.json`), never the working-tree copy, which a topic branch may carry outdated.
+Read every governance file in steps 0 to 2 as committed on `origin/main`, which authorizes work: run `git fetch origin`, then `git show refs/remotes/origin/main:governance/gates.json` (the full ref, so a local branch or tag named `origin/main` cannot stand in for it) (likewise `governance/issues.json` and `governance/project.json`), never the working-tree copy, which a topic branch may carry outdated.
 
 0. Model check: take the package's `area:` and `type:` labels from `governance/issues.json` and look them up in `CLAUDE.md` "Model routing" (the label mapping is below the table). If the running model or effort is below the routed setting, stop with one line naming the setting to switch to (only the owner can switch). A higher setting may continue; say so in one line.
 1. Authority check, before anything else: `governance/gates.json` on `origin/main` must have `project_state` `running`, and the package must be in `eligible_issues` and belong to `active_gate`. Otherwise stop: name the state and what the owner has to decide (`docs/gates.md`). No branch, no code.
