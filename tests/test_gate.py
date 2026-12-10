@@ -248,8 +248,9 @@ class GateTests(unittest.TestCase):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 check(("docs/design/notes.md", code))
         guard = "| Asset | `game/Content/RoadsOfJade/Characters/BP_Guard.uasset`, `game/Content/RoadsOfJade/Characters/SK_Guard.uasset`, `game/Content/RoadsOfJade/Maps/L_Huayin.umap` |"
+        own_class = b"\x0b\x00\x00\x00SK_Guard_C\x00\x00\x00\x00\x00BlueprintGeneratedClass\x00"
         for asset, blob in (("game/Content/RoadsOfJade/Characters/BP_Guard.uasset", None),
-                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"..BlueprintGeneratedClass..")):
+                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", own_class)):
             with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check((asset,), records=(guard,), blobs={asset: blob} if blob else None)
         self.assertEqual(check(("game/Content/RoadsOfJade/Characters/SK_Guard.uasset",), records=(guard,)),
@@ -257,12 +258,24 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=(guard,),
                                blobs={"game/Content/RoadsOfJade/Maps/L_Huayin.umap": b"LevelScriptBlueprint"}),
                          ["game/Content/RoadsOfJade/Maps/L_Huayin.umap"])
+        # Art that only references a Blueprint class (a notify, a post-process AnimBlueprint) defines no logic;
+        # a Blueprint defines its own <name>_C class (GATE-DESIGN-03).
+        walk = "game/Content/RoadsOfJade/Characters/A_Guard_Walk.uasset"
+        for asset, blob in ((walk, b"\x00AN_Footstep_C\x00\x00BlueprintGeneratedClass\x00"),
+                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"\x00ABP_GuardFace_C\x00\x00AnimBlueprintGeneratedClass\x00"),
+                            ("game/Content/RoadsOfJade/Characters/Walk.uasset",
+                             b"\x00A_Guard_Walk_C\x00\x00BlueprintGeneratedClass\x00")):
+            with self.subTest(asset=asset):
+                self.assertEqual(check((asset,), records=(f"`{asset}`",), blobs={asset: blob}), [asset])
+        renamed = "game/Content/RoadsOfJade/Characters/guard.uasset"
+        with self.assertRaisesRegex(ValueError, "gameplay logic"):
+            check((renamed,), records=(f"`{renamed}`",), blobs={renamed: b"\x00Guard_C\x00BlueprintGeneratedClass\x00"})
         # Deleting a Blueprint or stripping its logic is a gameplay change as well (Codex review on PR #150).
         blueprint = "game/Content/RoadsOfJade/Characters/BP_Guard.uasset"
         skeleton = "game/Content/RoadsOfJade/Characters/SK_Guard.uasset"
         for paths, deleted, blobs in (((blueprint,), (blueprint,), None),
-                                      ((skeleton,), (skeleton,), {f"base:{skeleton}": b"..BlueprintGeneratedClass.."}),
-                                      ((skeleton,), (), {f"base:{skeleton}": b"..BlueprintGeneratedClass..",
+                                      ((skeleton,), (skeleton,), {f"base:{skeleton}": own_class}),
+                                      ((skeleton,), (), {f"base:{skeleton}": own_class,
                                                          f"head:{skeleton}": b"\x00mesh data"})):
             with self.subTest(paths=paths, deleted=deleted), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check(paths, records=(guard,), deleted=deleted, blobs=blobs)

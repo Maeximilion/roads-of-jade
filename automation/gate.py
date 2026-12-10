@@ -25,12 +25,13 @@ DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
 ) + MAP_PACKAGE_DIRS
 ASSET_DIRS = ("art-source/", "game/Content/")
 # Gameplay logic and data inside engine assets stay gated even in design folders: Blueprint-family, data,
-# AI and input names by Unreal convention, and any non-map asset whose bytes name a generated Blueprint
-# class, an engine gameplay class or a class of the game's own module.
+# AI and input names by Unreal convention, and any non-map asset whose bytes define a Blueprint class or
+# name an engine gameplay class or a class of the game's own module.
 LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_",
                   "DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")
-LOGIC_MARKERS = (b"BlueprintGeneratedClass", b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData",
-                 b"StateTree", b"InputMappingContext", b"InputAction", b"/Script/RoadsOfJade")
+BLUEPRINT_MARKER = b"BlueprintGeneratedClass"
+LOGIC_MARKERS = (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree",
+                 b"InputMappingContext", b"InputAction", b"/Script/RoadsOfJade")
 # Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
 EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
@@ -178,10 +179,20 @@ def gameplay_assets(paths, read_blob):
         if name.startswith(LOGIC_PREFIXES):
             found.append(path)
         # A map's actor packages are level design like the .umap: a placed Blueprint actor names its class.
-        elif (path.endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS)
-              and any(marker in read_blob(path) for marker in LOGIC_MARKERS)):
+        elif path.endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS) and defines_logic(name, read_blob(path)):
             found.append(path)
     return found
+
+
+def defines_logic(name, blob):
+    """Art that only references a Blueprint class (an anim notify, a post-process AnimBlueprint) imports the
+    marker too; a Blueprint defines its own <name>_C class, a length-prefixed, null-terminated name."""
+    if any(marker in blob for marker in LOGIC_MARKERS):
+        return True
+    stem = name.rsplit(".", 1)[0].lower()
+    # Non-ASCII names are stored as UTF-16, so the marker alone decides for them (fail closed).
+    own_class = b"\x00" + stem.encode() + b"_c\x00" if stem.isascii() else b""
+    return BLUEPRINT_MARKER in blob and own_class in blob.lower()
 
 
 def map_of(path):
