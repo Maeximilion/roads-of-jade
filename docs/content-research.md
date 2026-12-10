@@ -1577,3 +1577,130 @@ The owner works through one point at a time. Estates, housing, fortresses, and q
 - How many quality tiers are there, and what are their names?
 - How large are the blueprint world quotas, and do blueprints return or expire when their owners are inactive?
 - What values do Thief potions get, and what is the Hunter's counter?
+
+### Addendum to points 1 and 2, third round of 2026-12-10
+
+Owner input recorded; recommendations follow each item. Nothing here is decided unless marked "owner".
+
+#### Gathering, dungeons and spawns
+
+- **Owner idea:** endgame resource dungeons, one theme per resource (cave for ore, jungle for herbs and wood), each with easy, medium and hard tiers. Resources can be gathered in the final room, and higher tiers give better chances at rarer materials.
+  - Owner leaning: ultra-rare materials spawn only in the open world.
+  - Recommendation: agree. Instances are safe from Thieves, so ultra-rare drops there would bypass the core loop of risk and transport. Dungeon yields stay heavy goods that must be carried from the dungeon entrance in the open world to a town. Instanced dungeons are an endgame package after G08 and follow the measurement rule of F21.
+- **Owner idea:** gathering levels.
+  - Rarer nodes and tree species need a higher gathering level, and endgame zones need higher levels.
+  - Low-level nodes still appear in high zones, but less often.
+  - Recommendation: adopt.
+- **Owner idea: logging areas.** Trees are felled only in designated logging areas on the map. Recommendation: adopt; it keeps landscapes intact and simplifies tree respawn.
+- **Owner idea: tree-fall sound.** Splintering wood, breaking fibres, the fall, branches cracking on the ground, and a deep but not loud bass impact that the player feels. Recommendation: layered sound, consisting of:
+  - tool-and-species impacts
+  - a rising creak as warning before the fall
+  - fibre snaps and the air rush of the fall
+  - a low-frequency impact capped in loudness
+  - debris
+
+  It is attenuated by distance, so nearby players hear a tree fall.
+- **Owner idea: activity-scaled respawn.**
+  - Respawn time falls, down to a floor, as more players gather in a spawn zone.
+  - Only players gathering that resource with the matching lifeskill count.
+  - Players idle for more than 10 minutes stop counting, silently.
+  - Recommendation: count activity, not presence. A player counts while they performed a gathering action on that resource in the zone within the last N minutes. This covers the lifeskill rule and the idle rule in one server-side check, cannot be triggered by guild members standing around, and needs no notification.
+
+#### Potions
+
+- **Owner idea: NPC potions are the PvE baseline.** HP and MP potions come in a tier every 10 character levels, from town NPCs and as quest rewards. A percentage-restoring potion type has a longer cooldown.
+  - Recommendation: adopt the mechanism with this game's own values, names and visuals, not another game's.
+  - Player-made potions are better on one axis: higher percentage, faster effect, combined HP and MP, or special effects such as antidotes or cold resistance.
+  - The rarest potions restore 50 to 75 percent, need ultra-rare open-world herbs and carry long shared cooldowns.
+
+#### Requests, orders and the market
+
+- **Owner (agreed):** player market, town orders where the first deliverer earns the premium, and towns that create orders when stocks run low.
+- **Owner idea: a demand board.**
+  - Players post requests with a price.
+  - Others can accept or counter-offer.
+  - One claimant at a time, with a claim fee.
+  - A deadline scaled to the task; a missed deadline pays a penalty to the requester.
+  - No spam.
+- **Recommendation:**
+  - Two kinds:
+    - **Buy orders** for standard goods: the price is held in escrow and the order fills on delivery to the town store, without counter-offers.
+    - **Requests** for crafted, rare or blueprint goods: escrowed price, optional counter-offer, exclusive claim with a forfeitable deposit, and a deadline.
+  - Listing fees and a cap on open requests per character limit spam and act as a gold sink.
+  - Requests for blueprint goods are shown only to holders of that blueprint (owner idea; adopt).
+- **Owner stance:** gold is never purchasable with real money. This matches F14 A.
+- **Recommendation against real-money trading through fake orders:**
+  - Price bands around a reference price, from the rolling median of recent trades, for every order and listing.
+  - Wider bands for rare and unique goods, but never "1 gold".
+  - Direct player-to-player trade and mail must obey the same bands, or they bypass every market rule.
+- **Owner idea: announcements and price limits.**
+  - Watchers get a notice one hour before a super-rare listing goes live.
+  - Price floors and ceilings apply.
+  - Undercutting is allowed only in steps (for example 1, 5 or 10 percent), never 99 percent at once.
+  - Unique items get a seller-set price with a recommendation and an underpricing warning.
+  - Recommendation: adopt.
+
+#### Regional prices and town economies
+
+- **Owner (agreed):**
+  - Regional scarcity, for example mountain towns with more ore and lower demand.
+  - Raw-resource price spreads stay moderate; caravans remain the main source of large income, with risk.
+- **Owner idea:** towns keep their own resource stock, supplied by NPC trader supply chains and restocked by player deliveries. Owner question: should town prices be fixed?
+  - Recommendation: not fixed but banded. The price follows the town's stock inside a fixed floor and ceiling. Players can plan, and the price differences that caravans live on still exist (G05-01). Fully fixed prices would remove the reason to haul.
+- **Owner idea:** rare setting herbs sell high between players; towns do not buy them at a premium.
+  - Recommendation: adopt; a town buys them only at a low floor price.
+
+#### Rest stops, logout and camping
+
+- **Owner (agreed):** a lifeskill camp, post station or tea house is optional and never essential for a Trader.
+- **Owner concern:** abuse.
+  - A Trader logs out at a safe spot while a Thief waits outside, or a Trader cannot leave because a Thief waits at the door.
+  - Players camp exits, or sit out fog or night at a safe spot.
+- **Recommendations** (first principles: the core loop needs cargo exposure in transit, and waiting must cost something rather than be free):
+  - Logging out with cargo is safe only in towns. Elsewhere the pack train stays in the world for a short vulnerable period before the character leaves; the cargo is not teleported to safety.
+  - Rest stops protect characters inside a guarded perimeter, with several exits. Cargo protection there has a maximum stay; afterwards the protection ends for that caravan.
+  - NPC guards act inside the perimeter, so campers must wait at a distance and cannot block a single door.
+  - Waiting out weather is a valid tactic only at a price: perishable cargo, contract deadlines and stop fees.
+  - Hunters waiting near stops for Thieves are the intended job play, not abuse.
+  - These rules join the recall-time and hideout tests of decision log #101.
+
+#### Thief potions, stealth and hit-and-run
+
+- **Owner leaning:**
+  - No invisibility potions for every Thief.
+  - Stealth comes from the Yin and Yang shadow walk (#102).
+  - Invisible players move slower and regain speed when revealed.
+  - Hit-and-run with speed buffs must not work.
+  - Invisibility potions might fit opt-in fortress ambushes.
+- **Recommendation:**
+  - Adopt.
+  - Speed effects cannot be used for a few seconds after dealing or taking damage, which stops hit-and-run.
+  - Stealth reveal comes from towers (#44) and Hunter skills.
+
+#### PvP power limits (G07)
+
+- **Owner leaning:** lift or reduce the G07 PvP caps for power earned by hard grinding, such as the rarest potions.
+- **Recommendation:**
+  - Earned power is rewarded, and nothing purchasable adds power (hard rule 3).
+  - The caps exist for the non-consenting side of job PvP: a Trader who cannot win stops hauling, and then Thieves lose their prey too.
+  - Use context-dependent limits: loose or none in opt-in PvP (fortresses, arenas, duels), and a meaningful but bounded advantage with diminishing returns in caravan PvP.
+  - The owner decides this in MMO-G07-01 (Issue #50).
+
+#### Blueprints, research and unique drops
+
+- **Owner (preferred):**
+  - A limited world quota per blueprint.
+  - A blueprint is revoked after inactivity and returns to the pool.
+  - The holder is warned at the drop.
+  - Requests for blueprint goods are visible only to holders.
+- **Owner idea:** unique drops can also come from ordinary mobs at any level, not only named uniques, so players without time for spawn camping have a chance.
+  - Recommendation: adopt with the world quota.
+  - The chance per kill scales with the mob's level relative to the player's, so high-level characters or bots farming trivial mobs get nothing.
+- **Owner (preferred):**
+  - Only unique crafts need blueprints; ordinary potions and scrolls are always craftable.
+  - Each lifeskill has its own unique pool, and activation needs that lifeskill.
+  - Uniques demand large amounts of materials.
+- **Recommendation on inactivity:**
+  - Measure use of the blueprint, not total playtime: no crafting from it and no login for 30 days triggers a warning, and 14 more days return it to the pool.
+- **Owner idea:** the holder's name leaves the Inventors' Book when a blueprint is revoked.
+  - Recommendation: keep the first discoverer in the Inventors' Book as history, and show current holders in a separate Masters' List that changes with the pool.
