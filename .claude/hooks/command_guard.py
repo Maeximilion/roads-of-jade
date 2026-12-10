@@ -7,6 +7,9 @@ force-pushes (only with a lease) solely to its own session branches (dev-claude/
 The command is split into shell segments and tokens with shlex, so text inside quotes (a grep
 pattern, a commit message) is never read as a command. Exit code 2 blocks the call and returns the
 reason to Claude; unreadable input also blocks, because a guard has to fail closed.
+
+Known limits: the guard catches mistakes, not deliberate evasion. It does not read files or pipes that feed
+commands or queries (`bash script.sh`, `... | bash`, `gh api graphql -F query=@merge.graphql`).
 """
 
 import json
