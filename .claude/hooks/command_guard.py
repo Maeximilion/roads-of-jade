@@ -174,12 +174,12 @@ def last(values):
 
 
 def mapped_destination(source, mappings):
-    """The destination a remote.<name>.push mapping gives an explicit source, if one matches."""
+    """(destination, forced) a remote.<name>.push mapping gives an explicit source, or (None, False)."""
     for mapping in mappings:
         src, _, dst = mapping.lstrip("+").partition(":")
         if dst and src.removeprefix("refs/heads/") == source.removeprefix("refs/heads/") and "*" not in src:
-            return dst
-    return None
+            return dst, mapping.startswith("+")
+    return None, False
 
 
 def default_destinations(remote, branch, config):
@@ -188,20 +188,21 @@ def default_destinations(remote, branch, config):
               or last(config(f"branch.{branch}.remote")) or "origin")
     mappings = config(f"remote.{remote}.push")
     if mappings:
-        destinations = []
+        # A leading "+" in a configured mapping forces the update, like an explicit +refspec.
+        destinations, forced = [], any(mapping.startswith("+") for mapping in mappings)
         for mapping in mappings:
             src, _, dst = mapping.lstrip("+").partition(":")
             dst = dst or src
             if "*" in src or "*" in dst:
-                return None
+                return None, False
             destinations.append(branch if dst in ("HEAD", "@") else dst)
-        return destinations
+        return destinations, forced
     mode = last(config("push.default")) or "simple"
     if mode in ("upstream", "tracking"):
-        return [last(config(f"branch.{branch}.merge")) or branch]
+        return [last(config(f"branch.{branch}.merge")) or branch], False
     if mode == "matching":
-        return None
-    return [] if mode == "nothing" else [branch]
+        return None, False
+    return ([] if mode == "nothing" else [branch]), False
 
 
 def check_push(args, current, config=lambda key: [], explicit_only=False):
@@ -253,12 +254,14 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
         if ":" not in refspec:
             if explicit_only:
                 return REASONS["explicit"]
-            destination = mapped_destination(destination, mappings) or destination
+            mapped, forced = mapped_destination(destination, mappings)
+            destination, force = mapped or destination, force or forced
         destinations.append(destination.removeprefix("refs/heads/"))
     if not refspecs and explicit_only:
         return REASONS["explicit"]
     if not refspecs:
-        defaults = default_destinations(remote, current() or "", config)
+        defaults, forced = default_destinations(remote, current() or "", config)
+        force = force or forced
         if defaults is None:
             return REASONS["refspec"]
         destinations.extend(defaults)

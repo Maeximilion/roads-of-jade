@@ -26,11 +26,25 @@ def names(value):
     return [str(item) for item in value] if isinstance(value, list) else []
 
 
+def committed(root, path):
+    """The file as committed on origin/main, the revision that authorizes work, or None."""
+    try:
+        result = subprocess.run(["git", "show", f"origin/main:{path}"], cwd=root, capture_output=True, text=True,
+                                encoding="utf-8", errors="strict", timeout=10)
+    except Exception:  # missing git, timeout or undecodable bytes
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
 def gate_summary(root):
     unreadable = "Gate state unreadable ({}); read governance/gates.json before any work."
+    texts = [committed(root, "governance/gates.json"), committed(root, "governance/issues.json")]
+    # Authority lives on origin/main; a topic branch or worktree may carry an outdated copy.
+    source = "origin/main" if all(text is not None for text in texts) else "this checkout"
     try:
-        policy = json.loads((root / "governance/gates.json").read_text(encoding="utf-8"))
-        registry = json.loads((root / "governance/issues.json").read_text(encoding="utf-8"))
+        if source == "this checkout":
+            texts = [(root / name).read_text(encoding="utf-8") for name in ("governance/gates.json", "governance/issues.json")]
+        policy, registry = json.loads(texts[0]), json.loads(texts[1])
     except (OSError, ValueError) as error:
         return unreadable.format(error.__class__.__name__)
     if not isinstance(policy, dict) or not isinstance(registry, dict):
@@ -45,10 +59,10 @@ def gate_summary(root):
             issue = titles.get(package, {})
             eligible.append(f"{package} (#{issue.get('github_issue_number', '?')})")
         listed = ", ".join(eligible) or "none"
-        return f"Gate {policy.get('active_gate')} is running; completed: {done}; eligible packages: {listed}."
+        return f"Gate {policy.get('active_gate')} is running ({source}); completed: {done}; eligible packages: {listed}."
     if state == "paused":
         target = policy.get("suspended_gate") or policy.get("resume_target")
-        return (f"Project paused; completed: {done}; next gate: {target or 'none'}. No package is eligible: "
+        return (f"Project paused ({source}); completed: {done}; next gate: {target or 'none'}. No package is eligible: "
                 "PRs fail policy-check until the owner authorizes the gate (docs/gates.md).")
     return f"Project state {state}; completed: {done}. No further transitions."
 

@@ -81,6 +81,27 @@ class GateSummaryTests(unittest.TestCase):
                              [{"id": ["bad"], "github_issue_number": 1}, {"id": "MMO-G03-01", "github_issue_number": 22}])
             self.assertIn("MMO-G03-01 (#22)", session_start.gate_summary(root))
 
+    def test_gate_state_comes_from_origin_main_not_the_branch(self):
+        def git(*args, cwd):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd,
+                           check=True, capture_output=True, timeout=30)
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            git("init", "--bare", "origin.git", cwd=base)
+            git("clone", str(base / "origin.git"), "work", cwd=base)
+            work = base / "work"
+            write_governance(work, {"project_state": "paused", "completed_gates": ["G02"], "resume_target": "G03",
+                                    "eligible_issues": []}, [])
+            git("add", ".", cwd=work)
+            git("commit", "-m", "paused", cwd=work)
+            git("push", "origin", "HEAD:main", cwd=work)
+            git("fetch", "origin", cwd=work)
+            (work / "governance" / "gates.json").write_text(json.dumps(
+                {"project_state": "running", "active_gate": "G03", "completed_gates": ["G02"],
+                 "eligible_issues": ["MMO-G03-01"]}), encoding="utf-8")
+            summary = session_start.gate_summary(work)
+        self.assertTrue(summary.startswith("Project paused (origin/main)"), summary)
+
     def test_repository_policy_is_summarized(self):
         self.assertNotIn("unreadable", session_start.gate_summary(ROOT))
 
@@ -275,6 +296,14 @@ class CommandGuardTests(unittest.TestCase):
         detached = subprocess.CompletedProcess([], 0, stdout="HEAD\n", stderr="")
         with mock.patch.object(command_guard.subprocess, "run", return_value=detached):
             self.assertIsNone(command_guard.current_branch("."))
+
+    def test_forced_configured_mappings_count_as_force(self):
+        self.assert_blocked(["git push", "git push origin"], "force", config=config_of(
+            {"remote.origin.push": ["+refs/heads/dev-claude/topic:refs/heads/dev-codex/other"]}))
+        self.assert_blocked(["git push origin dev-claude/topic"], "force", config=config_of(
+            {"remote.origin.push": ["+refs/heads/dev-claude/topic:refs/heads/dev-claude/topic"]}))
+        self.assertIsNone(command_guard.verdict("git push", branch="dev-claude/topic", config=config_of(
+            {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/dev-claude/topic"]})))
 
     def test_command_scoped_and_environment_configuration_is_honoured(self):
         self.assert_blocked(["git -c remote.origin.push=HEAD:main push", "git -c push.default=upstream push"], "main",
