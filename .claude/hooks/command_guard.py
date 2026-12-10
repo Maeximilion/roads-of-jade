@@ -370,7 +370,7 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
                 # A local branch name goes to its upstream, as refspec_append_mapped() in git's builtin/push.c does.
                 mapped = last(config(f"branch.{refspec.removeprefix('refs/heads/')}.merge"))
             destination, force = mapped or destination, force or forced
-        destinations.append(destination.removeprefix("refs/heads/"))
+        destinations.append(destination)
     if not refspecs and explicit_only:
         return REASONS["explicit"]
     if not refspecs:
@@ -379,7 +379,8 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
         if defaults is None:
             return REASONS["refspec"]
         destinations.extend(defaults)
-    destinations = [destination.removeprefix("refs/heads/") for destination in destinations]
+    # git expands a destination such as heads/main through refs/%s, so it names the branch main too.
+    destinations = [destination.removeprefix("refs/").removeprefix("heads/") for destination in destinations]
     if "main" in destinations:
         return REASONS["main"]
     if any(not destination for destination in destinations):

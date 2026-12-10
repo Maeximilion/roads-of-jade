@@ -547,6 +547,15 @@ class CommandGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
+    def test_heads_prefixed_destinations_name_the_branch(self):
+        self.assert_blocked(["git push origin HEAD:heads/main", "git push origin heads/main",
+                             "git push origin dev-claude/topic:refs/heads/main"], "main")
+        self.assert_blocked(["git push --force-with-lease origin HEAD:heads/dev-codex/other"], "lease")
+        for command in ("git push origin HEAD:refs/heads/heads/main",
+                        "git push --force-with-lease origin HEAD:heads/dev-claude/topic"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
                         "gh pr view 12", "git fetch --prune origin && git switch main",
