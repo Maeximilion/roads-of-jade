@@ -20,10 +20,13 @@ DESIGN_FILES = {"docs/content-research.md"}
 DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
     f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX"))
 ASSET_DIRS = ("art-source/", "game/Content/")
-# Gameplay logic inside engine assets stays gated even in design folders: Blueprint-family names by
-# Unreal convention, and any non-map asset whose bytes name a generated Blueprint class.
-LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_")
-LOGIC_MARKERS = (b"BlueprintGeneratedClass", b"WidgetBlueprintGeneratedClass", b"AnimBlueprintGeneratedClass")
+# Gameplay logic and data inside engine assets stay gated even in design folders: Blueprint-family, data,
+# AI and input names by Unreal convention, and any non-map asset whose bytes name a generated Blueprint
+# class, an engine gameplay class or a class of the game's own module.
+LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_",
+                  "DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")
+LOGIC_MARKERS = (b"BlueprintGeneratedClass", b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData",
+                 b"StateTree", b"InputMappingContext", b"InputAction", b"/Script/RoadsOfJade")
 # Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
 EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
@@ -275,8 +278,8 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
         try:
             return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
         except ValueError as error:
-            raise ValueError(f"{error} {logic[0]} carries gameplay logic (Blueprint), which needs a gate "
-                             "package even inside a design folder.") from error
+            raise ValueError(f"{error} {logic[0]} carries gameplay logic or data (a Blueprint, data, AI "
+                             "or input asset), which needs a gate package even inside a design folder.") from error
     return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
 
 

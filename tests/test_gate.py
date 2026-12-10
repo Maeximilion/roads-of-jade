@@ -257,6 +257,16 @@ class GateTests(unittest.TestCase):
             with self.subTest(paths=paths, deleted=deleted), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check(paths, records=(guard,), deleted=deleted, blobs=blobs)
         self.assertEqual(check((skeleton,), records=(), deleted=(skeleton,)), [skeleton])
+        # Gameplay data, AI and input assets are programming too, by name or by content (GATE-DESIGN-01).
+        folder = "game/Content/RoadsOfJade/Characters/"
+        named = [f"{folder}{prefix}Bandit.uasset" for prefix in ("DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")]
+        marked = {f"{folder}SM_Bandit{i}.uasset": b"/Script/Engine\x00" + marker for i, marker in enumerate(
+            (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree", b"InputMappingContext",
+             b"InputAction", b"/Script/RoadsOfJade\x00CharacterStatsRow"))}
+        marked["game/Content/RoadsOfJade/Environment/SM_LootDrops.uasset"] = b"/Script/Engine\x00DataTable"
+        for asset in named + list(marked):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
+                check((asset,), records=(f"`{asset}`",), blobs=marked)
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):
