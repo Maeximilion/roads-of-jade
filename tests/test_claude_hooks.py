@@ -459,7 +459,7 @@ class CommandGuardTests(unittest.TestCase):
     def test_redirections_are_not_arguments(self):
         self.assert_blocked(["git push origin HEAD:main>/dev/null 2>&1", "git push origin main>push.log",
                              "git push origin HEAD:main<in", "git push origin main 2>>err.log"], "main")
-        for command in ("git push --force-with-lease origin ccr-topic 2>&1", "git push -u origin HEAD >push.log 2>&1",
+        for command in ("git push --force-with-lease origin dev-claude/topic 2>&1", "git push -u origin HEAD >push.log 2>&1",
                         "git push origin dev-claude/topic &>push.log"):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
@@ -541,9 +541,11 @@ class CommandGuardTests(unittest.TestCase):
     def test_lease_pushes_only_to_own_session_branches(self):
         self.assert_blocked(["git push --force-with-lease origin dev-codex/someone-else",
                              "git push --repo=origin --force-with-lease dev-codex/someone-else",
-                             "git push --force-with-lease origin topic"], "lease")
-        for command in ("git push --force-with-lease origin ccr-12800635-0v6z0q",
-                        "git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease"):
+                             "git push --force-with-lease origin topic",
+                             "git push --force-with-lease origin ccr-12800635-0v6z0q",
+                             "git push --force-with-lease origin HEAD:claude/other-session"], "lease")
+        for command in ("git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease",
+                        "git push --force-with-lease origin HEAD"):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 

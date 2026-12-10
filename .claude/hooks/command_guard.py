@@ -2,7 +2,8 @@
 
 AGENTS.md authorizes Codex to merge on the owner's behalf, and CONTRIBUTING.md sends every change
 through a topic branch and a PR. Claude Code therefore never merges a PR, never pushes to main, and
-force-pushes (only with a lease) solely to its own session branches (dev-claude/, claude/, ccr-).
+force-pushes (only with a lease) solely to its own session branch: the dev-claude/, claude/ or ccr- branch
+checked out where the push runs.
 
 The command is split into shell segments and tokens with shlex, so text inside quotes (a grep
 pattern, a commit message) is never read as a command. Exit code 2 blocks the call and returns the
@@ -58,8 +59,8 @@ REASONS = {
     "main": "Blocked: nothing is pushed to main. Push the topic branch and open a PR (CONTRIBUTING.md).",
     "force": "Blocked: no --force, -f or +refspec push. Use --force-with-lease on your own session branch "
              "(dev-claude/, claude/, ccr-), or merge origin into the branch instead.",
-    "lease": "Blocked: a lease push may only target your own session branch (dev-claude/, claude/, ccr-). "
-             "Never rewrite another session's or Codex's branch.",
+    "lease": "Blocked: a lease push may only target your own session branch (dev-claude/, claude/, ccr-), the one "
+             "checked out where the push runs. Never rewrite another session's or Codex's branch.",
     "bulk": "Blocked: --mirror, --all, --branches, --delete, --prune and deleting refspecs touch branches beyond "
             "the topic branch. Push one named branch.",
     "refspec": "Blocked: this push names no single branch. A wildcard refspec, push.default=matching or a "
@@ -393,8 +394,10 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
         return REASONS["unresolved"]
     if force:
         return REASONS["force"]
-    if lease and not all(OWN_BRANCH.match(destination) for destination in destinations):
-        return REASONS["lease"]
+    if lease:
+        own = current()  # another session's claude/ or ccr- branch has the same prefix, so compare the name
+        if not all(destination == own and OWN_BRANCH.match(destination) for destination in destinations):
+            return REASONS["lease"]
     return None
 
 
