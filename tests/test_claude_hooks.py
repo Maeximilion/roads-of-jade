@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -145,17 +146,15 @@ class SessionStartOutputTests(unittest.TestCase):
         self.assertIn("next gate: G03", payload["systemMessage"])
 
     def test_failed_sync_reports_stderr_over_progress_output(self):
-        failed = subprocess.CompletedProcess([], 1, stdout="fetching origin", stderr="Local changes in x. Fetch completed.")
+        helper = "import sys\nprint('fetching origin')\nsys.exit('Local changes in x. Fetch completed.')\n"
         with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
-                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
-                mock.patch.object(session_start.subprocess, "run", return_value=failed):
+                mock.patch.object(session_start, "trusted_helper", return_value=helper):
             self.assertEqual(session_start.sync_main(ROOT), "Main sync warning: Local changes in x. Fetch completed.")
 
     def test_sync_failure_becomes_a_warning_line(self):
-        failed = subprocess.CompletedProcess([], 1, stdout="", stderr="No checkout of main was found. Fetch completed.")
+        helper = "import sys\nsys.exit('No checkout of main was found. Fetch completed.')\n"
         with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
-                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
-                mock.patch.object(session_start.subprocess, "run", return_value=failed):
+                mock.patch.object(session_start, "trusted_helper", return_value=helper):
             line = session_start.sync_main(ROOT)
         self.assertEqual(line, "Main sync warning: No checkout of main was found. Fetch completed.")
 
@@ -164,6 +163,18 @@ class SessionStartOutputTests(unittest.TestCase):
                 mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
                 mock.patch.object(session_start.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 45)):
             self.assertIn("did not run", session_start.sync_main(ROOT))
+
+    def test_sync_timeout_returns_while_a_grandchild_holds_the_output(self):
+        # sync_main.py's git inherits the helper's stderr. On Windows, run() kills only the helper and then
+        # waited for that inherited pipe until git exited, so a stalled fetch outlived the timeout.
+        helper = "import subprocess, sys\nsubprocess.check_output([sys.executable, '-c', 'import time; time.sleep(8)'])\n"
+        with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
+                mock.patch.object(session_start, "trusted_helper", return_value=helper), \
+                mock.patch.object(session_start, "SYNC_TIMEOUT_SECONDS", 1):
+            started = time.monotonic()
+            line = session_start.sync_main(ROOT)
+        self.assertEqual(line, "Main sync did not run (TimeoutExpired).")
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_sync_runs_the_helper_from_origin_main_not_the_checkout(self):
         def git(*args, cwd):

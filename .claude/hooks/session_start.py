@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 SYNC_TIMEOUT_SECONDS = 30
 
@@ -80,13 +81,19 @@ def sync_main(root):
     # Never wait for a credential prompt: the hook has no terminal and a hung fetch would hide every line.
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     try:
-        # -I (isolated mode) keeps the working tree and PYTHON* variables off the import path.
-        result = subprocess.run([sys.executable, "-I", "-"], input=helper, cwd=root, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=SYNC_TIMEOUT_SECONDS, env=env)
+        # Files, not pipes: the helper's git inherits its stderr, and on Windows run() kills only the helper,
+        # then waits for an inherited pipe until git exits, so a stalled fetch would outlive the timeout.
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            # -I (isolated mode) keeps the working tree and PYTHON* variables off the import path.
+            result = subprocess.run([sys.executable, "-I", "-"], input=helper, cwd=root, stdout=out, stderr=err,
+                                    text=True, encoding="utf-8", timeout=SYNC_TIMEOUT_SECONDS, env=env)
+            out.seek(0)
+            err.seek(0)
+            stdout, stderr = out.read().decode("utf-8", "replace"), err.read().decode("utf-8", "replace")
     except Exception as error:  # a hook must report, never crash
         return f"Main sync did not run ({error.__class__.__name__})."
     # A failure reports its error output first: a progress line on stdout must not hide the reason.
-    streams = (result.stdout, result.stderr) if result.returncode == 0 else (result.stderr, result.stdout)
+    streams = (stdout, stderr) if result.returncode == 0 else (stderr, stdout)
     lines = (streams[0].strip() or streams[1].strip() or "no output").splitlines()
     prefix = "Main sync" if result.returncode == 0 else "Main sync warning"
     return f"{prefix}: {lines[-1]}"
