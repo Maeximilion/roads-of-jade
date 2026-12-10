@@ -158,10 +158,13 @@ def design_paths(paths):
     return bool(paths) and all(path in DESIGN_FILES or path.startswith(DESIGN_DIRS) for path in paths)
 
 
-def gameplay_assets(changed, read_blob):
-    """Changed engine assets that carry gameplay logic and therefore belong behind the gates."""
+def gameplay_assets(paths, read_blob):
+    """Added, modified or deleted engine assets that carry gameplay logic and therefore belong behind the gates.
+
+    read_blob returns the asset's contents at the base and head revisions that have it, so deleting a
+    Blueprint or stripping its logic counts as a gameplay change too."""
     found = []
-    for path in changed:
+    for path in paths:
         if not path.startswith("game/Content/"):
             continue
         name = path.rsplit("/", 1)[-1]
@@ -248,11 +251,12 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
 
     allow_exception admits the design lane and the owner exception lane. Only the CI policy check
     passes it, so neither lane makes a PR eligible for the automatic paid review (automation/review.py).
-    changed lists the added or modified paths; provenance returns the text of the provenance records.
+    changed lists the added or modified paths, which need provenance records; provenance returns the text
+    of those records. Gameplay logic is classified over every changed path, deletions included.
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
-    logic = gameplay_assets(paths if changed is None else changed, read_blob) if allow_exception else []
+    logic = gameplay_assets(paths, read_blob) if allow_exception else []
     if allow_exception and exception_paths(paths) and not logic:
         validate_registry(policy, registry)
         assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
@@ -305,14 +309,23 @@ def check_pull_request(event):
     changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AM", "-z",
                                        f"{base}...{head}"]).decode().split("\0")[:-1]
 
+    def read_blob(path):
+        # Base and head contents, whichever exist: a deleted or stripped Blueprint is still a gameplay change.
+        found = []
+        for revision in (base, head):
+            try:
+                found.append(subprocess.check_output(["git", "show", f"{revision}:{path}"], stderr=subprocess.DEVNULL))
+            except subprocess.CalledProcessError:
+                pass
+        return b"\n".join(found)
+
     def provenance():
         records = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", head, "--", "docs/provenance"])
         names = [name for name in records.decode().split("\0") if name.endswith(".md")]
         return "\n".join(subprocess.check_output(["git", "show", f"{head}:{name}"]).decode("utf-8", "replace")
                          for name in names)
     return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),
-                        allow_exception=True, changed=changed, provenance=provenance,
-                        read_blob=lambda path: subprocess.check_output(["git", "show", f"{head}:{path}"]))
+                        allow_exception=True, changed=changed, provenance=provenance, read_blob=read_blob)
 
 
 if __name__ == "__main__":

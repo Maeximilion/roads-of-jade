@@ -204,11 +204,14 @@ class GateTests(unittest.TestCase):
                      "head:governance/gates.json": paused}
             texts = {f"head:docs/provenance/record-{i}.md": text for i, text in enumerate(records)}
 
-            def git(args):
+            def git(args, **kwargs):
                 if args[1] == "show":
                     key = args[-1]
                     if key.endswith((".uasset", ".umap")):
-                        return (blobs or {}).get(key.split(":", 1)[1], b"\x00mesh data")
+                        revision, path = key.split(":", 1)
+                        if revision == "head" and path in deleted:
+                            raise gate.subprocess.CalledProcessError(128, args)
+                        return (blobs or {}).get(key, (blobs or {}).get(path, b"\x00mesh data"))
                     return texts[key].encode() if key in texts else json.dumps(files[key]).encode()
                 if args[1] == "ls-tree":
                     return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode()
@@ -244,6 +247,16 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=(guard,),
                                blobs={"game/Content/RoadsOfJade/Maps/L_Huayin.umap": b"LevelScriptBlueprint"}),
                          ["game/Content/RoadsOfJade/Maps/L_Huayin.umap"])
+        # Deleting a Blueprint or stripping its logic is a gameplay change as well (Codex review on PR #150).
+        blueprint = "game/Content/RoadsOfJade/Characters/BP_Guard.uasset"
+        skeleton = "game/Content/RoadsOfJade/Characters/SK_Guard.uasset"
+        for paths, deleted, blobs in (((blueprint,), (blueprint,), None),
+                                      ((skeleton,), (skeleton,), {f"base:{skeleton}": b"..BlueprintGeneratedClass.."}),
+                                      ((skeleton,), (), {f"base:{skeleton}": b"..BlueprintGeneratedClass..",
+                                                         f"head:{skeleton}": b"\x00mesh data"})):
+            with self.subTest(paths=paths, deleted=deleted), self.assertRaisesRegex(ValueError, "gameplay logic"):
+                check(paths, records=(guard,), deleted=deleted, blobs=blobs)
+        self.assertEqual(check((skeleton,), records=(), deleted=(skeleton,)), [skeleton])
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):
