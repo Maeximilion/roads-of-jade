@@ -267,6 +267,20 @@ class GateTests(unittest.TestCase):
         for asset in named + list(marked):
             with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check((asset,), records=(f"`{asset}`",), blobs=marked)
+        # A World Partition map keeps each placed actor in its own package outside Maps/ (GATE-DESIGN-02);
+        # the map's record covers them, and a placed Blueprint actor is level design like the .umap itself.
+        world = ("game/Content/RoadsOfJade/Maps/L_Huayin.umap",
+                 "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/0Z1A2B3C4D5E6F7G8H9I0J.uasset",
+                 "game/Content/__ExternalObjects__/RoadsOfJade/Maps/L_Huayin/3/AB/5C6D7E8F9G0H1I2J3K4L5M.uasset")
+        placed = {world[1]: b"/Script/Engine\x00BlueprintGeneratedClass\x00BP_Caravan_C"}
+        self.assertEqual(check(world, records=(f"`{world[0]}`",), blobs=placed), list(world))
+        self.assertEqual(check(world[1:2], records=(f"`{world[0]}`",), blobs=placed), list(world[1:2]))
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            check(world[1:2], records=("`game/Content/RoadsOfJade/Maps/L_Hua.umap`",))
+        for outside in ("game/Content/__ExternalActors__/RoadsOfJade/Data/L_Huayin/7/QK/0Z1A.uasset",
+                        "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/BP_Caravan.uasset"):
+            with self.subTest(outside=outside), self.assertRaises(ValueError):
+                check((outside,), records=(f"`{outside}` `{world[0]}`",))
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):

@@ -17,8 +17,12 @@ SETUP_DIRS = {".github", ".githooks", "automation", "tests", "docs", "governance
 # blocked by a gate. Every changed asset needs a provenance record. Code, configuration, gameplay data,
 # automation, workflows and governance stay behind the gates.
 DESIGN_FILES = {"docs/content-research.md"}
+# World Partition maps save each placed actor and object as its own package under <kind>/<map path>/x/yy/.
+MAP_PACKAGE_DIRS = tuple(f"game/Content/{kind}/RoadsOfJade/Maps/"
+                         for kind in ("__ExternalActors__", "__ExternalObjects__"))
 DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
-    f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX"))
+    f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX")
+) + MAP_PACKAGE_DIRS
 ASSET_DIRS = ("art-source/", "game/Content/")
 # Gameplay logic and data inside engine assets stay gated even in design folders: Blueprint-family, data,
 # AI and input names by Unreal convention, and any non-map asset whose bytes name a generated Blueprint
@@ -173,14 +177,22 @@ def gameplay_assets(paths, read_blob):
         name = path.rsplit("/", 1)[-1]
         if name.startswith(LOGIC_PREFIXES):
             found.append(path)
-        elif path.endswith(".uasset") and any(marker in read_blob(path) for marker in LOGIC_MARKERS):
+        # A map's actor packages are level design like the .umap: a placed Blueprint actor names its class.
+        elif (path.endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS)
+              and any(marker in read_blob(path) for marker in LOGIC_MARKERS)):
             found.append(path)
     return found
 
 
+def map_of(path):
+    """The .umap whose World Partition package this path is; the record of the map covers it."""
+    return "game/Content/" + path.split("/", 3)[3].rsplit("/", 3)[0] + ".umap"
+
+
 def unrecorded_assets(changed, provenance_text):
     """Added or modified asset files that no docs/provenance record names by path."""
-    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in provenance_text]
+    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in provenance_text
+            and not (path.startswith(MAP_PACKAGE_DIRS) and map_of(path) in provenance_text)]
 
 
 def owner_exception_authorized(pr, paths, comments):
