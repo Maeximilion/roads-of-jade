@@ -1,0 +1,10 @@
+Content and live-ops design for $ARGUMENTS (a topic such as "Lunar New Year event", "wardrobe and dyes", "daily contracts" or "town life in Huayin").
+
+Design work proposes; it does not change the gate plan. Chat with the owner in German.
+
+1. Read `docs/game.md` and, when present, `docs/content-research.md` (the research catalog and its owner questions). Note which owner decisions the topic depends on.
+2. Think from first principles and show the steps: which player motive the content serves (progress, mastery, collection, expression, social, novelty), and the fixed constraints: server authority, PvP fairness and visibility (G06), no power for money (`CLAUDE.md` hard rule 3), provenance of every asset, the legal guardrails for random rewards, and the effort of a very small team.
+3. Give two to four options, each with mechanics, Roads of Jade angle (caravans, the three towns, Trader, Hunter, Thief), effort S/M/L/XL, risks and the earliest gate it fits. Recommend one.
+4. Ask the owner closed questions one at a time (`AskUserQuestion`), recommendation first. Record the owner's own ideas verbatim in the result.
+5. Output: the answer in chat, or a private artifact page for longer catalogs. Into the repository only inside an authorized package, or as a proposal PR the owner asked for. New work packages only through the owner's governance change (`docs/gates.md`).
+6. Broad research across many sources: the saved workflow `content-research` (`.claude/workflows/content-research.js`, args `{ "topic": "...", "today": "YYYY-MM-DD" }`), only on the owner's opt-in.

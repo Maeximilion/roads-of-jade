@@ -1,0 +1,13 @@
+Close out the current branch into a ready PR.
+
+1. Scope: `git diff origin/main...HEAD --stat`. Every file belongs to the package's acceptance criteria and the README layout; no asset or dependency without its provenance record; no governance change mixed into implementation.
+2. Checks on the exact head, actually run, with revision, command and outcome recorded:
+   - `python -m unittest discover -s tests -p "test_*.py"`
+   - `python automation/source_check.py HEAD`
+   - Unreal changes: the Windows build and automation test command, or "outstanding" with that command.
+3. Docs: update what the change affects (`docs/game.md`, probe or benchmark docs, README links, `CLAUDE.md` when a working rule changed).
+4. Commit with Conventional Commits in English. No AI attribution lines; check `git log -1 --format=%B`.
+5. Push the topic branch: `git push -u origin HEAD`. Fetch again and confirm the published head SHA.
+6. Open the PR as ready for review against `main` (or the prerequisite branch of a stack). The body uses the headings of `.github/PULL_REQUEST_TEMPLATE.md`: What changed, Why, Verification (tested revision, commands, results, outstanding checks), Issue with exactly one line `Closes #<number>`. Where `gh pr create` is unavailable use `gh api repos/Maeximilion/roads-of-jade/pulls -f title=... -f head=... -f base=main -f body=...`.
+7. Reviews (`docs/review.md`): check every finding against the code. Confirmed: fix with a test and push (the head moves, so checks and review run again). Wrong or outdated: answer in its thread with evidence.
+8. Do not merge. Report the PR number, head SHA, check state and open findings; Codex merges on the owner's behalf when checks pass and findings are resolved (`AGENTS.md`).
