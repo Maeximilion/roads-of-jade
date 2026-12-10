@@ -15,10 +15,25 @@ Record a change to the running policy in `governance/decision.json` with the own
 
 To resume, the owner identifies the target and the exact revisions in a comment on the governance PR using `Activate <gate> <base SHA> <head SHA>`. The guard and review preparation check the owner, revisions and allowed files. Refresh the authorization when either revision changes. A merge of a green implementation PR does not grant product acceptance or activate its successor.
 
-## Owner exception lane for tooling and documentation
+## Design lane: ideas, design, art, sound and maps are never blocked
 
-Some work belongs to no gate package: the Claude Code working setup (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`) and the content research (`docs/content-research.md`). A PR that changes only these paths, plus `.gitignore`, passes `policy-check` in any project state when the owner comments `Exception <base SHA> <head SHA>` on it, with the PR's exact base and head revisions. Game code, assets, governance files, automation, workflows and every other doc stay outside the lane and follow the gate rules.
+The gates control programming. Design never waits for a gate (owner decision of 2026-12-10). A PR that changes only these paths passes `policy-check` in every project state, without a package and without a comment:
 
-The comment binds to one revision pair: after a new push, or when the base moves, the owner comments again. PR validation does not run on comments, so re-run the failed `policy-check` job or edit the PR description afterwards. The lane only satisfies the CI policy check. It never makes a PR eligible for the automatic paid review (`automation/review.py` keeps the gate rules), so Codex reviews such PRs and a paid review stays a manual owner decision.
+- `docs/design/` for design documents (systems, lore, sound concepts, map and level layouts) and `docs/content-research.md`
+- `docs/provenance/` for provenance records
+- `art-source/` for editable originals (models, textures, audio sources, concept art)
+- `game/Content/RoadsOfJade/Art/`, `Audio/`, `Characters/`, `Environment/`, `Maps/` and `VFX/` for imported engine assets and maps
+
+Every added or modified file under `art-source/` or `game/Content/` must be named by path in a record under `docs/provenance/` in the same revision; the check refuses the PR otherwise. External material still needs the owner-reviewed source register first (`docs/provenance/README.md`). Keep gameplay logic out of these folders: Blueprints, gameplay data (`game/Content/RoadsOfJade/Data/`), UI widgets, C++ under `game/Source/`, configuration under `game/Config/`, automation, workflows and governance stay behind the gates.
+
+## Owner exception lane for tooling
+
+Some work belongs to no gate package and is no design work: the Claude Code working setup (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`). A PR that changes only these paths, optionally together with design-lane paths and `.gitignore`, passes `policy-check` in any project state when the owner comments `Exception <base SHA> <head SHA>` on it, with the PR's exact base and head revisions. Game code, governance files, automation, workflows and other docs stay outside the lane and follow the gate rules.
+
+The comment binds to one revision pair: after a new push, or when the base moves, the owner comments again. PR validation does not run on comments, so re-run the failed `policy-check` job or edit the PR description afterwards. Both lanes only satisfy the CI policy check. Neither makes a PR eligible for the automatic paid review (`automation/review.py` keeps the gate rules), so Codex reviews such PRs and a paid review stays a manual owner decision.
+
+## Why the project shows "paused" between gates
+
+Accepting a gate and activating the next one are separate owner decisions (`automation/gate.py`, "Accept and activate in separate owner decisions"). After an acceptance the policy therefore reads `paused` with `resume_target` set to the next gate until the owner activates it. It is a waiting state for programming, not a stop: the design lane stays open throughout.
 
 G01 originally ran under a limited repository-setup exception. The [G00 owner decision](https://github.com/Maeximilion/roads-of-jade/issues/7) and [its import into main](https://github.com/Maeximilion/roads-of-jade/pull/87) document the transition to the regular sequence.

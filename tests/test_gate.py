@@ -189,6 +189,52 @@ class GateTests(unittest.TestCase):
                               list(tooling), paused, {"issues": rows}, lambda path: None,
                               lambda: [{"user": {"login": "owner"}, "body": "Exception base head"}])
 
+    def test_design_lane(self):
+        paused = dict(project_state="paused", active_gate=None, completed_gates=["G00", "G01", "G02"],
+                      eligible_issues=[], suspended_gate=None, resume_target="G03")
+        rows = [{"github_issue_number": 22, "id": "MMO-G03-01", "gate": "G03"}]
+        repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
+        record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
+
+        def check(paths, *, records=(record,), deleted=(), comment=None):
+            pr = {"user": {"login": "owner"}, "body": "", "number": 7, "base": {"sha": "base", "repo": repo},
+                  "head": {"sha": "head", "repo": repo}}
+            files = {"base:governance/gates.json": paused, "base:governance/issues.json": {"issues": rows},
+                     "head:governance/gates.json": paused}
+            texts = {f"head:docs/provenance/record-{i}.md": text for i, text in enumerate(records)}
+
+            def git(args):
+                if args[1] == "show":
+                    return texts[args[-1]].encode() if args[-1] in texts else json.dumps(files[args[-1]]).encode()
+                if args[1] == "ls-tree":
+                    return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode()
+                listed = [p for p in paths if "--diff-filter=AM" not in args or p not in deleted]
+                return "".join(f"{p}\0" for p in listed).encode()
+            comments = [{"user": {"login": "owner"}, "body": comment}] if comment else []
+            with patch.object(gate.subprocess, "check_output", side_effect=git), \
+                    patch.object(gate, "owner_comments", return_value=comments):
+                return gate.check_pull_request({"pull_request": pr})
+
+        design = ("docs/design/caravan-sound.md", "docs/content-research.md", "docs/provenance/record-0.md",
+                  "art-source/props/case.blend", "game/Content/RoadsOfJade/Art/SM_Case.uasset")
+        self.assertEqual(check(design), list(design))
+        self.assertEqual(check(("docs/design/map-sketch.md",), records=()), ["docs/design/map-sketch.md"])
+        self.assertEqual(check(("art-source/old/removed.blend",), deleted=("art-source/old/removed.blend",)),
+                         ["art-source/old/removed.blend"])
+        with self.assertRaisesRegex(ValueError, "names art-source/props/new.blend"):
+            check(("art-source/props/new.blend",))
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=())
+        for code in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "game/Content/RoadsOfJade/Data/DA_Prices.uasset",
+                     "game/Content/RoadsOfJade/Blueprints/BP_Caravan.uasset", "game/Config/DefaultEngine.ini",
+                     "docs/game.md", "automation/gate.py", "governance/issues.json"):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                check(("docs/design/notes.md", code))
+        self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
+                         ["docs/design/notes.md", ".claude/commands/content.md"])
+        with self.assertRaisesRegex(ValueError, "Exception base head"):
+            check(("docs/design/notes.md", ".claude/commands/content.md"))
+
     def test_secret_filter(self):
         self.assertFalse(prohibited(".env.example", b"PLACEHOLDER="))
         self.assertTrue(prohibited(".env", b""))

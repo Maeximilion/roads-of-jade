@@ -1,6 +1,7 @@
 ---
 paths:
   - "docs/content-research.md"
+  - "docs/design/**"
   - "docs/game.md"
   - "game/Content/RoadsOfJade/Data/**"
 ---

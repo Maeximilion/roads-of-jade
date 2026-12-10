@@ -13,9 +13,16 @@ GATES = tuple(f"G{number:02d}" for number in range(12))
 RESUME_FILES = {"governance/gates.json", "governance/issues.json", "governance/decision.json"}
 SETUP_FILES = {"README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", ".gitignore", ".gitattributes"}
 SETUP_DIRS = {".github", ".githooks", "automation", "tests", "docs", "governance"}
-# Owner exception lane: tooling and documentation outside the gate plan, never game code or authority files.
-EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "docs/content-research.md", "tests/test_claude_hooks.py"}
-EXCEPTION_DIRS = (".claude/",)
+# Design lane (owner, 2026-12-10): ideas, plans, design documents, art, sound, models and maps are never
+# blocked by a gate. Every changed asset needs a provenance record. Code, configuration, gameplay data,
+# automation, workflows and governance stay behind the gates.
+DESIGN_FILES = {"docs/content-research.md"}
+DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
+    f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX"))
+ASSET_DIRS = ("art-source/", "game/Content/")
+# Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
+EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py"} | DESIGN_FILES
+EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
 GAME_EXTENSIONS = {".uasset", ".umap", ".uproject", ".cpp", ".h", ".fbx", ".wav", ".ogg"}
 POLICY_FIELDS = {"schema_version", "project_state", "active_gate", "completed_gates", "suspended_gate",
                  "resume_target", "eligible_issues", "bootstrap_exception"}
@@ -143,6 +150,15 @@ def exception_paths(paths):
     return bool(paths) and all(path in EXCEPTION_FILES or path.startswith(EXCEPTION_DIRS) for path in paths)
 
 
+def design_paths(paths):
+    return bool(paths) and all(path in DESIGN_FILES or path.startswith(DESIGN_DIRS) for path in paths)
+
+
+def unrecorded_assets(changed, provenance_text):
+    """Added or modified asset files that no docs/provenance record names by path."""
+    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in provenance_text]
+
+
 def owner_exception_authorized(pr, paths, comments):
     """The owner's 'Exception <base> <head>' comment admits tooling-only changes for this exact revision."""
     repo = pr["base"]["repo"]
@@ -204,17 +220,24 @@ def validate_running_change(policy, proposal, evidence, owner):
         raise ValueError("Accept and activate in separate owner decisions.")
 
 
-def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False):
+def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False,
+                 changed=None, provenance=lambda: ""):
     """Apply identical policy to local Git snapshots and hash-verified reviewer inputs.
 
-    allow_exception admits the owner exception lane. Only the CI policy check passes it, so an
-    exception never makes a PR eligible for the automatic paid review (automation/review.py).
+    allow_exception admits the design lane and the owner exception lane. Only the CI policy check
+    passes it, so neither lane makes a PR eligible for the automatic paid review (automation/review.py).
+    changed lists the added or modified paths; provenance returns the text of the provenance records.
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
     if allow_exception and exception_paths(paths):
         validate_registry(policy, registry)
-        if owner_exception_authorized(pr, paths, list(comments())):
+        assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
+        missing = unrecorded_assets(assets, provenance()) if assets else []
+        if missing:
+            raise ValueError(f"No provenance record in docs/provenance/ names {missing[0]} "
+                             "(docs/provenance/README.md); add the record in the same change.")
+        if design_paths(paths) or owner_exception_authorized(pr, paths, list(comments())):
             return paths
         try:
             return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
@@ -250,8 +273,16 @@ def check_pull_request(event):
     policy = read_at(base, "governance/gates.json")
     registry = read_at(base, "governance/issues.json")
     paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
+    changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AM", "-z",
+                                       f"{base}...{head}"]).decode().split("\0")[:-1]
+
+    def provenance():
+        records = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", head, "--", "docs/provenance"])
+        names = [name for name in records.decode().split("\0") if name.endswith(".md")]
+        return "\n".join(subprocess.check_output(["git", "show", f"{head}:{name}"]).decode("utf-8", "replace")
+                         for name in names)
     return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),
-                        allow_exception=True)
+                        allow_exception=True, changed=changed, provenance=provenance)
 
 
 if __name__ == "__main__":
