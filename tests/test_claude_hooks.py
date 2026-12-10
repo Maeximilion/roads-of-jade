@@ -6,6 +6,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -400,6 +401,36 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("gh api graphql -F query=@- <<'EOF'\nquery { viewer { login } }\nEOF",
                                                 branch="dev-claude/topic", config=no_config))
 
+    def test_api_writes_to_main_are_pushes(self):
+        self.assert_blocked(["gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc -F force=true",
+                             "gh api -X DELETE repos/o/r/git/refs/heads/main",
+                             "curl -X PATCH https://api.github.com/repos/o/r/git/refs/heads/main -d '{\"sha\": \"abc\"}'",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=main -f message=x -f content=eA==",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f message=x -f content=eA==",
+                             "gh api -X DELETE repos/o/r/contents/docs/x.md -f message=x -f sha=abc"], "main")
+        for command in ("gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev-claude/topic -f message=x -f content=eA==",
+                        "gh api repos/o/r/git/refs/heads/main", "gh api repos/o/r/contents/docs/x.md",
+                        "gh api -X PATCH repos/o/r/git/refs/heads/dev-claude/topic -f sha=abc"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
+    def test_mcp_file_and_branch_writes_are_hooked_and_checked(self):
+        settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        matchers = [entry["matcher"] for entry in settings["hooks"]["PreToolUse"]]
+        for tool in ("mcp__github__push_files", "mcp__github__create_or_update_file", "mcp__github__delete_file",
+                     "mcp__github__create_branch", "mcp__github__merge_pull_request"):
+            with self.subTest(tool=tool):
+                self.assertTrue(any(re.fullmatch(matcher, tool) for matcher in matchers))
+        self.assertFalse(any(re.fullmatch(matcher, "mcp__github__get_file_contents") for matcher in matchers))
+        for tool, tool_input, blocked in (("mcp__github__push_files", {"branch": "main", "files": []}, True),
+                                          ("mcp__github__create_or_update_file", {"path": "x"}, True),
+                                          ("mcp__github__delete_file", {"branch": "refs/heads/main"}, True),
+                                          ("mcp__github__create_branch", {"branch": "main"}, True),
+                                          ("mcp__github__push_files", {"branch": "dev-claude/topic"}, False)):
+            with self.subTest(tool=tool, tool_input=tool_input):
+                self.assertEqual(command_guard.mcp_reason(tool, tool_input),
+                                 command_guard.REASONS["main"] if blocked else None)
+
     def test_blocks_pushes_to_main(self):
         self.assert_blocked([
             "git push origin main", "git push origin HEAD:main", "git push -u origin refs/heads/main",
@@ -567,6 +598,7 @@ class CommandGuardTests(unittest.TestCase):
         self.assertEqual(run(b"\xff\xfe").returncode, 2)
         self.assertEqual(run({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}).returncode, 2)
         self.assertEqual(run({"tool_name": "mcp__github__get_pull_request", "tool_input": {}}).returncode, 0)
+        self.assertEqual(run({"tool_name": "mcp__github__push_files", "tool_input": {"branch": "main"}}).returncode, 2)
         windows = run({"tool_name": "PowerShell", "tool_input": {"command": "git -C C:\\work\\roads-of-jade push origin HEAD"}})
         self.assertEqual(windows.returncode, 2)
         for malformed in ({"tool_name": "Bash", "tool_input": {"command": ["git", "push"]}},

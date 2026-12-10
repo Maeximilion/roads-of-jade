@@ -36,6 +36,10 @@ PR_MERGE = re.compile(r"(?:^|/)pulls/\d+/merge/?(?:$|[?#])")
 BRANCH_MERGE = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/merges/?(?:$|[?#])")
 MERGE_MUTATION = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|mergeBranch)\b")
 MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
+MCP_WRITE_TOOL = re.compile(r"push_files|create_or_update_file|delete_file|create_branch", re.IGNORECASE)
+REF_MAIN = re.compile(r"(?:^|/)git/refs/heads/main/?$")
+CONTENTS = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/contents(?:/|$)")
+BRANCH_FIELD = re.compile(r"""(?:(?:(?<![\w-])|(?<=-[fF]))branch=|["']branch["']\s*:\s*)["']?([^\s"',}]+)""")
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
 CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
@@ -471,6 +475,13 @@ def merge_request(method, endpoints, command):
             return REASONS["merge"]
         if path.rstrip("/").endswith("graphql") and MERGE_MUTATION.search(command):
             return REASONS["merge"]
+        if REF_MAIN.search(path) and method != "GET":
+            return REASONS["main"]
+        if CONTENTS.search(path) and method in ("PUT", "DELETE"):
+            # A contents write without a branch field goes to the default branch, main.
+            named = BRANCH_FIELD.search(command)
+            if not named or named.group(1).removeprefix("refs/heads/") == "main":
+                return REASONS["main"]
     return None
 
 
@@ -628,6 +639,17 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
     return None
 
 
+def mcp_reason(tool, tool_input):
+    """MCP connector tools: no merges, and no file or branch write to main or, without a branch, the default branch."""
+    if MERGE_TOOL.search(tool):
+        return REASONS["merge"]
+    if MCP_WRITE_TOOL.search(tool):
+        branch = tool_input.get("branch")
+        if not isinstance(branch, str) or branch.removeprefix("refs/heads/") in ("", "main"):
+            return REASONS["main"]
+    return None
+
+
 def main():
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
@@ -644,7 +666,7 @@ def main():
         return 2
     try:
         if tool.startswith("mcp__"):
-            reason = REASONS["merge"] if MERGE_TOOL.search(tool) else None
+            reason = mcp_reason(tool, tool_input)
         else:
             reason = verdict(command, cwd=cwd, shell="powershell" if tool == "PowerShell" else "bash")
     except Exception as error:  # a guard that cannot decide blocks
