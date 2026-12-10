@@ -227,6 +227,8 @@ class CommandGuardTests(unittest.TestCase):
             'git push origin "main"', "git push origin 'HEAD:main'", "(git push origin main)",
             "git push \\\n  origin main", "git switch main && git push", "git checkout main; git push -u origin HEAD",
             "git push --repo=origin main", "git push --repo origin main", "git push --repo=origin HEAD:main",
+            "bash -c 'git push origin main'", "sh -lc \"cd x && git push origin HEAD:main\"",
+            "pwsh -Command \"git push origin main\"",
         ], "main")
         self.assert_blocked(["git push -u origin HEAD", "git push"], "main", branch="main")
 

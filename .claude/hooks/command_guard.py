@@ -31,6 +31,8 @@ BRANCH_MERGE = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/merges/?(?:$|[?#])")
 MERGE_MUTATION = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|mergeBranch)\b")
 MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
+SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
+SHELL_COMMAND_FLAGS = {"-c", "-command", "-lc", "-ic"}
 
 REASONS = {
     "merge": "Blocked: Claude Code does not merge in this repository. AGENTS.md authorizes Codex (on the owner's "
@@ -297,7 +299,7 @@ def git_config(directory):
     return read
 
 
-def verdict(command, cwd=None, branch=None, config=None):
+def verdict(command, cwd=None, branch=None, config=None, depth=0):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
     try:
         parsed = list(segments(command))
@@ -329,6 +331,14 @@ def verdict(command, cwd=None, branch=None, config=None):
             reason = check_http(args)
             if reason:
                 return reason
+        elif word in SHELLS and depth < 3:
+            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`) is checked like a top-level command.
+            for index, arg in enumerate(args[:-1]):
+                if arg.lower() in SHELL_COMMAND_FLAGS:
+                    reason = verdict(args[index + 1], cwd, branch, config, depth + 1)
+                    if reason:
+                        return reason
+                    break
     return None
 
 
