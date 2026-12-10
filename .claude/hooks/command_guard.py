@@ -542,7 +542,8 @@ def git_config(directory):
                                     text=True, encoding="utf-8", errors="replace", timeout=5)
         except (OSError, subprocess.SubprocessError):
             return []
-        return result.stdout.split() if result.returncode == 0 else []
+        # One value per line: an alias value such as "push origin HEAD" holds spaces.
+        return result.stdout.splitlines() if result.returncode == 0 else []
     return read
 
 
@@ -603,12 +604,29 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             # Configuration injected through the environment cannot be resolved here.
             environment_config = any(token.split("=", 1)[0].startswith("GIT_CONFIG") for token in segment[:start])
             where = place(place(here, moved_to), directory)
+            read = with_overrides(config or git_config(where), overrides)
+            seen = set()
+            while subcommand and subcommand not in ("push", "switch", "checkout", "rebase", *seen):
+                # An alias runs another git command (alias.p=push) or, after "!", a shell command with the arguments.
+                seen.add(subcommand)
+                alias = last(read(f"alias.{subcommand}"))
+                if not alias:
+                    break
+                if alias.startswith("!"):
+                    reason = depth < 3 and verdict(f"{alias[1:]} {shlex.join(rest)}", where, branch, config, depth + 1,
+                                                   simulated)
+                    if reason:
+                        return reason
+                    break
+                words = shlex.split(alias)
+                subcommand, rest = (words[0], words[1:] + rest) if words else (None, rest)
+            if subcommand == "send-pack" or (subcommand == "subtree" and "push" in rest):
+                return REASONS["unresolved"]  # plumbing and subtree pushes name refs the guard does not resolve
             if subcommand in ("switch", "checkout", "rebase"):
                 moved = switched_branch(subcommand, rest, where)
                 if moved is not None:
                     move(where, moved)
             elif subcommand == "push":
-                read = with_overrides(config or git_config(where), overrides)
                 for candidate in simulated.get(checkout_of(where), [None]):
                     def current(candidate=candidate, where=where):
                         return candidate if candidate is not None else branch or current_branch(where)

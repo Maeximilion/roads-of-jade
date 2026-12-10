@@ -556,6 +556,17 @@ class CommandGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
+    def test_aliases_and_push_plumbing_are_pushes(self):
+        aliases = config_of({"alias.pu": ["push"], "alias.pp": ["pu origin HEAD:main"], "alias.sh": ["!git push origin"],
+                             "alias.st": ["status"]})
+        self.assert_blocked(["git -c alias.p=push p origin HEAD:main", "git pu origin HEAD:main", "git pp",
+                             "git sh HEAD:main"], "main", config=aliases)
+        self.assert_blocked(["git send-pack ../origin.git HEAD:refs/heads/main", "git subtree push -P lib origin main"],
+                            "unresolved")
+        for command in ("git pu origin dev-claude/topic", "git st", "git status"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=aliases))
+
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
                         "gh pr view 12", "git fetch --prune origin && git switch main",
