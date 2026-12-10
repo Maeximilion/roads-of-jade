@@ -26,12 +26,13 @@ DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
 ASSET_DIRS = ("art-source/", "game/Content/")
 # Gameplay logic and data inside engine assets stay gated even in design folders: Blueprint-family, data,
 # AI and input names by Unreal convention, and any non-map asset whose bytes define a Blueprint class or
-# name an engine gameplay class or a class of the game's own module.
+# name an engine gameplay class. Art imports C++ classes of the game module too (a notify, asset user data),
+# so the module name is no marker: a data asset of a game class is caught by its DA_ name or the Data/ folder.
 LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_",
                   "DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")
 BLUEPRINT_MARKER = b"BlueprintGeneratedClass"
 LOGIC_MARKERS = (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree",
-                 b"InputMappingContext", b"InputAction", b"/Script/RoadsOfJade")
+                 b"InputMappingContext", b"InputAction")
 # Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
 # The source register is in it so the owner can approve external art, sound and fonts in any project state.
 EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py", "governance/source-policy.json"} | DESIGN_FILES

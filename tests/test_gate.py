@@ -270,7 +270,11 @@ class GateTests(unittest.TestCase):
         for asset, blob in ((walk, b"\x00AN_Footstep_C\x00\x00BlueprintGeneratedClass\x00"),
                             ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"\x00ABP_GuardFace_C\x00\x00AnimBlueprintGeneratedClass\x00"),
                             ("game/Content/RoadsOfJade/Characters/Walk.uasset",
-                             b"\x00A_Guard_Walk_C\x00\x00BlueprintGeneratedClass\x00")):
+                             b"\x00A_Guard_Walk_C\x00\x00BlueprintGeneratedClass\x00"),
+                            # Art that uses a C++ class of the game module (a notify, asset user data) is art too.
+                            (walk, b"\x00AnimSequence\x00/Script/Engine\x00/Script/RoadsOfJade\x00AnimNotify_Footstep\x00"),
+                            ("game/Content/RoadsOfJade/Art/SM_Lantern.uasset",
+                             b"\x00StaticMesh\x00/Script/RoadsOfJade\x00LanternUserData\x00")):
             with self.subTest(asset=asset):
                 self.assertEqual(check((asset,), records=(f"`{asset}`",), blobs={asset: blob}), [asset])
         renamed = "game/Content/RoadsOfJade/Characters/guard.uasset"
@@ -301,7 +305,7 @@ class GateTests(unittest.TestCase):
         named = [f"{folder}{prefix}Bandit.uasset" for prefix in ("DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")]
         marked = {f"{folder}SM_Bandit{i}.uasset": b"/Script/Engine\x00" + marker for i, marker in enumerate(
             (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree", b"InputMappingContext",
-             b"InputAction", b"/Script/RoadsOfJade\x00CharacterStatsRow"))}
+             b"InputAction"))}
         marked["game/Content/RoadsOfJade/Environment/SM_LootDrops.uasset"] = b"/Script/Engine\x00DataTable"
         for asset in named + list(marked):
             with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
