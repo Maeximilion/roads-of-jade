@@ -407,6 +407,21 @@ class CommandGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
+    def test_comments_hide_no_later_line(self):
+        self.assert_blocked(["# publish the topic branch\ngit push origin HEAD:main",
+                             "git status # check state\ngit push origin HEAD:main",
+                             "echo step#1\ngit push origin HEAD:main",
+                             "files=(a b); echo ${#files[@]}; git push origin HEAD:main",
+                             "# let's push\ngit push origin main"], "main")
+        self.assert_blocked(["# hand over\ngh pr merge 150 --squash"], "merge")
+        self.assert_blocked(["git fetch origin # update refs\ngit push --force origin ccr-topic"], "force")
+        self.assertEqual(command_guard.verdict("# push\ngit push origin main", config=no_config, shell="powershell"),
+                         command_guard.REASONS["main"])
+        for command in ("# let's push\ngit push origin dev-claude/topic", 'git commit -m "fix #12"',
+                        "echo '# not a comment' && git push origin dev-claude/topic # git push origin main"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_unparseable_command_about_pushing_fails_closed(self):
         self.assertEqual(command_guard.verdict('git push origin "main', branch="dev-claude/topic", config=no_config),
                          command_guard.REASONS["unparsed"])

@@ -76,14 +76,39 @@ def strip_heredocs(text):
     return text if pending else "\n".join(kept)
 
 
+def strip_comments(text, shell="bash"):
+    """Drop comments: from a '#' that starts a word outside quotes to the end of its line."""
+    escape = "`" if shell == "powershell" else "\\"
+    kept, quote, index = [], None, 0
+    while index < len(text):
+        char = text[index]
+        if char == escape and quote != "'":
+            kept.append(text[index:index + 2])
+            index += 2
+            continue
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "'\"":
+            quote = char
+        elif char == "#" and (index == 0 or text[index - 1] in " \t\n;&|()"):
+            end = text.find("\n", index)
+            index = len(text) if end == -1 else end
+            continue
+        kept.append(char)
+        index += 1
+    return "".join(kept)
+
+
 def segments(command, shell="bash"):
     text = strip_heredocs(command.replace("\r\n", "\n"))
     if shell == "powershell":
         # PowerShell has no backslash escapes: keep Windows paths such as C:\work\repo intact.
-        text = text.replace("\\", "\\\\")
+        text = strip_comments(text, shell).replace("\\", "\\\\")
     else:
-        text = text.replace("\\\n", " ")
+        text = strip_comments(text.replace("\\\n", " "), shell)
     lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
+    # Comments are gone already; shlex would also start one at a '#' inside a word (step#1, ${#x}).
+    lexer.commenters = ""
     lexer.whitespace_split = True
     current = []
     for token in lexer:
@@ -421,7 +446,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
-        for inner in substitutions(strip_heredocs(command), shell):
+        for inner in substitutions(strip_comments(strip_heredocs(command), shell), shell):
             reason = verdict(inner, cwd, branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
