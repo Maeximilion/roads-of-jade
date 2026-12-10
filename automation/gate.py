@@ -190,9 +190,10 @@ def map_of(path):
 
 
 def unrecorded_assets(changed, provenance_text):
-    """Added or modified asset files that no docs/provenance record names by path."""
-    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in provenance_text
-            and not (path.startswith(MAP_PACKAGE_DIRS) and map_of(path) in provenance_text)]
+    """Added or modified asset files that no docs/provenance record names as a whole `path` token."""
+    named = set(re.findall(r"`([^`\n]+)`", provenance_text))
+    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in named
+            and not (path.startswith(MAP_PACKAGE_DIRS) and map_of(path) in named)]
 
 
 def owner_exception_authorized(pr, paths, comments):
@@ -336,7 +337,9 @@ def check_pull_request(event):
 
     def provenance():
         records = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", head, "--", "docs/provenance"])
-        names = [name for name in records.decode().split("\0") if name.endswith(".md")]
+        # The README is the procedure with a fictional example, not a record.
+        names = [name for name in records.decode().split("\0")
+                 if name.endswith(".md") and name != "docs/provenance/README.md"]
         return "\n".join(subprocess.check_output(["git", "show", f"{head}:{name}"]).decode("utf-8", "replace")
                          for name in names)
     return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),

@@ -196,6 +196,7 @@ class GateTests(unittest.TestCase):
         rows = [{"github_issue_number": 22, "id": "MMO-G03-01", "gate": "G03"}]
         repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
         record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
+        readme = "| Editable source and export | `art-source/props/cargo-case.blend` |"
 
         def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None):
             pr = {"user": {"login": "owner"}, "body": "", "number": 7, "base": {"sha": "base", "repo": repo},
@@ -203,6 +204,7 @@ class GateTests(unittest.TestCase):
             files = {"base:governance/gates.json": paused, "base:governance/issues.json": {"issues": rows},
                      "head:governance/gates.json": paused}
             texts = {f"head:docs/provenance/record-{i}.md": text for i, text in enumerate(records)}
+            texts["head:docs/provenance/README.md"] = readme
 
             def git(args, **kwargs):
                 if args[1] == "show":
@@ -214,7 +216,8 @@ class GateTests(unittest.TestCase):
                         return (blobs or {}).get(key, (blobs or {}).get(path, b"\x00mesh data"))
                     return texts[key].encode() if key in texts else json.dumps(files[key]).encode()
                 if args[1] == "ls-tree":
-                    return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode()
+                    return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode() + \
+                        b"docs/provenance/README.md\0"
                 listed = [p for p in paths if "--diff-filter=AM" not in args or p not in deleted]
                 return "".join(f"{p}\0" for p in listed).encode()
             comments = [{"user": {"login": "owner"}, "body": comment}] if comment else []
@@ -230,6 +233,13 @@ class GateTests(unittest.TestCase):
                          ["art-source/old/removed.blend"])
         with self.assertRaisesRegex(ValueError, "names art-source/props/new.blend"):
             check(("art-source/props/new.blend",))
+        # The README's example is no record, and a record names a path as a whole `path` token (GATE-PROV-02).
+        gong = "game/Content/RoadsOfJade/Audio/S_Gong.uasset"
+        for asset, records in (("art-source/props/cargo-case.blend", (record,)),
+                               (gong, (f"https://github.com/example/other-game/blob/main/{gong}",)),
+                               (gong, (f"`{gong}.bak`",)), ("art-source/props/case", (record,))):
+            with self.subTest(asset=asset, records=records), self.assertRaisesRegex(ValueError, "provenance"):
+                check((asset,), records=records)
         with self.assertRaisesRegex(ValueError, "provenance"):
             check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=())
         for code in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "game/Content/RoadsOfJade/Data/DA_Prices.uasset",
