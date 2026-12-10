@@ -390,12 +390,14 @@ def merge_request(method, endpoints, text):
 
 def current_branch(directory):
     try:
-        result = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=directory or None,
+        # Not rev-parse --abbrev-ref: with a tag named main it prints heads/main.
+        result = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=directory or None,
                                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
-    name = result.stdout.strip() if result.returncode == 0 else ""
-    return name if name and name != "HEAD" else None  # "HEAD" means detached: no branch to resolve
+    ref = result.stdout.strip() if result.returncode == 0 else ""
+    # A detached HEAD is no symbolic ref: no branch to resolve.
+    return ref.removeprefix("refs/heads/") if ref.startswith("refs/heads/") else None
 
 
 def substitutions(command, shell="bash"):

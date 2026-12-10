@@ -301,6 +301,18 @@ class CommandGuardTests(unittest.TestCase):
         with mock.patch.object(command_guard.subprocess, "run", return_value=detached):
             self.assertIsNone(command_guard.current_branch("."))
 
+    def test_a_tag_named_main_does_not_hide_the_branch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=folder, check=True,
+                               capture_output=True)
+            git("init", "-q", "-b", "main")
+            git("commit", "-q", "--allow-empty", "-m", "start")
+            git("tag", "main")
+            self.assertEqual(command_guard.current_branch(folder), "main")
+            self.assertEqual(command_guard.verdict("git push origin HEAD", cwd=folder, config=no_config),
+                             command_guard.REASONS["main"])
+
     def test_wildcard_refspecs_are_refused(self):
         self.assert_blocked(["git push origin 'refs/heads/*:refs/heads/*'", "git push origin refs/heads/*:refs/heads/*",
                              "git push origin '+refs/heads/*:refs/heads/*'", "git push origin 'refs/heads/*'",
