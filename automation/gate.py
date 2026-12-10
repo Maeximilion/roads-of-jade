@@ -17,15 +17,25 @@ SETUP_DIRS = {".github", ".githooks", "automation", "tests", "docs", "governance
 # blocked by a gate. Every changed asset needs a provenance record. Code, configuration, gameplay data,
 # automation, workflows and governance stay behind the gates.
 DESIGN_FILES = {"docs/content-research.md"}
+# World Partition maps save each placed actor and object as its own package under <kind>/<map path>/x/yy/.
+MAP_PACKAGE_DIRS = tuple(f"game/Content/{kind}/RoadsOfJade/Maps/"
+                         for kind in ("__ExternalActors__", "__ExternalObjects__"))
 DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
-    f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX"))
+    f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX")
+) + MAP_PACKAGE_DIRS
 ASSET_DIRS = ("art-source/", "game/Content/")
-# Gameplay logic inside engine assets stays gated even in design folders: Blueprint-family names by
-# Unreal convention, and any non-map asset whose bytes name a generated Blueprint class.
-LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_")
-LOGIC_MARKERS = (b"BlueprintGeneratedClass", b"WidgetBlueprintGeneratedClass", b"AnimBlueprintGeneratedClass")
+# Gameplay logic and data inside engine assets stay gated even in design folders: Blueprint-family, data,
+# AI and input names by Unreal convention, and any non-map asset whose bytes define a Blueprint class or
+# name an engine gameplay class. Art imports C++ classes of the game module too (a notify, asset user data),
+# so the module name is no marker: a data asset of a game class is caught by its DA_ name or the Data/ folder.
+LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_",
+                  "DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")
+BLUEPRINT_MARKER = b"BlueprintGeneratedClass"
+LOGIC_MARKERS = (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree",
+                 b"InputMappingContext", b"InputAction")
 # Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
-EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py"} | DESIGN_FILES
+# The source register is in it so the owner can approve external art, sound and fonts in any project state.
+EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py", "governance/source-policy.json"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
 GAME_EXTENSIONS = {".uasset", ".umap", ".uproject", ".cpp", ".h", ".fbx", ".wav", ".ogg"}
 POLICY_FIELDS = {"schema_version", "project_state", "active_gate", "completed_gates", "suspended_gate",
@@ -168,16 +178,37 @@ def gameplay_assets(paths, read_blob):
         if not path.startswith("game/Content/"):
             continue
         name = path.rsplit("/", 1)[-1]
-        if name.startswith(LOGIC_PREFIXES):
+        # Case-insensitive like the owner's Windows checkout and the engine.
+        if name.upper().startswith(LOGIC_PREFIXES):
             found.append(path)
-        elif path.endswith(".uasset") and any(marker in read_blob(path) for marker in LOGIC_MARKERS):
+        # A map's actor packages are level design like the .umap: a placed Blueprint actor names its class.
+        elif path.lower().endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS) and defines_logic(name, read_blob(path)):
             found.append(path)
     return found
 
 
+def defines_logic(name, blob):
+    """Art that only references a Blueprint class (an anim notify, a post-process AnimBlueprint) imports the
+    marker too; a Blueprint defines its own <name>_C class, a length-prefixed, null-terminated name."""
+    # A Git LFS pointer hides the asset's bytes from the scan, so it fails closed.
+    if b"version https://git-lfs.github.com/spec/" in blob or any(marker in blob for marker in LOGIC_MARKERS):
+        return True
+    stem = name.rsplit(".", 1)[0].lower()
+    # Non-ASCII names are stored as UTF-16, so the marker alone decides for them (fail closed).
+    own_class = b"\x00" + stem.encode() + b"_c\x00" if stem.isascii() else b""
+    return BLUEPRINT_MARKER in blob and own_class in blob.lower()
+
+
+def map_of(path):
+    """The .umap whose World Partition package this path is; the record of the map covers it."""
+    return "game/Content/" + path.split("/", 3)[3].rsplit("/", 3)[0] + ".umap"
+
+
 def unrecorded_assets(changed, provenance_text):
-    """Added or modified asset files that no docs/provenance record names by path."""
-    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in provenance_text]
+    """Added or modified asset files that no docs/provenance record names as a whole `path` token."""
+    named = set(re.findall(r"`([^`\n]+)`", provenance_text))
+    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in named
+            and not (path.startswith(MAP_PACKAGE_DIRS) and map_of(path) in named)]
 
 
 def owner_exception_authorized(pr, paths, comments):
@@ -246,24 +277,27 @@ def validate_running_change(policy, proposal, evidence, owner):
 
 
 def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False,
-                 changed=None, provenance=lambda: "", read_blob=lambda path: b""):
+                 changed=None, provenance=lambda: "", read_blob=lambda path: b"", links=()):
     """Apply identical policy to local Git snapshots and hash-verified reviewer inputs.
 
     allow_exception admits the design lane and the owner exception lane. Only the CI policy check
     passes it, so neither lane makes a PR eligible for the automatic paid review (automation/review.py).
-    changed lists the added or modified paths, which need provenance records; provenance returns the text
-    of those records. Gameplay logic is classified over every changed path, deletions included.
+    changed lists the added or modified paths, which need provenance records in every PR the CI check sees;
+    provenance returns the text of those records. Gameplay logic is classified over every changed path,
+    deletions included. links lists symlinks and submodules, whose content the check cannot read.
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
-    logic = gameplay_assets(paths, read_blob) if allow_exception else []
-    if allow_exception and exception_paths(paths) and not logic:
-        validate_registry(policy, registry)
+    logic = ([path for path in paths if path in links] + gameplay_assets(paths, read_blob)) if allow_exception else []
+    if allow_exception:
+        # Provenance before import holds for every PR, packaged work included, not only for the lanes.
         assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
         missing = unrecorded_assets(assets, provenance()) if assets else []
         if missing:
             raise ValueError(f"No provenance record in docs/provenance/ names {missing[0]} "
                              "(docs/provenance/README.md); add the record in the same change.")
+    if allow_exception and exception_paths(paths) and not logic:
+        validate_registry(policy, registry)
         if design_paths(paths) or owner_exception_authorized(pr, paths, list(comments())):
             return paths
         try:
@@ -275,8 +309,9 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
         try:
             return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
         except ValueError as error:
-            raise ValueError(f"{error} {logic[0]} carries gameplay logic (Blueprint), which needs a gate "
-                             "package even inside a design folder.") from error
+            raise ValueError(f"{error} {logic[0]} carries gameplay logic or data (a Blueprint, data, AI "
+                             "or input asset) or hides its content in a Git LFS pointer, a symlink or a submodule, which "
+                             "needs a gate package even inside a design folder.") from error
     return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
 
 
@@ -306,8 +341,11 @@ def check_pull_request(event):
     policy = read_at(base, "governance/gates.json")
     registry = read_at(base, "governance/issues.json")
     paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
-    changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AM", "-z",
+    changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AMT", "-z",
                                        f"{base}...{head}"]).decode().split("\0")[:-1]
+    raw = subprocess.check_output(["git", "diff", "--no-renames", "--raw", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
+    # ":<old mode> <new mode> <old id> <new id> <status>" then the path; 120000 is a symlink, 160000 a submodule.
+    links = {path for meta, path in zip(raw[::2], raw[1::2]) if {"120000", "160000"} & set(meta[1:].split()[:2])}
 
     def read_blob(path):
         # Base and head contents, whichever exist: a deleted or stripped Blueprint is still a gameplay change.
@@ -321,11 +359,14 @@ def check_pull_request(event):
 
     def provenance():
         records = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "-z", head, "--", "docs/provenance"])
-        names = [name for name in records.decode().split("\0") if name.endswith(".md")]
+        # The README is the procedure with a fictional example, not a record.
+        names = [name for name in records.decode().split("\0")
+                 if name.endswith(".md") and name != "docs/provenance/README.md"]
         return "\n".join(subprocess.check_output(["git", "show", f"{head}:{name}"]).decode("utf-8", "replace")
                          for name in names)
     return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),
-                        allow_exception=True, changed=changed, provenance=provenance, read_blob=read_blob)
+                        allow_exception=True, changed=changed, provenance=provenance, read_blob=read_blob,
+                        links=links)
 
 
 if __name__ == "__main__":

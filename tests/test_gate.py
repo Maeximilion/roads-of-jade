@@ -196,26 +196,35 @@ class GateTests(unittest.TestCase):
         rows = [{"github_issue_number": 22, "id": "MMO-G03-01", "gate": "G03"}]
         repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
         record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
+        readme = "| Editable source and export | `art-source/props/cargo-case.blend` |"
 
-        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None):
-            pr = {"user": {"login": "owner"}, "body": "", "number": 7, "base": {"sha": "base", "repo": repo},
+        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None, policy=paused, typechanged=(),
+                  links=()):
+            pr = {"user": {"login": "owner"}, "body": "Closes #22", "number": 7, "base": {"sha": "base", "repo": repo},
                   "head": {"sha": "head", "repo": repo}}
-            files = {"base:governance/gates.json": paused, "base:governance/issues.json": {"issues": rows},
-                     "head:governance/gates.json": paused}
+            files = {"base:governance/gates.json": policy, "base:governance/issues.json": {"issues": rows},
+                     "head:governance/gates.json": policy}
             texts = {f"head:docs/provenance/record-{i}.md": text for i, text in enumerate(records)}
+            texts["head:docs/provenance/README.md"] = readme
 
             def git(args, **kwargs):
                 if args[1] == "show":
                     key = args[-1]
-                    if key.endswith((".uasset", ".umap")):
+                    if key.lower().endswith((".uasset", ".umap")):
                         revision, path = key.split(":", 1)
                         if revision == "head" and path in deleted:
                             raise gate.subprocess.CalledProcessError(128, args)
                         return (blobs or {}).get(key, (blobs or {}).get(path, b"\x00mesh data"))
                     return texts[key].encode() if key in texts else json.dumps(files[key]).encode()
                 if args[1] == "ls-tree":
-                    return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode()
-                listed = [p for p in paths if "--diff-filter=AM" not in args or p not in deleted]
+                    return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode() + \
+                        b"docs/provenance/README.md\0"
+                if "--raw" in args:
+                    modes = {p: "160000" if p in links else "100644" for p in paths}
+                    return "".join(f":{modes[p]} {modes[p]} {'1' * 40} {'2' * 40} M\0{p}\0" for p in paths).encode()
+                status = {**dict.fromkeys(paths, "M"), **dict.fromkeys(typechanged, "T"), **dict.fromkeys(deleted, "D")}
+                letters = [arg.split("=", 1)[1] for arg in args if arg.startswith("--diff-filter=")]
+                listed = [p for p in paths if not letters or status[p] in letters[0]]
                 return "".join(f"{p}\0" for p in listed).encode()
             comments = [{"user": {"login": "owner"}, "body": comment}] if comment else []
             with patch.object(gate.subprocess, "check_output", side_effect=git), \
@@ -230,6 +239,13 @@ class GateTests(unittest.TestCase):
                          ["art-source/old/removed.blend"])
         with self.assertRaisesRegex(ValueError, "names art-source/props/new.blend"):
             check(("art-source/props/new.blend",))
+        # The README's example is no record, and a record names a path as a whole `path` token (GATE-PROV-02).
+        gong = "game/Content/RoadsOfJade/Audio/S_Gong.uasset"
+        for asset, records in (("art-source/props/cargo-case.blend", (record,)),
+                               (gong, (f"https://github.com/example/other-game/blob/main/{gong}",)),
+                               (gong, (f"`{gong}.bak`",)), ("art-source/props/case", (record,))):
+            with self.subTest(asset=asset, records=records), self.assertRaisesRegex(ValueError, "provenance"):
+                check((asset,), records=records)
         with self.assertRaisesRegex(ValueError, "provenance"):
             check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=())
         for code in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "game/Content/RoadsOfJade/Data/DA_Prices.uasset",
@@ -238,8 +254,9 @@ class GateTests(unittest.TestCase):
             with self.subTest(code=code), self.assertRaises(ValueError):
                 check(("docs/design/notes.md", code))
         guard = "| Asset | `game/Content/RoadsOfJade/Characters/BP_Guard.uasset`, `game/Content/RoadsOfJade/Characters/SK_Guard.uasset`, `game/Content/RoadsOfJade/Maps/L_Huayin.umap` |"
+        own_class = b"\x0b\x00\x00\x00SK_Guard_C\x00\x00\x00\x00\x00BlueprintGeneratedClass\x00"
         for asset, blob in (("game/Content/RoadsOfJade/Characters/BP_Guard.uasset", None),
-                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"..BlueprintGeneratedClass..")):
+                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", own_class)):
             with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check((asset,), records=(guard,), blobs={asset: blob} if blob else None)
         self.assertEqual(check(("game/Content/RoadsOfJade/Characters/SK_Guard.uasset",), records=(guard,)),
@@ -247,16 +264,89 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check(("game/Content/RoadsOfJade/Maps/L_Huayin.umap",), records=(guard,),
                                blobs={"game/Content/RoadsOfJade/Maps/L_Huayin.umap": b"LevelScriptBlueprint"}),
                          ["game/Content/RoadsOfJade/Maps/L_Huayin.umap"])
+        # Art that only references a Blueprint class (a notify, a post-process AnimBlueprint) defines no logic;
+        # a Blueprint defines its own <name>_C class (GATE-DESIGN-03).
+        walk = "game/Content/RoadsOfJade/Characters/A_Guard_Walk.uasset"
+        for asset, blob in ((walk, b"\x00AN_Footstep_C\x00\x00BlueprintGeneratedClass\x00"),
+                            ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"\x00ABP_GuardFace_C\x00\x00AnimBlueprintGeneratedClass\x00"),
+                            ("game/Content/RoadsOfJade/Characters/Walk.uasset",
+                             b"\x00A_Guard_Walk_C\x00\x00BlueprintGeneratedClass\x00"),
+                            # Art that uses a C++ class of the game module (a notify, asset user data) is art too.
+                            (walk, b"\x00AnimSequence\x00/Script/Engine\x00/Script/RoadsOfJade\x00AnimNotify_Footstep\x00"),
+                            ("game/Content/RoadsOfJade/Art/SM_Lantern.uasset",
+                             b"\x00StaticMesh\x00/Script/RoadsOfJade\x00LanternUserData\x00")):
+            with self.subTest(asset=asset):
+                self.assertEqual(check((asset,), records=(f"`{asset}`",), blobs={asset: blob}), [asset])
+        renamed = "game/Content/RoadsOfJade/Characters/guard.uasset"
+        with self.assertRaisesRegex(ValueError, "gameplay logic"):
+            check((renamed,), records=(f"`{renamed}`",), blobs={renamed: b"\x00Guard_C\x00BlueprintGeneratedClass\x00"})
+        # Windows checkouts ignore case, so the name and suffix checks do as well (GATE-DESIGN-07).
+        for asset, blob in (("game/Content/RoadsOfJade/Characters/Guard.UASSET", b"\x00Guard_C\x00BlueprintGeneratedClass\x00"),
+                            ("game/Content/RoadsOfJade/Characters/bp_Guard.uasset", None)):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
+                check((asset,), records=(f"`{asset}`",), blobs={asset: blob} if blob else None)
+        # A Git LFS pointer hides the asset from the scan, so it needs a gate package as well (GATE-DESIGN-04).
+        pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"0" * 64 + b"\nsize 48211\n"
+        for asset in ("game/Content/RoadsOfJade/Characters/B_Guard.uasset", "game/Content/RoadsOfJade/Art/Guard.uasset"):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "Git LFS"):
+                check((asset,), records=(f"`{asset}`",), blobs={f"head:{asset}": pointer})
         # Deleting a Blueprint or stripping its logic is a gameplay change as well (Codex review on PR #150).
         blueprint = "game/Content/RoadsOfJade/Characters/BP_Guard.uasset"
         skeleton = "game/Content/RoadsOfJade/Characters/SK_Guard.uasset"
         for paths, deleted, blobs in (((blueprint,), (blueprint,), None),
-                                      ((skeleton,), (skeleton,), {f"base:{skeleton}": b"..BlueprintGeneratedClass.."}),
-                                      ((skeleton,), (), {f"base:{skeleton}": b"..BlueprintGeneratedClass..",
+                                      ((skeleton,), (skeleton,), {f"base:{skeleton}": own_class}),
+                                      ((skeleton,), (), {f"base:{skeleton}": own_class,
                                                          f"head:{skeleton}": b"\x00mesh data"})):
             with self.subTest(paths=paths, deleted=deleted), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check(paths, records=(guard,), deleted=deleted, blobs=blobs)
         self.assertEqual(check((skeleton,), records=(), deleted=(skeleton,)), [skeleton])
+        # Gameplay data, AI and input assets are programming too, by name or by content (GATE-DESIGN-01).
+        folder = "game/Content/RoadsOfJade/Characters/"
+        named = [f"{folder}{prefix}Bandit.uasset" for prefix in ("DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")]
+        marked = {f"{folder}SM_Bandit{i}.uasset": b"/Script/Engine\x00" + marker for i, marker in enumerate(
+            (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree", b"InputMappingContext",
+             b"InputAction"))}
+        marked["game/Content/RoadsOfJade/Environment/SM_LootDrops.uasset"] = b"/Script/Engine\x00DataTable"
+        for asset in named + list(marked):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
+                check((asset,), records=(f"`{asset}`",), blobs=marked)
+        # A World Partition map keeps each placed actor in its own package outside Maps/ (GATE-DESIGN-02);
+        # the map's record covers them, and a placed Blueprint actor is level design like the .umap itself.
+        world = ("game/Content/RoadsOfJade/Maps/L_Huayin.umap",
+                 "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/0Z1A2B3C4D5E6F7G8H9I0J.uasset",
+                 "game/Content/__ExternalObjects__/RoadsOfJade/Maps/L_Huayin/3/AB/5C6D7E8F9G0H1I2J3K4L5M.uasset")
+        placed = {world[1]: b"/Script/Engine\x00BlueprintGeneratedClass\x00BP_Caravan_C"}
+        self.assertEqual(check(world, records=(f"`{world[0]}`",), blobs=placed), list(world))
+        self.assertEqual(check(world[1:2], records=(f"`{world[0]}`",), blobs=placed), list(world[1:2]))
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            check(world[1:2], records=("`game/Content/RoadsOfJade/Maps/L_Hua.umap`",))
+        for outside in ("game/Content/__ExternalActors__/RoadsOfJade/Data/L_Huayin/7/QK/0Z1A.uasset",
+                        "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/BP_Caravan.uasset"):
+            with self.subTest(outside=outside), self.assertRaises(ValueError):
+                check((outside,), records=(f"`{outside}` `{world[0]}`",))
+        # A symlink replaced by real bytes (status T) needs a record as well (GATE-PROV-03).
+        banner = "game/Content/RoadsOfJade/Art/T_Banner.uasset"
+        with self.assertRaisesRegex(ValueError, "names " + banner):
+            check((banner,), records=(), typechanged=(banner,))
+        # A submodule or symlink brings in content the check never reads, so it needs a gate package (GATE-DESIGN-08).
+        vendor = "game/Content/RoadsOfJade/Art/VendorPack"
+        for link in (vendor, "art-source/props/case.blend"):
+            with self.subTest(link=link), self.assertRaisesRegex(ValueError, "submodule"):
+                check((link,), records=(f"`{link}`",), links=(link,))
+        # Every PR needs provenance for its assets, packaged work and Blueprint drops included (GATE-PROV-01).
+        running = dict(paused, project_state="running", active_gate="G03", resume_target=None,
+                       eligible_issues=["MMO-G03-01"])
+        cart = ("game/Source/RoadsOfJade/Cargo.cpp", "game/Content/RoadsOfJade/Art/SM_CargoCart.uasset")
+        self.assertEqual(check(cart, records=(f"`{cart[1]}`",), policy=running), list(cart))
+        self.assertEqual(check((vendor,), records=(f"`{vendor}`",), links=(vendor,), policy=running), [vendor])
+        for paths in (cart, (blueprint, skeleton), ("game/Content/RoadsOfJade/Data/DT_Prices.uasset",)):
+            with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "provenance"):
+                check(paths, records=(), policy=running)
+        # The owner registers external material through the exception lane, also while paused (GATE-DESIGN-05).
+        register = ("governance/source-policy.json", "docs/provenance/record-0.md", "art-source/props/case.blend")
+        self.assertEqual(check(register, comment="Exception base head"), list(register))
+        with self.assertRaisesRegex(ValueError, "Exception base head"):
+            check(register)
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):
