@@ -24,6 +24,7 @@ If a task would break one of these, stop and ask.
 4. **Provenance before import.** No asset, recording, melody, font, dataset or dependency enters without the procedure in `docs/provenance/README.md`. Maps, enemy designs and music are original or have documented rights. Never recreate another game's names, characters, art, music or levels.
 5. **Nothing private or secret in the repository.** Synthetic test data only; `private/` stays untracked; `automation/source_check.py` runs on every commit (pre-commit hook) and in CI. Tester information, account exports, license evidence and the review ledger stay out of this public repository.
 6. **Measured, not assumed.** Never report a check as green without running it on the exact revision. If a check cannot run here (an Unreal build in a Linux cloud session), say so and give the exact command for the owner's Windows machine.
+7. **No slop, no glitches** (owner, 2026-12-10). The game is not and will not become generic generated content: every asset, text and sound is deliberately directed, reviewed and provenance-recorded. Bugs and map glitches are prevented, not tolerated: map work comes with automated traversal and collision checks, and a stuck character can return to a nearby safe point without gaining position, escaping combat or moving cargo forward. Sound design is held to the same bar as visuals.
 
 ---
 
@@ -47,6 +48,8 @@ The Unreal project cannot be built or tested in a Linux cloud container. Unreal 
 | File | Read |
 |---|---|
 | `docs/game.md` game brief, jobs, progression, languages | before any gameplay or content work |
+| `docs/content-research.md` content, events, cosmetics, shop and live-ops research with owner decisions and open questions | before `/content` or any content, cosmetic, reward or shop work |
+| GitHub issues of later gates, notably #68 (MMO-G09-05: fortresses, supply, guilds) and the decision logs #100 to #102 | before designing content they touch: they hold owner design drafts that the docs do not repeat |
 | `docs/roadmap.md` gates G00 to G11, estimates, benchmark targets | session start, gate planning |
 | `docs/gates.md` gate states and transitions | before anything touching `governance/` |
 | `governance/gates.json`, `governance/issues.json` | every session start (the start hook summarizes them) |
