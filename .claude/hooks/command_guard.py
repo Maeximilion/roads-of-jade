@@ -65,8 +65,9 @@ REASONS = {
     "refspec": "Blocked: this push names no single branch. A wildcard refspec, push.default=matching or a "
                "wildcard remote push mapping can update many branches, main included. Name the branch: "
                "git push origin <branch>.",
-    "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables, which the guard cannot "
-                "read. Name source and destination explicitly: git push origin <branch>:<branch>.",
+    "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables or another git directory "
+                "(--git-dir, GIT_DIR), which the guard cannot read. Name source and destination explicitly: "
+                "git push origin <branch>:<branch>.",
     "unresolved": "Blocked: the guard could not determine which branch this push updates (detached HEAD, a variable, a "
                   "missing checkout or an unreadable path). Name it explicitly: git push origin <branch>:<branch>.",
     "unparsed": "Blocked: the command guard could not parse a command that mentions push or merge. Split it into "
@@ -608,6 +609,9 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             directory, overrides, subcommand, rest = git_subcommand(args)
             # Configuration injected through the environment cannot be resolved here.
             environment_config = any(token.split("=", 1)[0].startswith("GIT_CONFIG") for token in segment[:start])
+            # Another git directory has its own HEAD and configuration, which the guard does not read.
+            other_git_dir = any(token.split("=", 1)[0] in ("GIT_DIR", "--git-dir")
+                                for token in segment[:start] + args[:len(args) - len(rest)])
             where = place(place(here, moved_to), directory)
             read = with_overrides(config or git_config(where), overrides)
             seen = set()
@@ -636,10 +640,10 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 if moved is not None:
                     move(where, moved)
             elif subcommand == "push":
-                for candidate in simulated.get(checkout_of(where), [None]):
+                for candidate in [""] if other_git_dir else simulated.get(checkout_of(where), [None]):
                     def current(candidate=candidate, where=where):
                         return candidate if candidate is not None else branch or current_branch(where)
-                    reason = check_push(rest, current, read, explicit_only=environment_config)
+                    reason = check_push(rest, current, read, explicit_only=environment_config or other_git_dir)
                     if reason:
                         return reason
         elif word == "gh":

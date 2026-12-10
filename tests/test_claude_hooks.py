@@ -582,6 +582,16 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git ls-files -z | xargs -0 grep -n push",
                                                 branch="dev-claude/topic", config=no_config))
 
+    def test_another_git_directory_needs_explicit_refspecs(self):
+        self.assert_blocked(["git --git-dir=../work/.git/worktrees/mainwt --work-tree=../mainwt push origin HEAD",
+                             "GIT_DIR=../work/.git/worktrees/mainwt git push origin HEAD", "git --git-dir ../x push",
+                             "env GIT_DIR=../x git push"], "explicit")
+        self.assert_blocked(["git --git-dir=../x push origin HEAD:main"], "main")
+        self.assert_blocked(["git --git-dir=../x push origin dev-claude/x:HEAD"], "unresolved")
+        for command in ("git --git-dir=../x push origin HEAD:dev-claude/topic", "git --work-tree=../wt push origin HEAD"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
                         "gh pr view 12", "git fetch --prune origin && git switch main",
