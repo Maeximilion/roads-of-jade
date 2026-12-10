@@ -42,6 +42,9 @@ REASONS = {
              "Never rewrite another session's or Codex's branch.",
     "bulk": "Blocked: --mirror, --all, --branches, --delete, --prune and deleting refspecs touch branches beyond "
             "the topic branch. Push one named branch.",
+    "refspec": "Blocked: this push names no branch and its destination cannot be established from the git "
+               "configuration (push.default=matching or a wildcard remote push mapping). Name the branch: "
+               "git push origin <branch>.",
     "unparsed": "Blocked: the command guard could not parse a command that mentions push or merge. Split it into "
                 "simpler commands, or write long text to a file first.",
     "input": "Blocked: the command guard could not read its input as UTF-8 JSON.",
@@ -116,7 +119,42 @@ def switched_branch(subcommand, args):
     return None
 
 
-def check_push(args, current):
+def first(values):
+    return values[0] if values else None
+
+
+def mapped_destination(source, mappings):
+    """The destination a remote.<name>.push mapping gives an explicit source, if one matches."""
+    for mapping in mappings:
+        src, _, dst = mapping.lstrip("+").partition(":")
+        if dst and src.removeprefix("refs/heads/") == source.removeprefix("refs/heads/") and "*" not in src:
+            return dst
+    return None
+
+
+def default_destinations(remote, branch, config):
+    """Where `git push [remote]` without refspecs goes, or None when it cannot be established."""
+    remote = (remote or first(config(f"branch.{branch}.pushRemote")) or first(config("remote.pushDefault"))
+              or first(config(f"branch.{branch}.remote")) or "origin")
+    mappings = config(f"remote.{remote}.push")
+    if mappings:
+        destinations = []
+        for mapping in mappings:
+            src, _, dst = mapping.lstrip("+").partition(":")
+            dst = dst or src
+            if "*" in src or "*" in dst:
+                return None
+            destinations.append(branch if dst in ("HEAD", "@") else dst)
+        return destinations
+    mode = first(config("push.default")) or "simple"
+    if mode in ("upstream", "tracking"):
+        return [first(config(f"branch.{branch}.merge")) or branch]
+    if mode == "matching":
+        return None
+    return [] if mode == "nothing" else [branch]
+
+
+def check_push(args, current, config=lambda key: []):
     force = lease = repo_given = False
     positional = []
     index = 0
@@ -149,6 +187,8 @@ def check_push(args, current):
         index += 1
     # With --repo the repository is not positional, so every positional argument is a refspec.
     refspecs = positional if repo_given else positional[1:]
+    remote = None if repo_given or not positional else positional[0]
+    mappings = config(f"remote.{remote or 'origin'}.push")
     destinations = []
     for refspec in refspecs:
         if refspec.startswith("+"):
@@ -158,9 +198,15 @@ def check_push(args, current):
         destination = refspec.split(":", 1)[1] if ":" in refspec else refspec
         if destination in ("HEAD", "@"):
             destination = current() or ""
+        if ":" not in refspec:
+            destination = mapped_destination(destination, mappings) or destination
         destinations.append(destination.removeprefix("refs/heads/"))
     if not refspecs:
-        destinations.append(current() or "")
+        defaults = default_destinations(remote, current() or "", config)
+        if defaults is None:
+            return REASONS["refspec"]
+        destinations.extend(defaults)
+    destinations = [destination.removeprefix("refs/heads/") for destination in destinations]
     if "main" in destinations:
         return REASONS["main"]
     if force:
@@ -240,8 +286,19 @@ def current_branch(directory):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def verdict(command, cwd=None, branch=None):
-    """Return the reason to block, or None. `branch` overrides the checked-out branch (tests)."""
+def git_config(directory):
+    def read(key):
+        try:
+            result = subprocess.run(["git", "config", "--get-all", key], cwd=directory or None, capture_output=True,
+                                    text=True, encoding="utf-8", errors="replace", timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return []
+        return result.stdout.split() if result.returncode == 0 else []
+    return read
+
+
+def verdict(command, cwd=None, branch=None, config=None):
+    """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
     try:
         parsed = list(segments(command))
     except ValueError:
@@ -261,7 +318,7 @@ def verdict(command, cwd=None, branch=None):
 
                 def current(where=where):
                     return simulated or branch or current_branch(where)
-                reason = check_push(rest, current)
+                reason = check_push(rest, current, config or git_config(where))
                 if reason:
                     return reason
         elif word == "gh":

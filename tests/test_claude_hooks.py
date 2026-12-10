@@ -172,11 +172,36 @@ class SessionStartOrderTests(unittest.TestCase):
                 self.assertEqual(session_start.berlin_now(now).strftime("%A"), day)
 
 
+def no_config(_key):
+    return []
+
+
+def config_of(values):
+    return lambda key: values.get(key, [])
+
+
 class CommandGuardTests(unittest.TestCase):
-    def assert_blocked(self, commands, reason, branch="dev-claude/topic"):
+    def assert_blocked(self, commands, reason, branch="dev-claude/topic", config=no_config):
         for command in commands:
             with self.subTest(command=command):
-                self.assertEqual(command_guard.verdict(command, branch=branch), command_guard.REASONS[reason])
+                self.assertEqual(command_guard.verdict(command, branch=branch, config=config),
+                                 command_guard.REASONS[reason])
+
+    def test_pushes_without_refspec_follow_the_git_configuration(self):
+        self.assert_blocked(["git push", "git push origin"], "main", config=config_of(
+            {"push.default": ["upstream"], "branch.dev-claude/topic.merge": ["refs/heads/main"]}))
+        self.assert_blocked(["git push", "git push origin"], "main", config=config_of(
+            {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/main"]}))
+        self.assert_blocked(["git push origin dev-claude/topic"], "main", config=config_of(
+            {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/main"]}))
+        self.assert_blocked(["git push"], "refspec", config=config_of({"push.default": ["matching"]}))
+        self.assert_blocked(["git push"], "refspec", config=config_of({"remote.origin.push": ["refs/heads/*:refs/heads/*"]}))
+        for values in ({}, {"push.default": ["simple"]}, {"push.default": ["upstream"],
+                       "branch.dev-claude/topic.merge": ["refs/heads/dev-claude/topic"]}):
+            with self.subTest(values=values):
+                self.assertIsNone(command_guard.verdict("git push", branch="dev-claude/topic", config=config_of(values)))
+        self.assertIsNone(command_guard.verdict("git push origin dev-claude/topic", branch="dev-claude/topic",
+                                                config=config_of({"push.default": ["matching"]})))
 
     def test_blocks_merges(self):
         self.assert_blocked([
@@ -222,7 +247,7 @@ class CommandGuardTests(unittest.TestCase):
         for command in ("git push --force-with-lease origin ccr-12800635-0v6z0q",
                         "git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease"):
             with self.subTest(command=command):
-                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic"))
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
@@ -234,10 +259,10 @@ class CommandGuardTests(unittest.TestCase):
                         "curl -x proxy:8080 https://api.github.com/repos/o/r/pulls/12",
                         "echo \"it's", "python -m unittest discover -s tests -p 'test_*.py'"):
             with self.subTest(command=command):
-                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic"))
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
     def test_unparseable_command_about_pushing_fails_closed(self):
-        self.assertEqual(command_guard.verdict('git push origin "main', branch="dev-claude/topic"),
+        self.assertEqual(command_guard.verdict('git push origin "main', branch="dev-claude/topic", config=no_config),
                          command_guard.REASONS["unparsed"])
 
     def test_hook_exit_codes(self):
