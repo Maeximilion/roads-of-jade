@@ -300,6 +300,9 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
             if explicit_only:
                 return REASONS["explicit"]
             mapped, forced = mapped_destination(destination, mappings)
+            if not mapped and refspec not in ("HEAD", "@") and last(config("push.default")) in ("upstream", "tracking"):
+                # A local branch name goes to its upstream, as refspec_append_mapped() in git's builtin/push.c does.
+                mapped = last(config(f"branch.{refspec.removeprefix('refs/heads/')}.merge"))
             destination, force = mapped or destination, force or forced
         destinations.append(destination.removeprefix("refs/heads/"))
     if not refspecs and explicit_only:

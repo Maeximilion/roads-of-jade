@@ -242,6 +242,13 @@ class CommandGuardTests(unittest.TestCase):
             {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/main"]}))
         self.assert_blocked(["git push origin dev-claude/topic"], "main", config=config_of(
             {"remote.origin.push": ["refs/heads/dev-claude/topic:refs/heads/main"]}))
+        upstream_main = {"push.default": ["upstream"], "branch.dev-claude/topic.merge": ["refs/heads/main"]}
+        self.assert_blocked(["git push -u origin dev-claude/topic", "git push origin refs/heads/dev-claude/topic"], "main",
+                            config=config_of(upstream_main))
+        self.assert_blocked(["git -c push.default=tracking push origin dev-claude/topic"], "main", config=config_of(
+            {"branch.dev-claude/topic.merge": ["refs/heads/main"]}))
+        self.assertIsNone(command_guard.verdict("git push origin HEAD", branch="dev-claude/topic",
+                                                config=config_of(upstream_main)))
         self.assert_blocked(["git push"], "refspec", config=config_of({"push.default": ["matching"]}))
         self.assert_blocked(["git push"], "refspec", config=config_of({"remote.origin.push": ["refs/heads/*:refs/heads/*"]}))
         for values in ({}, {"push.default": ["simple"]}, {"push.default": ["upstream"],
