@@ -47,6 +47,8 @@ REASONS = {
     "refspec": "Blocked: this push names no branch and its destination cannot be established from the git "
                "configuration (push.default=matching or a wildcard remote push mapping). Name the branch: "
                "git push origin <branch>.",
+    "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables, which the guard cannot "
+                "read. Name source and destination explicitly: git push origin <branch>:<branch>.",
     "unparsed": "Blocked: the command guard could not parse a command that mentions push or merge. Split it into "
                 "simpler commands, or write long text to a file first.",
     "input": "Blocked: the command guard could not read its input as UTF-8 JSON.",
@@ -95,18 +97,27 @@ def program(word):
 
 
 def git_subcommand(args):
-    """Skip git's global options; return (-C directory, subcommand, its arguments)."""
-    index, directory = 0, None
+    """Skip git's global options; return (-C directory, -c overrides, subcommand, its arguments)."""
+    index, directory, overrides = 0, None, {}
     while index < len(args) and args[index].startswith("-"):
         if args[index] in GIT_OPTIONS_WITH_VALUE:
-            if args[index] == "-C" and index + 1 < len(args):
-                directory = args[index + 1]
+            value = args[index + 1] if index + 1 < len(args) else ""
+            if args[index] == "-C":
+                directory = value
+            elif args[index] == "-c" and "=" in value:
+                key, _, setting = value.partition("=")
+                overrides.setdefault(key.lower(), []).append(setting)
             index += 2
         else:
             index += 1
     if index >= len(args):
-        return directory, None, []
-    return directory, args[index], args[index + 1:]
+        return directory, overrides, None, []
+    return directory, overrides, args[index], args[index + 1:]
+
+
+def with_overrides(read, overrides):
+    """Command-scoped `git -c` values come first, ahead of the checkout's configuration."""
+    return lambda key: overrides.get(key.lower(), []) + read(key)
 
 
 def switched_branch(subcommand, args):
@@ -156,7 +167,7 @@ def default_destinations(remote, branch, config):
     return [] if mode == "nothing" else [branch]
 
 
-def check_push(args, current, config=lambda key: []):
+def check_push(args, current, config=lambda key: [], explicit_only=False):
     force = lease = repo_given = False
     positional = []
     index = 0
@@ -201,8 +212,12 @@ def check_push(args, current, config=lambda key: []):
         if destination in ("HEAD", "@"):
             destination = current() or ""
         if ":" not in refspec:
+            if explicit_only:
+                return REASONS["explicit"]
             destination = mapped_destination(destination, mappings) or destination
         destinations.append(destination.removeprefix("refs/heads/"))
+    if not refspecs and explicit_only:
+        return REASONS["explicit"]
     if not refspecs:
         defaults = default_destinations(remote, current() or "", config)
         if defaults is None:
@@ -355,7 +370,9 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0):
         if word in ("cd", "pushd", "set-location") and args:
             here = place(here, args[-1])
         elif word == "git":
-            directory, subcommand, rest = git_subcommand(args)
+            directory, overrides, subcommand, rest = git_subcommand(args)
+            # Configuration injected through the environment cannot be resolved here.
+            environment_config = any(token.split("=", 1)[0].startswith("GIT_CONFIG") for token in segment[:start])
             where = place(here, directory)
             if subcommand in ("switch", "checkout"):
                 moved = switched_branch(subcommand, rest)
@@ -364,7 +381,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0):
             elif subcommand == "push":
                 def current(where=where):
                     return simulated.get(where) or branch or current_branch(where)
-                reason = check_push(rest, current, config or git_config(where))
+                read = with_overrides(config or git_config(where), overrides)
+                reason = check_push(rest, current, read, explicit_only=environment_config)
                 if reason:
                     return reason
         elif word == "gh":

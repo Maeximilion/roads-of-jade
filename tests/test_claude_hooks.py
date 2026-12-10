@@ -216,6 +216,16 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git push origin dev-claude/topic", branch="dev-claude/topic",
                                                 config=config_of({"push.default": ["matching"]})))
 
+    def test_command_scoped_and_environment_configuration_is_honoured(self):
+        self.assert_blocked(["git -c remote.origin.push=HEAD:main push", "git -c push.default=upstream push"], "main",
+                            config=config_of({"branch.dev-claude/topic.merge": ["refs/heads/main"]}))
+        self.assert_blocked(["git -c push.default=matching push"], "refspec")
+        self.assert_blocked(["GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.push GIT_CONFIG_VALUE_0=HEAD:main git push",
+                             "GIT_CONFIG_COUNT=1 git push origin dev-claude/topic"], "explicit")
+        self.assert_blocked(["GIT_CONFIG_COUNT=1 git push origin dev-claude/topic:main"], "main")
+        self.assertIsNone(command_guard.verdict("GIT_CONFIG_COUNT=1 git push origin dev-claude/topic:dev-claude/topic",
+                                                branch="dev-claude/topic", config=no_config))
+
     def test_blocks_merges(self):
         self.assert_blocked([
             "gh pr merge 12 --merge", "cd x && gh  pr merge 3",
