@@ -364,6 +364,7 @@ class CommandGuardTests(unittest.TestCase):
             "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{pullRequestId:\"x\"}){clientMutationId}}'",
             "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/12/merge",
             "gh -R org/repo pr merge 5", "gh --repo org/repo pr merge 5 --squash",
+            "gh pr -R o/r merge 5", "gh pr --repo=o/r merge 5 --squash", "gh pr --repo o/r merge 5", "gh pr -Ro/r merge 5",
         ], "merge")
 
     def test_blocks_pushes_to_main(self):

@@ -324,12 +324,22 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
 GH_GLOBAL_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
 
 
-def check_gh(args):
-    # Skip options that may precede the subcommand, such as `gh -R owner/repo pr merge 5`.
+def skip_gh_options(args):
     index = 0
     while index < len(args) and args[index].startswith("-"):
         index += 2 if args[index] in GH_GLOBAL_OPTIONS_WITH_VALUE else 1
-    args = args[index:]
+    return args[index:]
+
+
+def gh_words(args):
+    """gh's arguments without the options before its command and a `pr` subcommand: `gh -R o/r pr -R o/r merge 5`
+    and `gh pr merge 5` both give pr merge 5."""
+    args = skip_gh_options(args)
+    return args[:1] + skip_gh_options(args[1:]) if args[:1] == ["pr"] else args
+
+
+def check_gh(args):
+    args = gh_words(args)
     if len(args) >= 2 and args[0] == "pr" and args[1] == "merge":
         return REASONS["merge"]
     if not args or args[0] != "api":
