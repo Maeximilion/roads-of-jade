@@ -33,6 +33,8 @@ REBASE_OPTIONS_WITH_VALUE = {"--onto", "-s", "--strategy", "-X", "--strategy-opt
 # popd with an empty stack and `cd -` lead to a directory the guard does not know; git cannot run there.
 UNKNOWN_DIRECTORY = os.path.normpath("/?unknown-directory")
 PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "--push-option", "--recurse-submodules"}
+PUSH_LONG_OPTIONS = {"--force", "--force-with-lease", "--force-if-includes", "--mirror", "--all", "--branches", "--delete",
+                     "--prune"} | PUSH_OPTIONS_WITH_VALUE
 GH_API_OPTIONS_WITH_VALUE = {"-X", "--method", "-f", "--raw-field", "-F", "--field", "-H", "--header", "--input",
                              "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
 PR_MERGE = re.compile(r"(?:^|/)pulls/\d+/merge/?(?:$|[?#])")
@@ -323,6 +325,9 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
             break
         if arg.startswith("--"):
             name = arg.split("=", 1)[0]
+            # git accepts an unambiguous prefix of a long option: --force-w is --force-with-lease, --del is --delete.
+            matches = [option for option in PUSH_LONG_OPTIONS if option.startswith(name)]
+            name = matches[0] if name not in PUSH_LONG_OPTIONS and len(matches) == 1 else name
             if name == "--force":
                 force = True
             elif name in ("--force-with-lease", "--force-if-includes"):

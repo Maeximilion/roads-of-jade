@@ -567,6 +567,13 @@ class CommandGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=aliases))
 
+    def test_abbreviated_long_options_count(self):
+        self.assert_blocked(["git push --force-w origin HEAD:dev-codex/other",
+                             "git push --force-with origin HEAD:dev-codex/other"], "lease")
+        self.assert_blocked(["git push --del origin x", "git push --mirr origin", "git push --pru origin"], "bulk")
+        self.assertIsNone(command_guard.verdict("git push --dry-run --set-upstream origin dev-claude/topic",
+                                                branch="dev-claude/topic", config=no_config))
+
     def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
         for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
                         "gh pr view 12", "git fetch --prune origin && git switch main",
