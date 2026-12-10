@@ -270,7 +270,7 @@ class CommandGuardTests(unittest.TestCase):
 
     def test_powershell_paths_and_unresolved_destinations(self):
         self.assertEqual(list(command_guard.segments("git -C C:\\work\\repo push origin HEAD", "powershell")),
-                         [["git", "-C", "C:\\work\\repo", "push", "origin", "HEAD"]])
+                         [("", ["git", "-C", "C:\\work\\repo", "push", "origin", "HEAD"])])
         self.assertEqual(command_guard.substitutions("echo `git push origin main`", "powershell"), [])
         self.assertEqual(command_guard.verdict("cd C:\\work\\repo; git switch main; git push origin HEAD",
                                                config=no_config, shell="powershell"), command_guard.REASONS["main"])
@@ -418,6 +418,63 @@ class CommandGuardTests(unittest.TestCase):
                              "cd /other && git switch dev-claude/x && cd /repo && git push origin HEAD"], "main", branch="main")
         self.assert_blocked(["cd /repo && git switch main && git push"], "main")
         self.assertIsNone(command_guard.verdict("cd /other && git switch main && cd /repo && git push origin HEAD",
+                                                branch="dev-claude/topic", config=no_config))
+
+    def test_a_switch_counts_only_when_the_push_needs_it_to_succeed(self):
+        self.assert_blocked(["git switch dev-claude/new-topic\ngit push -u origin HEAD",
+                             "git branch dev-claude/fix\ngit switch -c dev-claude/fix\ngit push -u origin HEAD",
+                             "git switch -c dev-claude/x || git push origin HEAD",
+                             "git switch -c dev-claude/x && git status; git push origin HEAD"], "main", branch="main")
+        self.assert_blocked(["git switch -c dev-claude/x\ngit push --force-with-lease origin HEAD"], "lease",
+                            branch="dev-codex/other")
+        for command, branch in (("git switch -c dev-claude/x && git push -u origin HEAD", "main"),
+                                ("git switch -c dev-claude/x && git push --force-with-lease origin HEAD", "dev-codex/other"),
+                                ("git switch main; git switch -c dev-claude/x && git push origin HEAD", "dev-claude/y")):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch=branch, config=no_config))
+
+    def test_subshells_and_popd_restore_the_directory(self):
+        branches = {os.path.normpath("/main"): "main", os.path.normpath("/wt"): "dev-claude/wt"}
+        with mock.patch.object(command_guard, "current_branch", side_effect=branches.get):
+            for command, reason in (("cd /main && (cd /wt && git status -s) && git push -u origin HEAD", "main"),
+                                    ("cd /main && pushd /wt && git status -s && popd && git push -u origin HEAD", "main"),
+                                    ("cd /main && (cd /wt && git status -s) && git push", "main"),
+                                    ("cd /wt && popd && git push origin HEAD", "unresolved"),
+                                    ("cd /main && cd /wt && cd - && git push origin HEAD", "unresolved")):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, config=no_config), command_guard.REASONS[reason])
+            self.assertIsNone(command_guard.verdict("cd /main && (cd /wt && git push -u origin HEAD)", config=no_config))
+
+    def test_a_switch_counts_in_every_folder_of_its_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["git", "init", "-q", folder], check=True, capture_output=True)
+            os.mkdir(os.path.join(folder, "docs"))
+            for command in ("git switch main && git merge --ff-only dev-claude/topic && cd docs && git push",
+                            "git switch main && git -C docs push origin HEAD",
+                            "cd docs && git switch main && cd .. && git push origin HEAD"):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch="dev-claude/topic", config=no_config),
+                                     command_guard.REASONS["main"])
+
+    def test_checkouts_that_keep_or_hide_the_branch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "a").write_text("a", encoding="utf-8")
+            for command in ("git checkout . && git push -u origin HEAD", "git checkout a && git push -u origin HEAD",
+                            "git checkout dev-claude/x -- a && git push origin HEAD",
+                            "git checkout dev-claude/x a && git push origin HEAD"):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch="main", config=no_config),
+                                     command_guard.REASONS["main"])
+        self.assert_blocked(["git checkout -t origin/main && git merge --ff-only dev-claude/topic && git push origin HEAD",
+                             "git switch --track origin/main && git push", "git checkout --track=direct origin/main && git push"],
+                            "main")
+        self.assert_blocked(["gh pr checkout 140 && git commit --amend --no-edit && git push --force-with-lease origin HEAD",
+                             "gh co 140 && git push --force-with-lease", "gh pr -R o/r checkout 140 && git push origin HEAD",
+                             "git rebase -q HEAD dev-codex/other && git push --force-with-lease origin HEAD",
+                             "git rebase origin/main main && git push origin HEAD",
+                             "git switch - && git push origin HEAD", "git checkout - && git push",
+                             "git switch --detach origin/main && git push origin HEAD"], "unresolved")
+        self.assertIsNone(command_guard.verdict("git rebase origin/main && git push --force-with-lease origin HEAD",
                                                 branch="dev-claude/topic", config=no_config))
 
     def test_blocks_force_pushes(self):

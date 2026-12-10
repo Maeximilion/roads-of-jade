@@ -26,6 +26,9 @@ WRAPPERS = {"command", "exec", "nohup", "time", "sudo", "doas", "env", "builtin"
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env",
                           "--super-prefix"}
+REBASE_OPTIONS_WITH_VALUE = {"--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec"}
+# popd with an empty stack and `cd -` lead to a directory the guard does not know; git cannot run there.
+UNKNOWN_DIRECTORY = os.path.normpath("/?unknown-directory")
 PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "--push-option", "--recurse-submodules"}
 GH_API_OPTIONS_WITH_VALUE = {"-X", "--method", "-f", "--raw-field", "-F", "--field", "-H", "--header", "--input",
                              "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
@@ -37,7 +40,7 @@ HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm",
 CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
 SHELL_COMMAND_FLAGS = {"-c", "-command", "-lc", "-ic"}
-CHECKED = {"git", "gh", "cd", "pushd", "set-location"} | HTTP_CLIENTS | SHELLS
+CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
 
 REASONS = {
     "merge": "Blocked: Claude Code does not merge in this repository. AGENTS.md authorizes Codex (on the owner's "
@@ -101,6 +104,7 @@ def strip_comments(text, shell="bash"):
 
 
 def segments(command, shell="bash"):
+    """(separator, words) per simple command; the separator is the punctuation before it, such as "&&" or ")&&"."""
     text = strip_heredocs(command.replace("\r\n", "\n"))
     if shell == "powershell":
         # A backtick at the end of a line continues it. PowerShell has no backslash escapes: keep Windows
@@ -112,7 +116,7 @@ def segments(command, shell="bash"):
     # Comments are gone already; shlex would also start one at a '#' inside a word (step#1, ${#x}).
     lexer.commenters = ""
     lexer.whitespace_split = True
-    current, target = [], False
+    current, target, separator = [], False, ""
     for token in lexer:
         punctuation = bool(token) and set(token) <= set(";&|()<>")
         if target and not punctuation:
@@ -126,12 +130,13 @@ def segments(command, shell="bash"):
             target = True
         elif punctuation:
             if current:
-                yield current
-            current = []
+                yield separator, current
+                separator = ""
+            separator, current = separator + token, []
         else:
             current.append(token)
     if current:
-        yield current
+        yield separator, current
 
 
 def command_start(segment):
@@ -193,16 +198,43 @@ def with_overrides(read, overrides):
     return lambda key: read(key) + overrides.get(key.lower(), [])
 
 
-def switched_branch(subcommand, args):
-    """The branch a `git switch` or `git checkout` segment moves to, if it names one."""
-    for index, arg in enumerate(args):
-        if arg == "--":
-            return None
-        if arg in ("-c", "-C", "-b", "-B", "--create", "--force-create") and index + 1 < len(args):
-            return args[index + 1]
-        if not arg.startswith("-"):
-            return arg
-    return None
+def switched_branch(subcommand, args, where):
+    """Where a `git switch`, `checkout` or `rebase` moves the checkout: a branch, None when it stays on its branch,
+    "" when the guard cannot tell (the previous branch, a detached HEAD, `git rebase <upstream> <branch>`)."""
+    words, index = [], 0
+    while index < len(args):
+        if args[index] in REBASE_OPTIONS_WITH_VALUE and subcommand == "rebase":
+            index += 1
+        elif args[index] in ("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan") and subcommand != "rebase":
+            return args[index + 1] if index + 1 < len(args) else None
+        elif args[index] == "--":
+            return None  # `git checkout <tree-ish> -- <paths>` restores files and stays on the branch
+        elif not args[index].startswith("-"):
+            words.append(args[index])
+        index += 1
+    if subcommand == "rebase":
+        return "" if len(words) >= 2 else None  # with a <branch> argument, rebase checks that branch out first
+    if "-" in args or "--detach" in args or (subcommand == "switch" and "-d" in args):
+        return ""
+    if not words:
+        return None
+    if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))):
+        return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
+    if "-t" in args or any(arg.startswith("--track") for arg in args):
+        # --track without a new name creates the branch named after the remote one: origin/main gives main.
+        return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
+    return words[0]
+
+
+def checkout_of(directory):
+    """The top folder of the checkout that holds `directory`, so a switch counts in all of its folders."""
+    try:
+        result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory or None, capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return directory
+    top = result.stdout.strip() if result.returncode == 0 else ""
+    return os.path.normpath(top) if top else directory
 
 
 def last(values):
@@ -493,9 +525,27 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         parsed = list(segments(command, shell))
     except ValueError:
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
-    here = cwd
-    simulated = dict(simulated or {})  # checkout directory -> branch a `git switch` earlier moved to
-    for segment in parsed:
+    here, subshells, pushed = cwd, [], []
+    # checkout -> the branches it may be on: None stands for its branch before the command, "" for an unknown one.
+    simulated = dict(simulated or {})
+    before = {}  # checkout -> its candidates before the switches since the last separator other than &&
+
+    def move(where, target):
+        key = checkout_of(where)
+        before.setdefault(key, simulated.get(key, [None]))
+        simulated[key] = [target]
+
+    for separator, segment in parsed:
+        for char in separator:
+            if char == "(":
+                subshells.append(here)
+            elif char == ")" and subshells:
+                here = subshells.pop()  # a cd inside ( ) ends with the subshell
+        if separator.strip("()") != "&&":
+            # This command also runs when an earlier switch failed: the branch before it stays a candidate.
+            for key, earlier in before.items():
+                simulated[key] = simulated[key] + [name for name in earlier if name not in simulated[key]]
+            before.clear()
         start = command_start(segment)
         if start >= len(segment):
             continue
@@ -506,25 +556,32 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
-        if word in ("cd", "pushd", "set-location") and args:
+        if word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
+            here = pushed.pop() if word == "popd" and pushed else UNKNOWN_DIRECTORY
+        elif word in ("cd", "pushd", "set-location") and args:
+            if word == "pushd":
+                pushed.append(here)
             here = place(here, args[-1])
         elif word == "git":
             directory, overrides, subcommand, rest = git_subcommand(args)
             # Configuration injected through the environment cannot be resolved here.
             environment_config = any(token.split("=", 1)[0].startswith("GIT_CONFIG") for token in segment[:start])
             where = place(place(here, moved_to), directory)
-            if subcommand in ("switch", "checkout"):
-                moved = switched_branch(subcommand, rest)
-                if moved:
-                    simulated[where] = moved
+            if subcommand in ("switch", "checkout", "rebase"):
+                moved = switched_branch(subcommand, rest, where)
+                if moved is not None:
+                    move(where, moved)
             elif subcommand == "push":
-                def current(where=where):
-                    return simulated.get(where) or branch or current_branch(where)
                 read = with_overrides(config or git_config(where), overrides)
-                reason = check_push(rest, current, read, explicit_only=environment_config)
-                if reason:
-                    return reason
+                for candidate in simulated.get(checkout_of(where), [None]):
+                    def current(candidate=candidate, where=where):
+                        return candidate if candidate is not None else branch or current_branch(where)
+                    reason = check_push(rest, current, read, explicit_only=environment_config)
+                    if reason:
+                        return reason
         elif word == "gh":
+            if gh_words(args)[:2] == ["pr", "checkout"] or gh_words(args)[:1] == ["co"]:
+                move(place(here, moved_to), "")  # the PR's branch, which may be anyone's
             reason = check_gh(args)
             if reason:
                 return reason
