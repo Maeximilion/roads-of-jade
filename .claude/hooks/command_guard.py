@@ -1,9 +1,11 @@
-"""PreToolUse hook: block merges, pushes to main and force-pushes to branches Claude does not own.
+"""PreToolUse hook: block unpinned merges, pushes to main and force-pushes to branches Claude does not own.
 
-AGENTS.md authorizes Codex to merge on the owner's behalf, and CONTRIBUTING.md sends every change
-through a topic branch and a PR. Claude Code therefore never merges a PR, never pushes to main, and
-force-pushes (only with a lease) solely to its own session branch: the dev-claude/, claude/ or ccr- branch
-checked out where the push runs.
+CONTRIBUTING.md sends every change through a topic branch and a PR. Claude Code merges a clean PR only as
+`gh pr merge <number> --merge --match-head-commit <full head SHA>` (owner, 2026-12-10), after the pre-merge
+checks of CLAUDE.md ("Merging"); every other merge (another strategy, --admin, --auto, the REST or GraphQL API,
+merge tools of MCP connectors) is blocked. The guard checks only the command's shape, not the checks. Claude
+never pushes to main and force-pushes (only with a lease) solely to its own session branch: the dev-claude/,
+claude/ or ccr- branch checked out where the push runs.
 
 The command is split into shell segments and tokens with shlex, so text inside quotes (a grep
 pattern, a commit message) is never read as a command. Exit code 2 blocks the call and returns the
@@ -11,8 +13,9 @@ reason to Claude; unreadable input also blocks, because a guard has to fail clos
 
 Known limits: the guard catches mistakes, not deliberate evasion. It does not read files or pipes that feed
 commands or queries (`bash script.sh`, `... | bash`, `... | iex`, `gh api graphql -F query=@merge.graphql`),
-programs started with their arguments in a list (`Start-Process git -ArgumentList ...`), or environment
-variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`).
+programs started with their arguments in a list (`Start-Process git -ArgumentList ...`), gh aliases
+(`gh alias set m 'pr merge --admin'`), or environment variables exported in an earlier command
+(`export GIT_DIR=...`, `$env:GIT_DIR = ...`).
 """
 
 import json
@@ -56,8 +59,9 @@ SHELL_COMMAND_CLUSTER = re.compile(r"-[A-Za-z]*c[A-Za-z]*")  # bash -c, -lc, -ec
 CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
 
 REASONS = {
-    "merge": "Blocked: Claude Code does not merge in this repository. AGENTS.md authorizes Codex (on the owner's "
-             "behalf) to merge ready PRs. Hand the PR over with its head SHA and check state.",
+    "merge": "Blocked: Claude merges only as `gh pr merge <number> --merge --match-head-commit <full 40-character "
+             "head SHA>` (with -R/--repo at most) after the pre-merge checks in CLAUDE.md (\"Merging\"). "
+             "Other strategies, --admin, --auto, API or GraphQL merges and MCP merge tools are refused.",
     "main": "Blocked: nothing is pushed to main. Push the topic branch and open a PR (CONTRIBUTING.md).",
     "force": "Blocked: no --force, -f or +refspec push. Use --force-with-lease on your own session branch "
              "(dev-claude/, claude/, ccr-), or merge origin into the branch instead.",
@@ -404,6 +408,7 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
 
 
 GH_GLOBAL_OPTIONS_WITH_VALUE = {"-R", "--repo", "--hostname"}
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def skip_gh_options(args):
@@ -420,10 +425,36 @@ def gh_words(args):
     return args[:1] + skip_gh_options(args[1:]) if args[:1] == ["pr"] else args
 
 
-def check_gh(args, command):
+def pinned_merge(args):
+    """Whether gh's arguments are exactly `pr merge <number> --merge --match-head-commit <full SHA>` in any order,
+    with -R/--repo at most. gh reads options anywhere, also before `pr`, so every token is checked."""
+    words, flags, index = [], [], 0
+    while index < len(args):
+        name, equals, value = args[index].partition("=")
+        if name in ("-R", "--repo", "--match-head-commit"):
+            if not equals:
+                index += 1
+                value = args[index] if index < len(args) else ""
+            if name == "--match-head-commit":
+                flags.append(name)
+                if not FULL_SHA.fullmatch(value):
+                    return False
+            elif not value or value.startswith("-"):
+                return False
+        elif args[index].startswith("-"):
+            flags.append(args[index])
+        else:
+            words.append(args[index])
+        index += 1
+    return (len(words) == 3 and words[:2] == ["pr", "merge"] and re.fullmatch(r"[0-9]+", words[2]) is not None
+            and sorted(flags) == ["--match-head-commit", "--merge"])
+
+
+def check_gh(args, command, appended=False):
+    """`appended`: xargs adds arguments the guard cannot see (`--admin`), so no merge passes through it."""
+    if gh_words(args)[:2] == ["pr", "merge"]:
+        return None if pinned_merge(args) and not appended else REASONS["merge"]
     args = gh_words(args)
-    if len(args) >= 2 and args[0] == "pr" and args[1] == "merge":
-        return REASONS["merge"]
     if not args or args[0] != "api":
         return None
     method, endpoint, has_fields, index = None, None, False, 1
@@ -600,6 +631,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         word, args = program(segment[start]), segment[start + 1:]
         # When the wrapper runs no command the guard checks (env -S 'cmd'), read the wrapper's own options.
         moved_to, split = wrapper_options(segment if word in WRAPPERS else segment[:start])
+        # xargs adds arguments that are only known when it runs.
+        via_xargs = any(program(token) == "xargs" for token in segment[:start])
         if split and depth < 3:
             reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
             if reason:
@@ -636,8 +669,6 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 subcommand, rest = (words[0], words[1:] + rest) if words else (None, rest)
             if subcommand == "send-pack" or (subcommand == "subtree" and "push" in rest):
                 return REASONS["unresolved"]  # plumbing and subtree pushes name refs the guard does not resolve
-            # xargs adds arguments that are only known when it runs.
-            via_xargs = any(program(token) == "xargs" for token in segment[:start])
             if via_xargs and subcommand == "push":
                 return REASONS["unresolved"]
             if subcommand in ("switch", "checkout", "rebase"):
@@ -654,7 +685,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         elif word == "gh":
             if gh_words(args)[:2] == ["pr", "checkout"] or gh_words(args)[:1] == ["co"]:
                 move(place(here, moved_to), "")  # the PR's branch, which may be anyone's
-            reason = check_gh(args, command)
+            reason = check_gh(args, command, via_xargs)
             if reason:
                 return reason
         elif word in HTTP_CLIENTS:

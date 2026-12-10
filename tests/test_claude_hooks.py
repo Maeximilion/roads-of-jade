@@ -391,6 +391,37 @@ class CommandGuardTests(unittest.TestCase):
             "curl --upload-file body.json https://api.github.com/repos/o/r/pulls/5/merge",
         ], "merge")
 
+    def test_merges_only_as_a_merge_commit_pinned_to_the_full_head(self):
+        sha = "0123456789abcdef0123456789abcdef01234567"
+        for command in (f"gh pr merge 12 --merge --match-head-commit {sha}",
+                        f"gh pr merge --match-head-commit {sha} 12 --merge",
+                        f"gh pr merge 12 --merge --match-head-commit={sha} --repo Maeximilion/roads-of-jade",
+                        f"gh -R o/r pr merge 12 --merge --match-head-commit {sha}",
+                        f"gh pr merge 12 -R o/r --match-head-commit {sha} --merge"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+                self.assertIsNone(command_guard.verdict(command, config=no_config, shell="powershell"))
+        self.assert_blocked([
+            f"gh pr merge 12 --squash --match-head-commit {sha}", f"gh pr merge 12 --rebase --match-head-commit {sha}",
+            f"gh pr merge 12 --merge --squash --match-head-commit {sha}", f"gh pr merge 12 -m --match-head-commit {sha}",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --admin", f"gh pr --admin merge 12 --merge --match-head-commit {sha}",
+            f"gh --admin pr merge 12 --merge --match-head-commit {sha}",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --auto", f"gh pr merge 12 --auto --merge",
+            "gh pr merge 12 --merge", f"gh pr merge 12 --merge --match-head-commit {sha[:7]}",
+            f"gh pr merge 12 --merge --match-head-commit {sha.upper()}", f"gh pr merge 12 --merge --match-head-commit {sha}0",
+            "gh pr merge 12 --merge --match-head-commit", "gh pr merge 12 --merge --match-head-commit $SHA",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --match-head-commit {sha}",
+            f"gh pr merge --merge --match-head-commit {sha}", f"gh pr merge topic --merge --match-head-commit {sha}",
+            f"gh pr merge 12 13 --merge --match-head-commit {sha}", f"gh pr merge $N --merge --match-head-commit {sha}",
+            f"gh pr merge 12 --merge=false --match-head-commit {sha}", f"gh pr merge 12 --merge --match-head-commit {sha} -d",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --disable-auto",
+            f"gh pr merge 12 --merge --match-head-commit {sha} --",
+            f"echo --admin | xargs gh pr merge 12 --merge --match-head-commit {sha}",
+            f"gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=merge -f sha={sha}",
+        ], "merge")
+        self.assertEqual(command_guard.mcp_reason("mcp__github__merge_pull_request", {"sha": sha}),
+                         command_guard.REASONS["merge"])
+
     def test_graphql_merges_in_heredocs_and_pipes(self):
         mutation = 'mutation { mergePullRequest(input: {pullRequestId: "PR_x", mergeMethod: SQUASH}) { clientMutationId } }'
         self.assert_blocked([f"gh api graphql -F query=@- <<'EOF'\n{mutation}\nEOF",
@@ -645,7 +676,10 @@ class CommandGuardTests(unittest.TestCase):
                                   capture_output=True, timeout=30, check=False)
         blocked = run({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 1"}})
         self.assertEqual(blocked.returncode, 2)
-        self.assertIn(b"Codex", blocked.stderr)
+        self.assertIn(b"--match-head-commit", blocked.stderr)
+        pinned = run({"tool_name": "Bash", "tool_input": {
+            "command": "gh pr merge 1 --merge --match-head-commit 0123456789abcdef0123456789abcdef01234567"}})
+        self.assertEqual(pinned.returncode, 0)
         self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "git status"}}).returncode, 0)
         # U+201D is the bytes E2 80 9D; 0x9D does not exist in cp1252, the Windows default code page.
         quoted = run({"tool_name": "Bash", "tool_input": {"command": "git push origin main && echo \u201ddone\u201d"}})
