@@ -15,4 +15,10 @@ Record a change to the running policy in `governance/decision.json` with the own
 
 To resume, the owner identifies the target and the exact revisions in a comment on the governance PR using `Activate <gate> <base SHA> <head SHA>`. The guard and review preparation check the owner, revisions and allowed files. Refresh the authorization when either revision changes. A merge of a green implementation PR does not grant product acceptance or activate its successor.
 
+## Owner exception lane for tooling and documentation
+
+Some work belongs to no gate package: the Claude Code working setup (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`) and the content research (`docs/content-research.md`). A PR that changes only these paths, plus `.gitignore`, passes `policy-check` in any project state when the owner comments `Exception <base SHA> <head SHA>` on it, with the PR's exact base and head revisions. Game code, assets, governance files, automation, workflows and every other doc stay outside the lane and follow the gate rules.
+
+The comment binds to one revision pair: after a new push, or when the base moves, the owner comments again. PR validation does not run on comments, so re-run the failed `policy-check` job or edit the PR description afterwards. The lane only satisfies the CI policy check. It never makes a PR eligible for the automatic paid review (`automation/review.py` keeps the gate rules), so Codex reviews such PRs and a paid review stays a manual owner decision.
+
 G01 originally ran under a limited repository-setup exception. The [G00 owner decision](https://github.com/Maeximilion/roads-of-jade/issues/7) and [its import into main](https://github.com/Maeximilion/roads-of-jade/pull/87) document the transition to the regular sequence.

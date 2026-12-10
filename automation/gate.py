@@ -13,6 +13,9 @@ GATES = tuple(f"G{number:02d}" for number in range(12))
 RESUME_FILES = {"governance/gates.json", "governance/issues.json", "governance/decision.json"}
 SETUP_FILES = {"README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", ".gitignore", ".gitattributes"}
 SETUP_DIRS = {".github", ".githooks", "automation", "tests", "docs", "governance"}
+# Owner exception lane: tooling and documentation outside the gate plan, never game code or authority files.
+EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "docs/content-research.md", "tests/test_claude_hooks.py"}
+EXCEPTION_DIRS = (".claude/",)
 GAME_EXTENSIONS = {".uasset", ".umap", ".uproject", ".cpp", ".h", ".fbx", ".wav", ".ogg"}
 POLICY_FIELDS = {"schema_version", "project_state", "active_gate", "completed_gates", "suspended_gate",
                  "resume_target", "eligible_issues", "bootstrap_exception"}
@@ -136,6 +139,23 @@ def owner_resume_authorized(pr, policy, proposal, comments):
     )
 
 
+def exception_paths(paths):
+    return bool(paths) and all(path in EXCEPTION_FILES or path.startswith(EXCEPTION_DIRS) for path in paths)
+
+
+def owner_exception_authorized(pr, paths, comments):
+    """The owner's 'Exception <base> <head>' comment admits tooling-only changes for this exact revision."""
+    repo = pr["base"]["repo"]
+    owner = repo["owner"]["login"]
+    command = f"Exception {pr['base']['sha']} {pr['head']['sha']}"
+    return (
+        exception_paths(paths)
+        and pr["user"]["login"] == owner
+        and (pr["head"].get("repo") or {}).get("full_name") == repo["full_name"]
+        and any(c["user"]["login"] == owner and c["body"].strip() == command for c in comments)
+    )
+
+
 def owner_comments(pr):
     repo = pr["base"]["repo"]["full_name"]
     number = int(pr["number"])
@@ -184,10 +204,27 @@ def validate_running_change(policy, proposal, evidence, owner):
         raise ValueError("Accept and activate in separate owner decisions.")
 
 
-def check_change(pr, paths, policy, registry, read_candidate, comments):
-    """Apply identical policy to local Git snapshots and hash-verified reviewer inputs."""
+def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False):
+    """Apply identical policy to local Git snapshots and hash-verified reviewer inputs.
+
+    allow_exception admits the owner exception lane. Only the CI policy check passes it, so an
+    exception never makes a PR eligible for the automatic paid review (automation/review.py).
+    """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
+    if allow_exception and exception_paths(paths):
+        validate_registry(policy, registry)
+        if owner_exception_authorized(pr, paths, list(comments())):
+            return paths
+        try:
+            return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
+        except ValueError as error:
+            raise ValueError(f"{error} This tooling-only change can pass with the owner's comment "
+                             f"'Exception {pr['base']['sha']} {pr['head']['sha']}'.") from error
+    return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
+
+
+def _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal):
     if policy["project_state"] == "paused":
         authorized = owner_resume_authorized(pr, policy, proposal, comments())
         authorize(policy, registry, issue_number=None, paths=paths, owner_resume=authorized)
@@ -213,7 +250,8 @@ def check_pull_request(event):
     policy = read_at(base, "governance/gates.json")
     registry = read_at(base, "governance/issues.json")
     paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
-    return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr))
+    return check_change(pr, paths, policy, registry, lambda path: read_at(head, path), lambda: owner_comments(pr),
+                        allow_exception=True)
 
 
 if __name__ == "__main__":

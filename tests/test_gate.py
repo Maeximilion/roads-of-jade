@@ -150,6 +150,45 @@ class GateTests(unittest.TestCase):
             check(running(0), dict(running(0), bootstrap_exception={"scope": "repository"},
                                    active_gate="G01", eligible_issues=["MMO-G01-01"]))
 
+    def test_owner_exception_lane(self):
+        paused = dict(project_state="paused", active_gate=None, completed_gates=["G00", "G01", "G02"],
+                      eligible_issues=[], suspended_gate=None, resume_target="G03")
+        rows = [{"github_issue_number": 22, "id": "MMO-G03-01", "gate": "G03"}]
+        repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
+
+        def check(paths, *, comment="Exception base head", author="owner", commenter="owner", fork=False):
+            pr = {"user": {"login": author}, "body": "", "number": 7, "base": {"sha": "base", "repo": repo},
+                  "head": {"sha": "head", "repo": {"full_name": "someone/fork"} if fork else repo}}
+            files = {"base:governance/gates.json": paused, "base:governance/issues.json": {"issues": rows},
+                     "head:governance/gates.json": paused}
+
+            def git(args):
+                if args[1] == "show":
+                    return json.dumps(files[args[-1]]).encode()
+                return ("\0".join(paths) + "\0").encode()
+            comments = [{"user": {"login": commenter}, "body": comment}] if comment else []
+            with patch.object(gate.subprocess, "check_output", side_effect=git), \
+                    patch.object(gate, "owner_comments", return_value=comments):
+                return gate.check_pull_request({"pull_request": pr})
+
+        tooling = (".claude/hooks/command_guard.py", "CLAUDE.md", "docs/content-research.md",
+                   "tests/test_claude_hooks.py", ".gitignore")
+        self.assertEqual(check(tooling), list(tooling))
+        for kwargs in ({"comment": None}, {"comment": "Exception base other"}, {"comment": "Activate G03 base head"},
+                       {"commenter": "visitor"}, {"author": "visitor"}, {"fork": True}):
+            with self.subTest(**kwargs), self.assertRaisesRegex(ValueError, "Exception base head"):
+                check(tooling, **kwargs)
+        for extra in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "governance/gates.json", "automation/gate.py",
+                      "docs/game.md", ".github/workflows/pr-validation.yml", "tests/test_gate.py"):
+            with self.subTest(extra=extra), self.assertRaises(ValueError) as caught:
+                check(tooling + (extra,))
+            self.assertNotIn("can pass with the owner's comment", str(caught.exception))
+        with self.assertRaisesRegex(ValueError, "No active gate"):
+            gate.check_change({"user": {"login": "owner"}, "body": "", "number": 7,
+                               "base": {"sha": "base", "repo": repo}, "head": {"sha": "head", "repo": repo}},
+                              list(tooling), paused, {"issues": rows}, lambda path: None,
+                              lambda: [{"user": {"login": "owner"}, "body": "Exception base head"}])
+
     def test_secret_filter(self):
         self.assertFalse(prohibited(".env.example", b"PLACEHOLDER="))
         self.assertTrue(prohibited(".env", b""))
