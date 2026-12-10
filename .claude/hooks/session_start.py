@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 SYNC_TIMEOUT_SECONDS = 30
 
@@ -29,8 +30,9 @@ def names(value):
 def committed(root, path):
     """The file as committed on origin/main, the revision that authorizes work, or None."""
     try:
-        result = subprocess.run(["git", "show", f"origin/main:{path}"], cwd=root, capture_output=True, text=True,
-                                encoding="utf-8", errors="strict", timeout=10)
+        # The full ref: a local branch or tag named origin/main would otherwise shadow the remote one.
+        result = subprocess.run(["git", "show", f"refs/remotes/origin/main:{path}"], cwd=root, capture_output=True, text=True,
+                                encoding="utf-8-sig", errors="strict", timeout=10)
     except Exception:  # missing git, timeout or undecodable bytes
         return None
     return result.stdout if result.returncode == 0 else None
@@ -42,8 +44,9 @@ def gate_summary(root):
     # Authority lives on origin/main; a topic branch or worktree may carry an outdated copy.
     source = "origin/main" if all(text is not None for text in texts) else "this checkout"
     try:
+        # utf-8-sig accepts a byte order mark (Windows PowerShell 5.1), as gate.py and project_sync.py do.
         if source == "this checkout":
-            texts = [(root / name).read_text(encoding="utf-8") for name in ("governance/gates.json", "governance/issues.json")]
+            texts = [(root / name).read_text(encoding="utf-8-sig") for name in ("governance/gates.json", "governance/issues.json")]
         policy, registry = json.loads(texts[0]), json.loads(texts[1])
     except (OSError, ValueError) as error:
         return unreadable.format(error.__class__.__name__)
@@ -63,7 +66,9 @@ def gate_summary(root):
     if state == "paused":
         target = policy.get("suspended_gate") or policy.get("resume_target")
         return (f"Project paused ({source}); completed: {done}; next gate: {target or 'none'}. No package is eligible: "
-                "PRs fail policy-check until the owner authorizes the gate (docs/gates.md).")
+                "implementation PRs fail policy-check until the owner authorizes the gate; design-lane PRs (docs/design/, "
+                "docs/content-research.md, docs/provenance/, art-source/, game/Content/RoadsOfJade/{Art,Audio,Characters,"
+                "Environment,Maps,VFX}/) still pass with provenance records (docs/gates.md).")
     return f"Project state {state}; completed: {done}. No further transitions."
 
 
@@ -78,13 +83,19 @@ def sync_main(root):
     # Never wait for a credential prompt: the hook has no terminal and a hung fetch would hide every line.
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     try:
-        # -I (isolated mode) keeps the working tree and PYTHON* variables off the import path.
-        result = subprocess.run([sys.executable, "-I", "-"], input=helper, cwd=root, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=SYNC_TIMEOUT_SECONDS, env=env)
+        # Files, not pipes: the helper's git inherits its stderr, and on Windows run() kills only the helper,
+        # then waits for an inherited pipe until git exits, so a stalled fetch would outlive the timeout.
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            # -I (isolated mode) keeps the working tree and PYTHON* variables off the import path.
+            result = subprocess.run([sys.executable, "-I", "-"], input=helper, cwd=root, stdout=out, stderr=err,
+                                    text=True, encoding="utf-8", timeout=SYNC_TIMEOUT_SECONDS, env=env)
+            out.seek(0)
+            err.seek(0)
+            stdout, stderr = out.read().decode("utf-8", "replace"), err.read().decode("utf-8", "replace")
     except Exception as error:  # a hook must report, never crash
         return f"Main sync did not run ({error.__class__.__name__})."
     # A failure reports its error output first: a progress line on stdout must not hide the reason.
-    streams = (result.stdout, result.stderr) if result.returncode == 0 else (result.stderr, result.stdout)
+    streams = (stdout, stderr) if result.returncode == 0 else (stderr, stdout)
     lines = (streams[0].strip() or streams[1].strip() or "no output").splitlines()
     prefix = "Main sync" if result.returncode == 0 else "Main sync warning"
     return f"{prefix}: {lines[-1]}"
@@ -92,7 +103,7 @@ def sync_main(root):
 
 def trusted_helper(root):
     try:
-        result = subprocess.run(["git", "show", "origin/main:automation/sync_main.py"], cwd=root,
+        result = subprocess.run(["git", "show", "refs/remotes/origin/main:automation/sync_main.py"], cwd=root,
                                 capture_output=True, text=True, encoding="utf-8", errors="strict", timeout=10)
     except Exception:  # missing git, timeout or undecodable bytes: no trusted helper
         return None

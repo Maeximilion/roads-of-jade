@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -44,7 +45,10 @@ class GateSummaryTests(unittest.TestCase):
             summary = session_start.gate_summary(root)
         self.assertIn("Project paused", summary)
         self.assertIn("next gate: G02", summary)
-        self.assertIn("policy-check", summary)
+        self.assertIn("implementation PRs fail policy-check", summary)
+        # The design lane stays open while paused (docs/gates.md); the summary must not hide it.
+        self.assertIn("design-lane PRs", summary)
+        self.assertIn("art-source/", summary)
 
     def test_running_gate_lists_eligible_packages_with_issue_numbers(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -101,7 +105,34 @@ class GateSummaryTests(unittest.TestCase):
                 {"project_state": "running", "active_gate": "G03", "completed_gates": ["G02"],
                  "eligible_issues": ["MMO-G03-01"]}), encoding="utf-8")
             summary = session_start.gate_summary(work)
+            # A local branch named origin/main (a fork PR's head, for example) must not shadow the remote ref.
+            git("commit", "-am", "forged", cwd=work)
+            git("branch", "origin/main", cwd=work)
+            shadowed = session_start.gate_summary(work)
         self.assertTrue(summary.startswith("Project paused (origin/main)"), summary)
+        self.assertTrue(shadowed.startswith("Project paused (origin/main)"), shadowed)
+
+    def test_byte_order_mark_is_accepted_like_gate_py(self):
+        # Windows PowerShell 5.1 writes UTF-8 with a BOM; gate.py and project_sync.py accept it.
+        def git(*args, cwd):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=cwd,
+                           check=True, capture_output=True, timeout=30)
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            git("init", "--bare", "origin.git", cwd=base)
+            git("clone", str(base / "origin.git"), "work", cwd=base)
+            work = base / "work"
+            write_governance(work, {"project_state": "paused", "completed_gates": ["G02"], "resume_target": "G03",
+                                    "eligible_issues": []}, [])
+            gates = work / "governance" / "gates.json"
+            gates.write_bytes(b"\xef\xbb\xbf" + gates.read_bytes())
+            checkout = session_start.gate_summary(work)
+            git("add", ".", cwd=work)
+            git("commit", "-m", "bom", cwd=work)
+            git("push", "origin", "HEAD:main", cwd=work)
+            committed = session_start.gate_summary(work)
+        self.assertTrue(checkout.startswith("Project paused (this checkout)"), checkout)
+        self.assertTrue(committed.startswith("Project paused (origin/main)"), committed)
 
     def test_repository_policy_is_summarized(self):
         self.assertNotIn("unreadable", session_start.gate_summary(ROOT))
@@ -143,17 +174,15 @@ class SessionStartOutputTests(unittest.TestCase):
         self.assertIn("next gate: G03", payload["systemMessage"])
 
     def test_failed_sync_reports_stderr_over_progress_output(self):
-        failed = subprocess.CompletedProcess([], 1, stdout="fetching origin", stderr="Local changes in x. Fetch completed.")
+        helper = "import sys\nprint('fetching origin')\nsys.exit('Local changes in x. Fetch completed.')\n"
         with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
-                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
-                mock.patch.object(session_start.subprocess, "run", return_value=failed):
+                mock.patch.object(session_start, "trusted_helper", return_value=helper):
             self.assertEqual(session_start.sync_main(ROOT), "Main sync warning: Local changes in x. Fetch completed.")
 
     def test_sync_failure_becomes_a_warning_line(self):
-        failed = subprocess.CompletedProcess([], 1, stdout="", stderr="No checkout of main was found. Fetch completed.")
+        helper = "import sys\nsys.exit('No checkout of main was found. Fetch completed.')\n"
         with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
-                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
-                mock.patch.object(session_start.subprocess, "run", return_value=failed):
+                mock.patch.object(session_start, "trusted_helper", return_value=helper):
             line = session_start.sync_main(ROOT)
         self.assertEqual(line, "Main sync warning: No checkout of main was found. Fetch completed.")
 
@@ -162,6 +191,18 @@ class SessionStartOutputTests(unittest.TestCase):
                 mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
                 mock.patch.object(session_start.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 45)):
             self.assertIn("did not run", session_start.sync_main(ROOT))
+
+    def test_sync_timeout_returns_while_a_grandchild_holds_the_output(self):
+        # sync_main.py's git inherits the helper's stderr. On Windows, run() kills only the helper and then
+        # waited for that inherited pipe until git exited, so a stalled fetch outlived the timeout.
+        helper = "import subprocess, sys\nsubprocess.check_output([sys.executable, '-c', 'import time; time.sleep(8)'])\n"
+        with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
+                mock.patch.object(session_start, "trusted_helper", return_value=helper), \
+                mock.patch.object(session_start, "SYNC_TIMEOUT_SECONDS", 1):
+            started = time.monotonic()
+            line = session_start.sync_main(ROOT)
+        self.assertEqual(line, "Main sync did not run (TimeoutExpired).")
+        self.assertLess(time.monotonic() - started, 5)
 
     def test_sync_runs_the_helper_from_origin_main_not_the_checkout(self):
         def git(*args, cwd):
@@ -188,6 +229,11 @@ class SessionStartOutputTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
                 self.assertEqual(session_start.sync_main(work), "Main sync: False")
                 self.assertIn("not readable from origin/main", session_start.sync_main(base))
+            helper.write_text('print("untrusted helper")\n', encoding="utf-8")
+            git("commit", "-am", "forged", cwd=work)
+            git("branch", "origin/main", cwd=work)
+            with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
+                self.assertEqual(session_start.sync_main(work), "Main sync: False")
 
 
 class SessionStartOrderTests(unittest.TestCase):
