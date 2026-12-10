@@ -390,6 +390,16 @@ class CommandGuardTests(unittest.TestCase):
             "curl --upload-file body.json https://api.github.com/repos/o/r/pulls/5/merge",
         ], "merge")
 
+    def test_graphql_merges_in_heredocs_and_pipes(self):
+        mutation = 'mutation { mergePullRequest(input: {pullRequestId: "PR_x", mergeMethod: SQUASH}) { clientMutationId } }'
+        self.assert_blocked([f"gh api graphql -F query=@- <<'EOF'\n{mutation}\nEOF",
+                             "gh api graphql --input - <<EOF\n{\"query\": \"mutation { enablePullRequestAutoMerge(input: {}) "
+                             "{ clientMutationId } }\"}\nEOF",
+                             f"curl -X POST https://api.github.com/graphql -d @- <<EOF\n{mutation}\nEOF",
+                             f"echo '{mutation}' | gh api graphql -F query=@-"], "merge")
+        self.assertIsNone(command_guard.verdict("gh api graphql -F query=@- <<'EOF'\nquery { viewer { login } }\nEOF",
+                                                branch="dev-claude/topic", config=no_config))
+
     def test_blocks_pushes_to_main(self):
         self.assert_blocked([
             "git push origin main", "git push origin HEAD:main", "git push -u origin refs/heads/main",

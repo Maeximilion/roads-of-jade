@@ -401,7 +401,7 @@ def gh_words(args):
     return args[:1] + skip_gh_options(args[1:]) if args[:1] == ["pr"] else args
 
 
-def check_gh(args):
+def check_gh(args, command):
     args = gh_words(args)
     if len(args) >= 2 and args[0] == "pr" and args[1] == "merge":
         return REASONS["merge"]
@@ -429,10 +429,10 @@ def check_gh(args):
             endpoint = arg.split("api.github.com/", 1)[-1].lstrip("/")
         index += 1
     method = method or ("POST" if has_fields else "GET")
-    return merge_request(method, [endpoint or ""], " ".join(args))
+    return merge_request(method, [endpoint or ""], command)
 
 
-def check_http(args, client="curl"):
+def check_http(args, client, command):
     method, has_body, upload, urls = None, False, False, []
     for index, arg in enumerate(args):
         lowered = arg.lower()
@@ -458,17 +458,18 @@ def check_http(args, client="curl"):
         elif "://" in arg or arg.startswith("api.github.com"):
             urls.append(arg.split("api.github.com/", 1)[-1])
     method = method or ("PUT" if upload else "POST" if has_body else "GET")
-    return merge_request(method, urls, " ".join(args))
+    return merge_request(method, urls, command)
 
 
-def merge_request(method, endpoints, text):
+def merge_request(method, endpoints, command):
+    """`command` is the whole command with its heredoc bodies: a GraphQL query may come from stdin or a heredoc."""
     for endpoint in endpoints:
         path = endpoint.split("?", 1)[0]
         if PR_MERGE.search(path) and method in ("PUT", "POST"):
             return REASONS["merge"]
         if BRANCH_MERGE.search(path) and method == "POST":
             return REASONS["merge"]
-        if path.rstrip("/").endswith("graphql") and MERGE_MUTATION.search(text):
+        if path.rstrip("/").endswith("graphql") and MERGE_MUTATION.search(command):
             return REASONS["merge"]
     return None
 
@@ -602,11 +603,11 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         elif word == "gh":
             if gh_words(args)[:2] == ["pr", "checkout"] or gh_words(args)[:1] == ["co"]:
                 move(place(here, moved_to), "")  # the PR's branch, which may be anyone's
-            reason = check_gh(args)
+            reason = check_gh(args, command)
             if reason:
                 return reason
         elif word in HTTP_CLIENTS:
-            reason = check_http(args, word)
+            reason = check_http(args, word, command)
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
