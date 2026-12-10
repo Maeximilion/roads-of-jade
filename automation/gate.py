@@ -177,10 +177,11 @@ def gameplay_assets(paths, read_blob):
         if not path.startswith("game/Content/"):
             continue
         name = path.rsplit("/", 1)[-1]
-        if name.startswith(LOGIC_PREFIXES):
+        # Case-insensitive like the owner's Windows checkout and the engine.
+        if name.upper().startswith(LOGIC_PREFIXES):
             found.append(path)
         # A map's actor packages are level design like the .umap: a placed Blueprint actor names its class.
-        elif path.endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS) and defines_logic(name, read_blob(path)):
+        elif path.lower().endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS) and defines_logic(name, read_blob(path)):
             found.append(path)
     return found
 

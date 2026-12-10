@@ -209,7 +209,7 @@ class GateTests(unittest.TestCase):
             def git(args, **kwargs):
                 if args[1] == "show":
                     key = args[-1]
-                    if key.endswith((".uasset", ".umap")):
+                    if key.lower().endswith((".uasset", ".umap")):
                         revision, path = key.split(":", 1)
                         if revision == "head" and path in deleted:
                             raise gate.subprocess.CalledProcessError(128, args)
@@ -270,6 +270,11 @@ class GateTests(unittest.TestCase):
         renamed = "game/Content/RoadsOfJade/Characters/guard.uasset"
         with self.assertRaisesRegex(ValueError, "gameplay logic"):
             check((renamed,), records=(f"`{renamed}`",), blobs={renamed: b"\x00Guard_C\x00BlueprintGeneratedClass\x00"})
+        # Windows checkouts ignore case, so the name and suffix checks do as well (GATE-DESIGN-07).
+        for asset, blob in (("game/Content/RoadsOfJade/Characters/Guard.UASSET", b"\x00Guard_C\x00BlueprintGeneratedClass\x00"),
+                            ("game/Content/RoadsOfJade/Characters/bp_Guard.uasset", None)):
+            with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
+                check((asset,), records=(f"`{asset}`",), blobs={asset: blob} if blob else None)
         # A Git LFS pointer hides the asset from the scan, so it needs a gate package as well (GATE-DESIGN-04).
         pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"0" * 64 + b"\nsize 48211\n"
         for asset in ("game/Content/RoadsOfJade/Characters/B_Guard.uasset", "game/Content/RoadsOfJade/Art/Guard.uasset"):
