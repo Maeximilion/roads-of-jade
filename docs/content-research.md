@@ -1,6 +1,6 @@
 # Content and live-operations research
 
-Status: research proposal from 2026-12-10, not an accepted design. The owner decides scope. The shop remains a later product decision. Any package change needs the governance procedure in docs/gates.md. All items below are options, not commitments.
+Status: research proposal from 2026-12-10, not an accepted design. The owner decides scope. The shop remains a later product decision. Any package change needs the governance procedure in docs/gates.md. All items below are options, not commitments. Part 1 covers events, progression, shop and live operations; part 2 lifeskills, estates, housing, fortresses, unstuck and sound design; part 3 the Yin and Yang apex roles and player standing.
 
 Evidence: sources [1]-[19] and [34]-[64] were cross-checked; [20]-[33] and [65]-[84] were not. [85]-[87] and [89] come from review notes and partly rest on search excerpts only. [88] is unchecked. Sources are cited as [N]. GitHub issues are cited as "Issue #N (package ID)". Owner questions in section 13 are F1 to F27. "Information not found" marks facts absent from the repository and research.
 
@@ -1704,3 +1704,398 @@ Owner input recorded; recommendations follow each item. Nothing here is decided 
   - Measure use of the blueprint, not total playtime: no crafting from it and no login for 30 days triggers a warning, and 14 more days return it to the pool.
 - **Owner idea:** the holder's name leaves the Inventors' Book when a blueprint is revoked.
   - Recommendation: keep the first discoverer in the Inventors' Book as history, and show current holders in a separate Masters' List that changes with the pool.
+
+# Part 3: Yin and Yang apex roles and player standing
+
+Worked out on 2026-12-10 from the owner's own ideas, checked against the repository drafts and attacked by a red team. Everything in this part is a proposal for the owner to decide; it activates no package.
+
+## Shadow Sovereign and Light Bearer: the Yin and Yang apex roles
+
+Status 2026-12-10, revised after the red-team review. This is the owner's idea from chat, recorded as a proposal and not as a decision. It activates no package. No package in `governance/issues.json` names Yin, Yang or an apex role. "Shadow Sovereign" is the owner's title. "Light Bearer" is a working name for the Yang side; names and numbers stay open until the naming round per #102. Numbers marked "test value" are starting points for a playtest, not commitments; all of them live in a data asset. Whether a single-holder title like this already exists in other games has not been checked (unverified); the distinction here lies in the coupling to jobs, caravans, hideouts and cities anyway.
+
+**The title is never vacant.** The breather after a fall and the 24-hour acceptance chain are removed. When the title becomes vacant, it goes immediately to the best-ranked registered candidate (rule 1). Locks such as the Shadow Rest affect only persons, never the world.
+
+### The owner's idea (recorded)
+
+**Target group and core**
+- For solo players who do not like playing in guilds.
+- A player who chooses the shadow path (Yin) in Yin and Yang and is a Thief can enter the ultimate Thief mode.
+- Instead of the name, or above the name, a self-chosen alias or the title "Shadow Sovereign" appears. This makes him recognizable as a solo player.
+- At most one Thief owns the OP mode: the one with the lowest karma.
+
+**Prerequisites**
+- No guild. He may not belong to a guild; on joining one he is warned.
+- Job Thief.
+- Shadow path (Yin) chosen.
+- Maximum player level.
+- Malevolent playstyle: PvP whenever possible, malevolent quests, kills NPCs, Traders and players.
+- PvP-flagged.
+- Very negative karma.
+
+**Karma**
+- Negative karma makes a player PvP-flagged and attackable by everyone.
+- At the lowest karma tier a warning appears.
+
+**Without an active job (normal player)**
+- Can enter cities without being attacked by guards or players.
+- Can play normal PvE.
+
+**With an active Thief job (OP mode): powers**
+- Can attack and kill normal players, Traders, Hunters and other Thieves.
+- Can attack cities and fortresses.
+- Strong skills, for example an ultra-fast shadow run; mounts as shadow forms.
+- More health, more mana, bonus damage on all skills, higher base speed.
+
+**Limits in the mode**
+- No experience from PvE and no drops; the mode is meant for PvP only.
+- Fully visible on the map, cannot hide, his position is always known.
+- A server announcement declares that the Shadow Sovereign has risen.
+- Cities that suffer under him post a bounty.
+- He can no longer rob caravans, only kill.
+
+**City attack**
+- As a solo player he can attack cities, destroy walls and rob cities.
+- He cannot purge all cities: one week of advance notice, only one city at a time.
+- If the city has a player mayor, the mayor builds up the defense and hires Hunters, Traders or normal players.
+
+**Stamina and duration**
+- Stamina system: the higher the kill streak, the worse his stats and the longer his cooldowns.
+- He can stay in the mode for a week or permanently.
+- After the OP mode starts, a one-hour cooldown before he can leave it again.
+
+**Hideouts and black market**
+- In the Thieves' hideout, Thieves cannot attack each other, the Shadow Sovereign included.
+- The black market and hideouts are always safe.
+- Hunters can raid them if the position is detected; Thieves themselves should not know where the hideouts are.
+- Entry only by scroll or Thief skill; the teleport takes 1 to 2 minutes.
+- After robberies one can retreat to certain areas and teleport from there.
+
+**Counterpart Yang (light)**
+- The Trader or Hunter on the Yang path with the highest karma gets an OP mode that can only do good.
+- It is weaker than the OP Thief.
+- Without an active job they may not fall below a certain karma, or they lose the title quickly.
+- When Hunters or Traders enter their mode, they are marked.
+- Yang should be able to hunt Yin with the help of other players.
+
+**Problem and ideas (open)**
+- If 100 players with Yang defend a city, it is almost impossible for Yin.
+- Idea: Yang has an aura field that protects players from Yin (no one-hit) or boosts their stats for city fights.
+- Idea: within a radius around Yang, Yin's boosts such as movement speed stop working, so that Yin cannot flee.
+- Idea: different aura effects during city attacks.
+- Open: how to implement a 100-meter aura.
+- Idea: areas around cities where Yin has no shadow run and no shadow jumps ("like a Dementor", the owner's image).
+
+**The owner's stance on balancing**
+- The owner knowingly accepts poor balancing, because only one player can reach this.
+- The owner considers it a unique mechanic.
+- It must still be bounded; a lot of balancing is needed.
+
+### Derivation from first principles
+
+**Step 1: What the role gives the game**
+1. *A server-wide story.* A single, publicly known villain generates talking points for everyone: announcements, bounties, an announced attack on a city. This is content the server produces from player actions, not from new map work.
+2. *A goal for solo players.* The existing late goals are communal: fortresses and sieges need a guild (#68), the king election is an election (#68). #53 asks for at least two meaningful endgame goals without unbounded power growth. A solo title is such a goal if the power stays bounded.
+3. *Villain and hero.* Yin and Yang (#102) get a visible apex. The light side has someone to rally around; Hunters get their biggest bounty; Traders and normal players are needed for city defense. All three jobs get something out of it.
+
+**Step 2: What the role can break**
+1. *Victims who have not consented.* The brief (`docs/game.md`) wants a PvE player to be able to see a caravan and keep playing independently; attack eligibility is checked separately from visibility. A nearly unbeatable figure who may kill anyone anywhere makes the world hostile for PvE players, returning players and casual players. The PvP limits research (`docs/content-research.md`, "PvP power limits (G07)") says: the limits exist for the non-consenting side; a Trader who can never win stops hauling, and then the Thieves lack loot as well.
+2. *The caravan loop.* If Trader deaths caused by the Shadow Sovereign cost cargo or expose the cargo to other Thieves, he becomes a door-opening machine for friends. The same holds if he kills only the escort and leaves the living Trader to a gang. If his attacks cost nothing, he is only a waste of time for Traders. That is the difference between tension and churn.
+3. *Newcomers.* Every character starts in Huayin; there is no job until level 30 (`docs/game.md`). A sovereign in the starting area or right behind its border ruins the first hours.
+4. *Karma farming with alts or friends.* "Lowest karma wins" is a race. Whoever lets friends or second accounts kill them sinks fastest. On the Yang side the same holds in reverse: staged raids by friends that the Light Bearer "repels". "Unconnected" is cheap to satisfy with a second device, and in free-to-play accounts cost nothing. Also: if karma has a lowest tier (the owner's warning presupposes this), many players stand on the floor at the same time. Then "lowest karma" decides nothing.
+5. *One player holds the title forever.* With exactly one holder, permanent ownership prevents the goal for everyone else. The first one to farm for a year would be the last sovereign.
+6. *The level threshold.* Per #50 the absolute China cap is 80, roughly 2,080 active hours from character start (40 hours per week). `docs/game.md` still describes the older model (60 regular, 80 with Europe); #50 notes this itself. "Maximum player level" therefore means: in the first year after launch there are hardly any candidates.
+7. *Server load of a 100-player fight.* So far one encounter with eight players has been measured (G02, `docs/roadmap.md`); the public player capacity is chosen from load measurements according to the roadmap. #66 (MMO-G09-03) plans tiers with 32 and 64 players for dense encounters. Information not found: a measured or planned target for 100 players in one place.
+8. *Channel switch, logout and disconnect as escape.* #68 mentions "possible channels", #80 (MMO-G11-03) plans one active channel per EU realm at launch. A realm-wide visible sovereign who switches channel, logs out or cuts the connection escapes the hunt. The same applies to Unstuck as a teleport.
+9. *The hideout gives itself away.* If his position is always known and he teleports into the hideout, his map dot reveals the location. That would bypass the rule from #68 that a main-hideout attack needs two independent Hunter proofs, and the owner's rule that Thieves do not know the hideouts.
+10. *Death as a way out.* If only a death by unconnected players costs something, he dies to friends, guards or fall damage and keeps the title. The Hunters' hunt becomes worthless.
+11. *Rotation and placeholders.* Two friends or two characters of one account hold the title in turns; a guild lets a placeholder accept who never switches the mode on. Both exclude everyone else and produce exactly the pause the owner does not want.
+12. *The role as a guild weapon.* He can end the standing contracts of rival forts (#68: "If the contract merchant dies in the process, his contract ends") and distort the attack on the main hideout, for which #101 wants to test fairness for small groups.
+13. *Coins without backing.* Paid preparation orders for an attack that never happens, and a bounty for a staged death, are inflation.
+14. *Scope for a very small team.* Destructible walls change collision; every state needs traversal and collision checks (`CLAUDE.md`, rule 7). A 1-versus-100 fight cannot be tested with the first test group of four to eight participants (`docs/roadmap.md`).
+
+**Step 3: What the drafts in the repository already fix**
+
+| Source | Provision | Consequence for the role |
+|---|---|---|
+| #40 (MMO-G05-05) | Active Thieves have no entry right and no spawn protection in city, gate and guard belt, but can attack there under guard fire. Whoever dies there to a Thief loses no EXP, equipment, coins or legal cargo. Unstolen cargo stays at the protected local recovery point on animal or connection loss. Civilian newcomers get a safe return. | If he took over the guard-belt rule, it would undermine the week of advance notice. Therefore, in the mode, outside an announced window he is forbidden to attack targets in city, gate and guard belt; #40 remains for normal Thieves. The victim rule can be extended to all deaths caused by him. #40 names the protected recovery point only in its section on city, gate and guard belt. |
+| #40 | No friendly fire between two active Thieves. Role switch locked in combat or with loot. Private inventory of normal and inactive characters cannot be stolen. Voluntary courier package from level 45 as a test proposal. Stable job alias visible in trade and raids; display and internal ownership attribution are independent. Strongly negative karma has a threshold and permitted item losses; cargo and item loss are settled once for the same death. | The owner's "can kill other Thieves" is an exception to #40. Switch lock and alias fit directly. Courier packages need the same protection as cargo. The item-loss threshold affects him but weighs little with a fixed profile; Shadow Mark, bounty and item loss belong in one booking per death. |
+| #39 (MMO-G05-04) | Scrolls only in the secret hideout. Active Thieves can pick up cargo in the world. Hot cargo: 60-minute recovery period, teleport locked until the period ends, then an interruptible 10-second scroll. Small safe hideouts accept hot cargo only at the attackable outer handover. | Since he does not rob, he carries no hot cargo. The owner's 1 to 2 minutes of teleport deviate from the 10 seconds. Cargo that only the owner may pick up after his attacks is a new rule. |
+| #101 | Recall time and main-hideout attack (one start per seven days, public announcement, safe micro-hideouts) are test values; fairness for small groups is being tested. #101 is a decision log. | "Hideouts are always safe" fits the safe micro-hideouts; the Hunter raid on the main hideout remains. In its event zone his profile is off. What is tested in #101 I can only propose. |
+| #68 (MMO-G09-05) | Fortresses in a siege window; scope and date of the siege are decided before implementation. Standing contracts are attackable only by player Thieves; if the contract merchant dies, his contract ends, no replacement goods. Main-camp attack only after two independent Hunter proofs; location knowledge of a second character produces nothing. Guild and king election are noted, not commissioned; the king election requires protection of the public treasury. An election is realm-wide across all channels. #68 bounds the alpha scope (24 to 48 hours). | NPC contracts of forts and cities are taboo for him, fortresses too until the siege decision. Looting never touches a treasury funded by players; king and sovereign exclude each other. The role is not part of the alpha scope of #68 but a separate package. There is no player mayor: Information not found, a mayor or city treasury system is not in the repository; only the king election mentions taxes and a public treasury. |
+| #44 (MMO-G06-02) | Hints grant no live tracking; an alarm delivers no permanent map dot. Low and High receive identical gameplay information. | The owner's permanent map dot is a deliberate exception for exactly one character and must come from the server. Aura and zone effects must be legible on Low. |
+| #102 | Shadow movement, possible renunciation of personal travel mounts, light-wrapped weapon; assess the intensified combat state, antidote and legibility together; path progress by staged deeds compared with deception or protection; progress must be reachable without raiding uninvolved players; name repetition by second characters; optional permanent oath (restart at level 0) with explicitly decided retained possessions, without doubling rewards or leaderboard claims; elements with full unleashing. | The normal Yin path stays reachable without griefing; candidacy requires a Yin path tier, and deception counts toward Shadow Renown. The profile is an upper bound over combat state and unleashing. Hunters get an antidote. Locks apply per account. Whether the shadow mount is a form of shadow movement stays open. An oath as a requirement would collide with "maximum level"; throne trophies belong in the oath decision. |
+| #50, #55 (G07) | Limit the PvP power gap; test hypothesis of at most a 5% combined level advantage between 60 and 80 in normalized job combat. | The OP values deliberately blow through this hypothesis. That is possible only as a bounded, context-bound exception for one player, which the owner decides in #50: profile only against consenting fighters, upper bound, damage cap. |
+| #53 (G07) | Endgame goals without unbounded power growth; leaderboards with job alias. | A title as a prestige goal fits; the power must be capped in time and quantity. |
+| #66 (MMO-G09-03), #80 (MMO-G11-03) | Load model first with 4 to 8, then 32 and 64 players for dense encounters. One active channel per EU realm at launch; full channels accept no new assignments; no freely selectable empty fallback channel for loot, escape or trade; realm-wide rules apply on every channel. | Participant count and per-region cap come from these measurements. A switch into his channel works only while there is room there. |
+| `docs/content-research.md` | Cross-cutting rule against collusion (yield only against unconnected opponents, connected = shared guild, friends list, shared device or payment method within 30 days; diminishing yield per pair and week; data protection point). Player reports never trigger a sanction automatically. Speed effects locked for a few seconds after damage. Server markers cannot be hidden. PvP limits for the non-consenting side. Siege date by alternating strikes from time windows. | I adopt these rules for karma, renown, bounty, profile and date. Because being unconnected is cheap with a second device, Shadow Renown and Light Renown additionally count distinct opponent accounts with minimum values. |
+| `CLAUDE.md` rules 2, 3, 4, 7 | Server decides; no power for money; recreate nothing from other games; map work with traversal and collision checks, Unstuck without position gain, without combat escape and without cargo advantage. | Everything runs server-side; nothing of it is purchasable; the "Dementor" image stays an image, name and nature are not adopted. No destruction of geometry; Unstuck in the mode only on confirmed stuck state. |
+
+**Step 4: Conclusion**
+
+The owner's intent holds (a single villain, clearly stronger than all others, deliberately unfair, but bounded) if five limits hold:
+1. *Whoever dies loses only time, and he hits uninvolved players in a throttled way.* Against non-consenting players he fights with his normal stats, at most three times per hour, and every victim has protection from him afterwards.
+2. *The title moves without a pause.* Qualification through a renown rating from distinct opponent accounts instead of infinitely sinking karma, every death costs a Shadow Mark, succession follows immediately, locks apply per account.
+3. *Numbers alone do not decide.* A damage cap applies everywhere in the mode; city attacks are announced events with objectives and a voluntary core.
+4. *He opens the door for no one.* Solo in both directions, Shadow Truce for caravans, no NPC contracts of forts and cities, no fortresses, no profile during the main-hideout attack.
+5. *Everything is a cheap, transactional server check.* One holder, one position, one distance per hit, one booking per death, one emergency stop as server data. No client decides anything.
+
+### Proposal: a buildable rule set
+
+**1. Winning the title**
+- A *candidate* is someone who simultaneously:
+  - is a Thief and has chosen the Yin path, with a Yin path tier from #102 (tier open) that is reachable without raiding uninvolved players;
+  - has reached the level threshold (open question 2);
+  - has been in no guild for at least 30 days, the same length as the research's connection window;
+  - has reached the lowest karma tier (where the owner's warning appears, with a note on the item-loss threshold from #40);
+  - has registered the throne claim; the registration is at the same time the acceptance and the consent to becoming a target;
+  - has none of their connected accounts in the Shadow Rest and is neither king (if the election comes from #68) nor a GM character.
+- *Account instead of character:* candidacy, term and Shadow Rest apply per account and to all accounts connected via device or payment method. A second character is therefore not a new candidate (#102: repetition by second characters). The matching processes personal data; the legal question is the owner's decision (open question 28).
+- *Shadow Renown* ranks the candidates. It accumulates in a rolling 14-day window (test value), independent of whether someone is already a candidate, from:
+  - PvP wins against distinct, unconnected opponent accounts that can defend themselves (Hunters, active Thieves, flagged players, Light Bearers). Opponent accounts are counted, not wins: each account counts at most once per window. Only opponents at the level threshold minus 10 whose account has at least 100 active hours count, and only with real resistance: at least 5% of his maximum health in damage dealt or 20 seconds survived (test values).
+  - the staged evil deeds and the deeds of deception of the Yin path (#102 names both). Each deed counts once per window; at most 40% of the renown may come from deeds (test value).
+  - Deaths of uninvolved players and of newcomers (rule 5) give zero renown. This keeps the path malevolent without rewarding griefing.
+- *Succession without a pause:* when the title becomes vacant (fall, end of term, own step), the server awards it immediately to the registered candidate with the highest Shadow Renown. There is no wait for a weekly election, no offer with a 24-hour deadline and no refusal chain.
+- *Unregistering:* whoever unregisters while in first place on the candidate list goes into the same Shadow Rest as after a full term. This way the first cannot pass the title to a friendly second.
+- *Exactly one per realm,* across any channels (like the election in #68 and the realm-wide rules in #80). The award is a transactional booking with a booking key in persistence (G04: #29, #30): two simultaneous claims yield one holder, never two.
+- *Display:* in the mode the server shows only the title and the stable job alias from #40, not the character name, also in all announcements. This is the owner's "instead of the name" variant; it keeps alias and character from being linked for others (open question 21).
+- *Guild warning:* whoever wants to accept a guild invitation first gets the warning that candidacy or title will lapse and the Shadow Rest begins.
+
+**2. Losing the title**
+- *Fall through Yang:* he dies in the mode, the Light Bearer caused at least 20% of the damage himself in the last 60 seconds (test values), and the sovereign was standing in the Light Bearer's Light Circle. Healing from within a crowd is not enough. A Light Bearer connected to him does not count (rule 12).
+- *Three Shadow Marks:* he has three per term. Every other death in the mode costs one, regardless of cause: connected or unconnected players, NPC, guard, environment, or a death during the logout period. At the third he falls. Only a server crash within a city attack window does not count (rule 14).
+- *Term over:* after at most 14 days (test value). If another registered candidate exists, the title goes to that candidate immediately. If there is none, the previous holder may chain another term. This keeps the owner's "permanent" possible as long as nobody competes.
+- *Own steps:* joining a guild, switching path, resignation, or 72 hours without mode time outside hideouts. The former reason "karma rises above the lowest tier" is dropped, because his karma is frozen during the term (rule 12).
+- *Shadow Rest:* every loss of the title, whether by fall, expiry with a successor or own step, sends the account and its connected accounts into the Shadow Rest without candidacy for 28 days (two terms, test value). Otherwise a fallen holder with the highest renown would get the title straight back, and two friends could hold it in turns.
+- Every fall produces a realm-wide announcement together with the successor's title and alias. The title is never vacant as long as a registered candidate exists.
+- Suspicion of collusion leads to human review, never to automatic removal (Art. 22 note in `docs/content-research.md`). Player reports never trigger a measure automatically. The fixed rules (account, distinct opponent accounts, every death counts once) are meant to make such reviews rare, because a very small team cannot do them often.
+
+**3. Mode on and off**
+- *Switching on:* only outside city, gate, guard belt and the starting region, outside combat. The first switch-on of a term is announced by the server realm-wide ("The Shadow Sovereign has risen"), every further one only in the region.
+- *Switching off:* at the earliest 60 minutes after switching on (the owner's hour; it runs only while he is online), plus the locks from #40 (not in combat, test value 30 seconds without PvP damage), not in the guard belt, not in a city attack window, 30-second interruptible channel.
+- *Locked in the mode:* channel switch, group, trading with players. Healing and buffs from other players do not work on him, and his healing and buffs do not work on others. This keeps him solo in both directions and prevents a gang around him.
+- *Channels:* if several channels exist, any player can switch to his channel without cooldown as long as he is in the mode and there is room there (#80: full channels accept no new assignments). The per-region cap applies (rule 14).
+- *Logout and disconnect* are treated identically by the server: the character stays in the world until 2 minutes after the last PvP damage, but at least 2 minutes (test values). The mode survives logout. A death in this time costs a Shadow Mark.
+- *Unstuck:* in the mode only on server-confirmed stuck state. As everywhere it leads to a nearby safe point without position gain (`CLAUDE.md`, rule 7) and ends neither combat nor ban nor map dot.
+- *Death and return:* after a death in the mode he appears in a small hideout of the region (map dot "hidden", rule 8), not at a public respawn point, and exits again at one of the exit points. His attrition stacks persist across death and logout.
+- *Without an active job:* normal player per #40. Protected in cities like anyone, normal PvE. Outside, the karma flag still applies: he remains attackable by everyone.
+
+**4. Powers as a fixed stat profile**
+- In the mode a fixed *Sovereign profile* of fixed final values applies. It does not depend on equipment, overlevels, potions or buffs and is an upper bound: the intensified combat state and unleashing from #102, equipment, potions and buffs do not add on top.
+- Starting point (test values), relative to a reference character at the level threshold: twice their health, 1.5 times their mana, their damage +25%, their base speed +15%. These are fixed numbers in the data asset, not multipliers on his own stats. His skills keep function and selection; only the numbers come from the profile.
+- Reason: a fixed value can be tuned in a playtest. Multipliers on the rarest equipment would not be balanceable.
+- *Only against consenting players:* the server applies his profile damage only against Hunters (including contract escorts), flagged players, active Thieves and the Light Bearer. Against Traders, couriers, players without a job and newcomers (rule 5) he hits with his normal stats, that is with equipment and level as without the mode. Health and speed are states and always apply. This is the context-dependent limit that the research recommends for #50. If the owner wants the profile also against non-consenting players: then a single hit takes at most 25% of their maximum health (open question 11, B).
+- *Damage cap instead of head count:* the player damage he receives per 10 seconds is capped at the reference damage of 12 defenders at the level threshold (test value in the data asset). This applies everywhere in the mode, not only in the city attack. Second accounts that poke with 1 damage thus dilute nothing, and a zerg does not kill him outside faster than twelve hunters. Only someone who dealt at least 1% of his maximum health within 30 seconds enters the kill credit.
+- *Shadow run:* ultra-fast sprint with a cooldown. As proposed in the research, it is locked for a few seconds after damage dealt or taken (no hit-and-run).
+- *Shadow mount:* speed in the normal mount band, dismount on hit. The silhouette stays legible as a mount even on Low. Whether the shadow mount is a form of the shadow movement from #102 that survives a possible renunciation of personal travel mounts is open question 26.
+- *No stealth:* the Yin shadow movement from #102 is off in the mode. He cannot hide.
+
+**5. Whom he may attack**
+
+| Target | Attack | Consequence for the victim | Renown and attrition |
+|---|---|---|---|
+| Characters below level 30 (no job) | never | - | - |
+| Everything in the starting region Huayin and in a 300 m strip behind its border (test value) | never, the server rejects every attack (open question 7) | - | - |
+| Targets in city, gate and guard belt outside an announced window | never, the server rejects every attack | - | - |
+| Players from 30 without a job and without a flag | yes (the owner's idea), with normal stats, hourly limit | loses nothing but time; then 30 minutes of protection from him (test value) | 0 renown, 2 stacks |
+| Traders on a job run and couriers (#40, from 45) | kill yes, rob no; normal stats, hourly limit | loses nothing but time; cargo see 6; 30 minutes of protection | 0 renown, 2 stacks |
+| Newcomers: below level threshold minus 10 or in their first 10 active job hours (test values) | treated as non-consenting: normal stats, hourly limit | loses nothing but time; 30 minutes of protection | 0 renown, 2 stacks |
+| Hunters, escorts, flagged players | yes, with profile | loses nothing but time; 10 minutes of protection | renown per rule 1, 1 stack |
+| Active Thieves outside hideouts | yes, with profile, exception to #40; they may also attack him | loses nothing but time; 10 minutes of protection | renown per rule 1, 1 stack |
+| Light Bearer | yes, with profile | see 10 | renown per rule 1, 1 stack |
+| NPCs | yes, except NPC Traders and NPC escorts on fort and city contracts (the server rejects) | - | no XP, no drops (the owner's idea), 0 renown |
+| Cities | only in the announced window and only in the event core against registered defenders (see 9) | - | - |
+| Fortresses | taboo until scope and date of the siege in #68 are decided (open question 22) | - | - |
+| Zone of an announced attack on the main hideout (#101) | yes, but without profile | normal rules | as outside |
+
+- "Loses nothing but time" extends the victim rule from #40 (death by a Thief in the city) to every death caused by the sovereign: no EXP, no equipment, no coins, no legal cargo. Private inventory stays untouchable anyway (#40).
+- *Protection after death:* every victim has protection from him after their death by him: 30 minutes for non-consenting players, 10 minutes for Hunters, Thieves and flagged players (test values). The protection ends as soon as the victim attacks him or heals or buffs a player who is in combat with him.
+- *Hourly limit:* at most 3 kills of non-consenting targets (players without a job, Traders, couriers, newcomers) per rolling hour (test value). After that the server rejects his attacks on such targets until there is room in the hour again.
+- *Respawn points:* within 50 meters (test value) of every respawn point he cannot attack. This replaces the earlier 15-second spawn protection.
+- *Guards* hit him with a fixed 5% of his maximum health per hit (test value), independent of the profile. For normal Thieves #40 stays unchanged.
+- *Item loss:* the threshold from #40 for strongly negative karma applies to him like to anyone (open question 9). Items he loses in the mode are destroyed (sink) and do not drop to the ground; this keeps his death from becoming a trade route for friends despite the trade lock. The server books the Shadow Mark, bounty and item loss of one death in a single booking with one key (#40: single settlement per death). Because the profile against consenting players does not depend on equipment, item loss weighs little for him; his real penalty is the Shadow Mark.
+
+**6. Caravans**
+- He may kill Traders and pack animals, never take cargo (the owner's idea). The server treats courier packages from #40 like cargo.
+- *Shadow Truce:* a caravan (Trader, pack animals and the members of its escort contract) or a courier that he damaged in the last 30 minutes (test value) cannot be attacked or looted by any other Thief. The truce ends earlier only with delivery. It does not arise for caravans and couriers of players connected to him; otherwise he could grant friends protection from other Thieves. This way he does not become a door-opener for a gang, neither via the Trader nor via the escort.
+- *Fast return:* Traders and contract escorts he kills respawn after a fixed 30 seconds (test value) at the pack animal, or if the pack animal is dead, at the recovery point of their cargo.
+- *Cargo:* it stays at the pack animal, or if the pack animal is dead, at the recovery point. After a death caused by him, only the owner and the recoverers of his guild can pick it up, without a deadline (terms from #39). This is a new rule and not an adoption from #40 (deviation 3).
+- *Deadlines:* for every death caused by him, all deadlines of the cargo rest for a fixed amount (respawn plus 5 minutes, test value): contract, spoilage and onward supply (#68). The server does not measure lost time; whoever deliberately stands around gains nothing.
+- Trader deaths cost him double attrition and count toward the hourly limit. He can hunt caravans, but it wears him out quickly. The loop Trader, Hunter, Thief stays intact.
+
+**7. Fatigue: Shadow Attrition**
+- Every player death caused by him in the mode gives stacks (table in 5). NPCs do not count.
+- Each stack lowers the sovereign bonus by 10% and lengthens all skill cooldowns by 10% (test values). The bonus never falls below the character's normal values.
+- At 10 stacks the bonus is gone: he is then a fully visible, flagged Thief with long cooldowns and must withdraw. Attrition slows his strength; the killing of uninvolved players itself is slowed by the hourly limit and the protection after death (rule 5).
+- Decay: 1 stack per 15 minutes without a player death caused by him (test value), not faster in the hideout than outside. The stacks persist across death and logout.
+- The stack count is shown at his map dot. Hunters see when he is weak. This creates the window in which others can corner him.
+- "A week or permanently in the mode" remains possible; attrition, term and succession limit it by themselves.
+
+**8. Visibility, announcements and bounty**
+- *Map dot:* in the mode every player in the realm sees his dot, updated every 5 seconds (test value). This is the deliberate exception from #44 for exactly one character; the server sends only this position, the client computes nothing.
+- *Hideout:* during the teleport the dot stays at the channel's start location. In the hideout, also after a death, it shows "hidden" without a location. He exits at one of several exit points of the region, never at the hideout itself. This keeps the location secret and leaves #68 (two Hunter proofs) untouched.
+- *Announcements:* realm-wide at the first switch-on of a term, at the announcement of a city attack and at the fall with the successor; regional at every further switch-on and when entering a region. The announcements name title and alias, never the character name. The server sends event IDs; the client translates (English, German, Polish).
+- *Bounty:* a city collects "suffering" through deaths in its region and attacks on it; above a threshold it posts a bounty. For Hunters it appears as a bounty contract. It is paid out once per term and city on a death of the sovereign, to unconnected participants who caused at least 5% of the damage in the last 30 seconds (test values). If there are none, it stays for the next death.
+  - It is paid as Hunter renown and as an earned, non-tradable trophy, not in coins. Coins only once a city treasury exists, then from that treasury and at most once per account and month; that is the owner's money decision (open question 15).
+  - Booking key from term and city (idempotent, MMO-G04-02, #30), in the same booking as Shadow Mark and item loss.
+
+**9. City attack as an announced event** (build stage 3, only after the load test)
+- *Announcement:* once per term, seven days ahead (the owner's week), only one city at a time. The same city at most once in 28 days (test value). Huayin is excluded (open question 7).
+- *Date:* window of 60 minutes (test value). The date is determined by alternating strikes from a fixed menu of evening times of the realm, as the research proposes for the siege window. For the defenders, as long as there is no mayor, the server strikes, each time the time with the lowest measured activity in the realm. This way nobody picks the date alone to the other's disadvantage.
+- *Preparation week:* the mayor or, as long as there is none, an NPC city steward posts orders: Hunter defense contracts (contract system from #38), delivery and repair orders for Traders (wood, stone, arrows, lamp oil from the lifeskills) and a free militia sign-up for normal players. These deliveries are normal job cargo that other Thieves can raid normally. The week therefore produces content for all three jobs.
+- *Payment:*
+  - Defense contracts pay only if the player is present and active in the window. If the attack is cancelled, there is a fixed small cancellation amount.
+  - Delivery orders pay only for goods actually delivered, which go into the city store and are consumed there (sink).
+  - All payouts of an attack come from a fixed budget; the amount is the owner's decision (money).
+- *If he falls before the date,* the attack is void; the cancellation amounts apply.
+- *Event core:* the core around gate, seal and treasury chamber is voluntary. Whoever enters it with a slot is registered as a defender and consents; unregistered players cannot enter and are not attackable by him. In the window he attacks only in the core. Bank, storage, cargo handover and respawn lie outside the core and stay reachable. All deadlines for this city rest during the window.
+- *Slots:* the number comes from the load test. They are assigned by contribution in the preparation week, with a fixed share for the Light Bearer and contract Hunters. Minimum level 45 (test value). Whoever does nothing for 3 minutes loses their slot to the next. Whoever has no slot helps outside with deliveries and repairs.
+- *Objectives instead of annihilation:* he must break the gate, then destroy two of three city seals (test proposal: gate, market, treasury chamber) and finally stand at the treasury chamber for 60 seconds. If he succeeds in the window, the city is looted. If time runs out or he falls, the defenders win.
+- *No destruction of geometry:* the gate knows only the states open and closed; both get traversal and collision checks (`CLAUDE.md`, rule 7). Walls and seals show devastation only as decoration without a collision change, so without navmesh variants. The devastation remains until repair deliveries arrive, at most 72 hours; then the server restores it itself. Merchant NPCs in the core withdraw and do not die. Nobody loses property.
+- *Death in the attack:* costs a Shadow Mark (with a fulfilled fall through Yang, the title). Otherwise re-entry after 3 minutes at a distant exit point as long as the window runs.
+- *Defenders* he kills respawn after 60 seconds (test value) outside the core, not at the seal.
+- *Looting:* the city loses a capped amount from an NPC city stock that disappears from the game (sink). A treasury funded by players, such as taxes after a king election (#68), is never touched by the looting. He gets renown and an earned, non-tradable trophy or title ("Looter of Huazhou" as an example), no coins (open question 13).
+- *Numbers alone do not decide:*
+  - *Damage cap:* as in rule 4. 100 defenders do not kill him faster than about 12.
+  - *Seal cap:* at the seal at most 5 defenders within 15 meters count (test values) against his progress. More people no longer block.
+  - *Slots from the load test:* as above.
+  - *Protection instead of amplification:* the Light Bearer aura protects defenders, it does not raise their damage. A damage boost for everyone would amplify exactly the "100 against one" problem the owner wants to solve.
+- *Crash:* if the server crashes in the window, the event is void: no looting, no Shadow Mark from the window (rule 14).
+- *Tests:* bot clients test 1-versus-12 fights, because the first test group has only four to eight participants.
+
+**10. Light Bearer (Yang)**
+- *Candidates:* Trader or Hunter, Yang path, the same level threshold as the sovereign, karma in the top tier, claim registered.
+- *Light Renown* follows the same counting rules as Shadow Renown (rule 1: distinct opponent accounts, minimum level and minimum hours, real resistance, at most 40% from deeds). It accumulates from protective acts for unconnected players (repelled raids, completed escorts, wins over flagged players) and the staged good deeds and protective deeds from #102. A repelled raid counts only if the Thief found the caravan via a scroll (#39) and his account meets the same minimum values.
+- *Succession and account:* as for the sovereign (rules 1 and 2): immediate succession, account rules, 28 days of rest after every loss, 72 hours of inactivity. One holder per realm (open question 16).
+- *Karma limit:* even without an active job he may not fall below a karma threshold; below it he loses the title immediately (the owner's idea: quickly).
+- *Only good:* the server lets him attack only: the sovereign, players with a negative karma flag and active Thieves attacking a caravan near him (legitimate job opponents per #40). The server rejects every other target.
+- *Weaker:* own fixed profile with about half the sovereign bonus (test value), also as an upper bound. It applies only against the permitted targets. His healing and his buffs for others run with normal values. In fortresses his profile is off.
+- *Marked:* in the mode visible realm-wide on the map, so that others can rally around him.
+- *Light Circle (aura), radius 35 meters (test value):*
+  - *Ban:* if the sovereign stands in the circle and the Light Bearer is dismounted, speed bonus, shadow run, shadow jumps and shadow mount are off, and his hideout channel breaks. After 30 seconds of continuous ban follow 30 seconds of immunity against the ban (test values). This way the Light Bearer can corner him but cannot chain him to himself endlessly.
+  - *Protection:* a single hit by the sovereign takes players in the circle at most 50% of their maximum health (test value). No one-hit.
+  - In city attacks the same two effects apply; no damage amplification (reasoning in 9).
+- *A cheap implementation:* the ban needs a single distance (Light Bearer to sovereign) and the Light Bearer's mount state, twice per second. The protection is checked only when the sovereign hits: is the victim in the circle? One distance per hit. The server therefore never scans 100 players continuously. For the computing cost the radius hardly matters. That I still propose 35 instead of 100 meters is a gameplay question: at 100 meters the circle covers almost everything in compact city zones, and the mere presence of the Light Bearer decides the fight. At 35 meters he has to stand in the fight, and the sovereign has a chance to separate him from the crowd. The client shows a ground ring and an HUD symbol, equally legible on Low (#44).
+- *Light zones around cities (the owner's Dementor image):* the guard belt from #40, which is marked anyway, becomes a zone without shadow run and shadow jumps for the sovereign. This is a volume check that exists for the guard belt anyway; no new map work.
+- *Death of the Light Bearer:* does not cost him the title; the Light Circle then has a 10-minute cooldown (test value).
+- *Reward:* Light Renown, a share of the bounty as renown and trophy if he took part unconnected, earned titles without combat stats.
+- *Antidote without a Light Bearer:* #102 names antidotes. So that the hunt does not hang on a single player, for example a friendly Light Bearer who never hunts, Hunters get an ability with a 5-second ban and a 60-second cooldown (test values). The owner decides this (open question 27).
+
+**11. Hideouts and teleport**
+- Small hideouts and the black market are safe: Thieves do not attack each other there, the sovereign included (the owner's idea, fits #40 and #101).
+- The regional main hideout stays attackable by Hunters per #68 and #101: two independent proofs, at most one start per seven days, announcement. In the zone of an announced attack his profile is off; if he is inside, he is attackable there like any Thief. This way he does not distort the fairness for small groups that #101 wants to test.
+- Access only by scroll or Thief skill (the owner's idea). The interior is a room without a displayed world position; Thieves never see the location. The outer handovers from #39 remain known, attackable world locations and are not the hideout itself.
+- *Retreat areas:* the teleport channel starts only in designated retreat areas away from the main road. These are known, so one can hunt there.
+- *Channel duration:* sovereign 90 seconds (test value, within the owner's range of 1 to 2 minutes), interrupted by any damage and by the Light Circle; not in the guard belt, not in an event zone.
+- *Time in the hideout* does not count as mode time for the 72-hour rule, and attrition does not decay faster there than outside. The hideout is a retreat, not a place to stay for the whole term.
+- *Normal Thieves:* for hot cargo #39 still applies (teleport locked until the period ends, then a 10-second scroll). I propose the owner's 1 to 2 minutes for Thieves without cargo as a test variant for the recall test in #101; the owner decides there.
+
+**12. Karma against collusion**
+- Karma change, Shadow Renown, Light Renown and bounty count only against unconnected players (cross-cutting rule of the research: shared guild, friends list, shared device or payment method within the last 30 days). Matching device and payment method processes personal data; the legal question is the owner's decision.
+- Being unconnected is cheap to satisfy with a second device, and in free-to-play accounts cost nothing. Therefore Shadow Renown and Light Renown count distinct opponent accounts with minimum level, minimum hours and real resistance (rule 1), not wins. 20 fresh second accounts thus bring nothing.
+- For karma per player pair and week: first win full, then halved, from the fourth zero.
+- NPC kills lower karma only up to a daily cap and give no renown.
+- *No compulsion to grief (#102):* the staged evil deeds of the Yin path must be able to lead to the lowest karma tier alone, and candidacy requires a Yin path tier. Because Shadow Renown grows independently of candidacy and griefing gives zero renown, a faster route to the karma floor yields no head start in the succession. The karma penalty from #40 for killing uninvolved players stays uncapped.
+- Karma is bounded below and above. Selection runs via renown in the time window, not via an endless scale. During the term his karma is frozen at the lowest tier; this way he does not have to kill uninvolved players to keep the title.
+- Kill credit from connected players does not count toward the fall through Yang or toward the bounty: a friendly Light Bearer cannot "topple" the sovereign to pass the title on. The holder cannot appoint a successor. The Shadow Rest applies per account and connected accounts.
+- *King and sovereign* exclude each other if the king election comes from #68 (protection of the public treasury).
+
+**13. What the role never gives**
+- No power for money (rule 3): nothing purchasable touches candidacy, karma, renown, profile, attrition, bounty or channel time. No purchasable karma cleansing. Cosmetics hide neither title nor map dot nor flag.
+- No permanent world damage and no destruction of geometry: devastation is decoration, the gate knows only open and closed, everything is restored after 72 hours at the latest, NPCs return, city services stay.
+- No XP and no drops in the mode, no cargo robbery, no theft from private inventory, no loss for victims except time.
+- No hideout location, no group or guild assistance in the mode, no healing or buffs for others, no ownership of a city or fortress.
+- No coins without backing: bounty as renown and trophy, cancellation amounts and delivery pay from a fixed budget, never money from a treasury funded by players.
+- No item that passes to friends through his death, and no title for GM characters.
+- Nothing of this is decided by the client: title, objectives, aura, zones, map dot and bounty are server state.
+
+**14. Operation, load and emergency stop**
+- *Per-region cap:* in the mode a per-region cap from the load test (#66) always applies, not only in the city attack. Whoever is over it sees the dot but cannot enter the region. Players with registered job cargo or an open contract have priority for entry, so that a crowd around him does not block a trade route.
+- *State:* title, candidate list, Shadow Marks, attrition stacks and event state are held transactionally with a booking key in persistence (G04: ownership #29, duplicate protection #30, reconnection #31, crash and booking diagnostics #34). Awarding across regions and channels needs a realm-wide state; #80 requires realm-wide rules on every channel. Information not found: how this realm-wide state is technically maintained.
+- *Crash:* a crash in a city attack window makes the event void: no looting, no Shadow Mark from the window. This way a rollback cannot book anything twice.
+- *Maintenance:* maintenance windows never lie over an announced attack. If a succession falls into maintenance, the server completes it on restart.
+- *Announcements:* realm-wide only at the first switch-on of a term, at the attack announcement and at the fall (rule 8), otherwise regional. This keeps the announcement from becoming spam.
+- *Player reports* against him never trigger a measure automatically (research: mass reports against the strongest players).
+- *Emergency stop as server data,* switchable without a patch: the mode rests, the title stays, the 72-hour rule does not count during this time. Only for malfunctions, every use is logged.
+- *GM characters* cannot hold a title.
+
+**Deviations from existing drafts (deliberate, for decision)**
+1. #40: No friendly fire between active Thieves. Exception: the sovereign may attack Thieves outside hideouts, and they him (the owner's idea).
+2. #40: The rule "death by a Thief in the city costs nothing" is extended for the sovereign to every place (my proposal).
+3. #40 and #39: #40 names the protected recovery point in its section on city, gate and guard belt, and per #39 active Thieves may pick up cargo in the world. That cargo after his attacks stays pick-up-able everywhere only for the owner and his guild recoverers and that the Shadow Truce applies is a new rule (my proposal).
+4. #40: Active Thieves may attack in the guard belt under guard fire. For the sovereign in the mode a complete attack ban applies there outside the announced window; for all other Thieves #40 remains (my proposal).
+5. #44: No permanent map dot, no live tracking. Exception for exactly one character (the owner's idea), with a hidden hideout location (my proposal).
+6. #39: 10-second scroll after the deadline ends. For the sovereign 90 seconds; for other Thieves as a proposal for the recall test in #101.
+7. #50 and #55: The 5% hypothesis does not apply to the Sovereign profile. This is a bounded, context-bound exception for one player (only against consenting players, upper bound, damage cap) and needs the owner's decision in #50.
+8. #68: Standing-contract runs are attackable there by player Thieves. For him, NPC Traders and NPC escorts on fort and city contracts are taboo, and fortresses stay taboo until the siege decision (my proposal).
+9. #101: In the zone of an announced attack on the main hideout his profile is off (my proposal).
+10. #102: A possible renunciation of personal travel mounts stands against the owner's shadow mount (open question 26).
+11. #80: A switch into his channel without cooldown is a new path between channels. It is not the freely selectable empty fallback channel that #80 excludes, and it applies only while the channel is not full (my proposal).
+12. `docs/game.md` and #50 contradict each other on the level model; "maximum level" is therefore open (open question 2).
+
+### Dependencies, earliest gate, effort
+
+| Building block | Source | Gate |
+|---|---|---|
+| Persistence, transactional and idempotent booking, reconnection, crash diagnostics | #29, #30, #31, #34 (MMO-G04-01 to -06) | G04 |
+| Karma, flags, guard belt, role switch, victim rules, courier package | #40 (MMO-G05-05) | G05 |
+| Hideouts, scrolls, recovery period | #39 (MMO-G05-04), #101 | G05 |
+| Orders for defense and bounty | #38 (MMO-G05-03) | G05 |
+| Visibility: map dot, aura and zone state | #44 (MMO-G06-02) | G06 |
+| PvP power budget, exception for the profile | #50 (MMO-G07-01), #55 (MMO-G07-06) | G07 |
+| Endgame goals, renown and leaderboards | #53 (MMO-G07-04) | G07 |
+| Load model for dense encounters, channels and capacity | #66 (MMO-G09-03), #80 (MMO-G11-03) | G09, G11 |
+| Yin and Yang paths, antidote, oath | #102 (decision log, still without package and gate) | open |
+| Siege, fortresses, guild system, king election | #68 (MMO-G09-05); the role is not part of its alpha scope | G09 |
+| Mayor, city treasury | Information not found; nearest anchor is the king election (#68) | open |
+
+**Earliest gate:** endgame after G08, at the earliest in G09 as a separate package, not in the alpha scope of #68 (24 to 48 hours). The city attack comes only after the alpha and after the load test from #66. A new package arises only through the owner's governance decision (`docs/gates.md`). Before that, #102 must be decided and G05 to G07 accepted.
+
+**Effort** (classes as in `docs/content-research.md`: S up to about 20 h, M about 20-60 h, L about 60-150 h, XL over 150 h; without art and sound), built in three stages:
+- Stage 1, core: title, immediate succession, account rules, mode, fixed profile with damage cap, map dot, announcements, attrition, hourly limit, victim protection, Shadow Marks, term, Shadow Truce, bounty as renown and trophy, emergency stop, tests with rejected client commands: **L**
+- Stage 2: Light Bearer, Light Circle, light zones, Hunter antidote: **M**
+- Stage 3: city attack with event core, slots, seals, decorative devastation, gate open and closed with traversal and collision checks, repair orders, date striking, bot clients for 1-versus-12 tests: **XL**, re-estimate after the load test
+- Total: **XL**. Plus art and sound with provenance (rules 4 and 7): shadow run, shadow mount, Light Circle, seals, devastation decoration, announcement sounds. Unreal automation tests run on the owner's Windows machine.
+
+### Open questions (without pop-ups)
+
+1. **Adoption:** A) record as a late endgame goal in `docs/content-research.md`, separate package after G08, built in three stages, city attack only after alpha and load test **(recommendation)** · B) idea store in #102 only · C) discard
+2. **Level threshold:** A) long-term knee at 60; the fixed profile evens out level differences anyway, and the account rules make cheap second candidates worthless **(recommendation)** · B) active maximum of the released region (China 80 per #50, roughly 2,080 active hours) · C) 70
+3. **Selection of the One:** A) lowest karma tier and Yin path tier as threshold, registered claim as acceptance, then highest Shadow Renown from distinct opponent accounts in the 14-day window, immediate succession without a weekly election **(recommendation)** · B) literally the lowest karma (tie at the floor unresolved) · C) whoever kills the holder takes over
+4. **Term:** A) at most 14 days; with a competitor immediate handover and 28 days of Shadow Rest per account, without a competitor another term **(recommendation)** · B) until defeat, also permanent · C) 7 days
+5. **Defeat:** A) fall through Yang (Light Bearer's own damage share, sovereign in his Light Circle) or third Shadow Mark; every death in the mode costs one mark regardless of cause **(recommendation)** · B) every death in the mode ends the title · C) only by the Light Bearer
+6. **Victims:** A) everyone from 30 outside Huayin and the border strip; a death by him costs only time; against non-consenting players normal stats, at most 3 kills per hour, 30 minutes of protection; newcomers count as non-consenting **(recommendation)** · B) everyone from 30 with normal death consequences · C) only players with an active job or flag
+7. **Huayin:** A) starting region and a 300 m strip behind its border taboo for attacks in the mode and for the city attack **(recommendation)** · B) only the city attack on Huayin is excluded · C) no exception
+8. **Caravans:** A) kill yes; Shadow Truce 30 minutes, return at the pack animal after 30 seconds, cargo only for the owner, fixed deadline rest, double attrition **(recommendation)** · B) cargo is destroyed · C) caravans are taboo
+9. **Item loss of the sovereign:** A) the threshold from #40 applies to him like to anyone with strongly negative karma; lost items are destroyed; one booking with Shadow Mark and bounty **(recommendation)** · B) suspended in the mode, Shadow Marks only
+10. **Other Thieves:** A) exception to #40, mutually attackable outside hideouts **(recommendation, the owner's idea)** · B) #40 stays, Thieves are taboo
+11. **Values:** A) fixed Sovereign profile as an upper bound from a data asset, only against consenting fighters, with damage cap **(recommendation)** · B) profile also against non-consenting players, then a single hit takes at most 25% of maximum health · C) percentage bonus on his own stats
+12. **Fatigue:** A) Shadow Attrition with stacks, visible at the map dot, plus at most 3 kills of non-consenting players per hour **(recommendation)** · B) attrition only or longer cooldowns only · C) fixed hourly kill limit only
+13. **Looting:** A) loss from an NPC city stock as a sink, never from a treasury funded by players; for him renown and an earned trophy without coins **(recommendation)** · B) capped coin share for him · C) renown only
+14. **Superior numbers:** A) damage cap per 10 seconds (reference 12 defenders) everywhere in the mode, seal cap (5), slots from the load test **(recommendation)** · B) head count only in the city attack · C) aura effects only
+15. **Defense and bounty without a mayor:** A) NPC city steward with an order board and a fixed budget per attack; bounty as Hunter renown and trophy, coins only from a later city treasury, at most once per account and month; design a player mayor later together with the king election (#68) **(recommendation, money decision)** · B) bounty in coins from a capped NPC source · C) city attacks only once player mayors exist
+16. **Number of Light Bearers:** A) one per realm **(recommendation)** · B) one each for Traders and Hunters
+17. **Light Bearer and guild:** A) guild allowed, he should rally others; his profile applies only against permitted targets, healing and buffs for others with normal values, no profile in fortresses **(recommendation)** · B) like Yin without a guild
+18. **Aura:** A) 35 meters; ban only while the Light Bearer is dismounted, after 30 seconds of ban 30 seconds of immunity; protection; no damage amplification **(recommendation)** · B) 100 meters as imagined · C) additionally a stat boost for defenders
+19. **Light zones:** A) guard belt from #40 without shadow run and shadow jumps **(recommendation)** · B) own, larger zones around every city · C) no zones
+20. **Teleport:** A) sovereign 90 seconds from retreat areas, interruptible; other Thieves keep #39, 1 to 2 minutes as a proposal for the recall test in #101 **(recommendation)** · B) 1 to 2 minutes for all Thieves · C) 10 seconds like #39
+21. **Alias:** A) in the mode title and stable job alias from #40 instead of the name, also in announcements **(recommendation)** · B) title above the name plus job alias · C) additionally a freely chosen alias with a name check
+22. **Fortresses:** A) taboo in the mode until scope and date of the siege in #68 are decided **(recommendation)** · B) only in the siege window from #68 as a third party without conquest right · C) at any time
+23. **Solo in the mode:** A) no group, no trade, no healing or buffs from or to players **(recommendation)** · B) group allowed
+24. **Oath from #102:** A) no requirement for the title, because the oath restarts at level 0; throne trophies go on the list of possessions whose retention the owner decides in the oath decision, without doubling leaderboard claims **(recommendation)** · B) oath is mandatory
+25. **Names:** A) "Shadow Sovereign" and "Light Bearer" stay working names until the naming round from #102 **(recommendation)** · B) fix now
+26. **Shadow mount and #102:** A) the shadow mount counts as a form of shadow movement and stays allowed even under a renunciation of personal travel mounts **(recommendation, the owner's idea)** · B) no mount in the mode if #102 decides the renunciation · C) decide only after the playtest in #102
+27. **Antidote without a Light Bearer:** A) Hunter ability with a 5-second ban and a 60-second cooldown **(recommendation)** · B) only the Light Bearer can ban
+28. **Account rules:** A) candidacy, term and rest per account and for accounts connected via device or payment method; the owner decides data protection as a legal question **(recommendation)** · B) per account only, without device and payment matching · C) per character
+
+### Red-team points that were resolved differently
+
+- A11, shared daily cap for the karma reduction from all sources: not adopted, because it would weaken the karma penalty from #40 for all players; instead Yin path tier as a requirement, karma floor reachable solely through staged Yin deeds, and Shadow Renown independent of candidacy, so that griefing yields no head start.
+- A4, Shadow Truce: adopted, but not for caravans and couriers of players connected to him, because otherwise he could grant friends protection from other Thieves.
+- A8, profile only against consenting players: adopted for damage; health and speed are states that cannot be switched per target and therefore keep applying.
+- A7, protection ends "as soon as the victim heals him": healing from others does not work on him in the mode; instead the protection ends when the victim heals or buffs a player who is in combat with him.
+- A15, Light Bearer "in his own circle": the Light Bearer always stands in his own circle; read as the condition that the sovereign was standing in the Light Circle, so the Light Bearer fought at close range.
+- A6, "unregistering after placement": clarified as unregistering in first place; additionally every loss of the title, the fall included, triggers the Shadow Rest, otherwise a fallen holder with the highest renown would get the title straight back.
+- A3, channel switch without cooldown: adopted, but only while his channel is not full, because per #80 full channels accept no new assignments.
+- A14, alternating strikes for the date: without a mayor a party for the defenders is missing; therefore the server strikes for them, each time the time with the lowest measured activity in the realm.
+- A16, per-region cap: adopted with priority for players with job cargo or a contract, so that a crowd around him does not block a trade route.
+- A16, maintenance never over a throne election: with immediate succession there is no fixed election date anymore; maintenance avoids announced attacks, and a succession during maintenance follows on restart.
