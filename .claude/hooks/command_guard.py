@@ -53,7 +53,7 @@ REASONS = {
                "git push origin <branch>.",
     "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables, which the guard cannot "
                 "read. Name source and destination explicitly: git push origin <branch>:<branch>.",
-    "unresolved": "Blocked: the guard could not determine which branch this push updates (detached HEAD, a "
+    "unresolved": "Blocked: the guard could not determine which branch this push updates (detached HEAD, a variable, a "
                   "missing checkout or an unreadable path). Name it explicitly: git push origin <branch>:<branch>.",
     "unparsed": "Blocked: the command guard could not parse a command that mentions push or merge. Split it into "
                 "simpler commands, or write long text to a file first.",
@@ -280,6 +280,8 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
     # With --repo the repository is not positional, so every positional argument is a refspec.
     refspecs = positional if repo_given else positional[1:]
     remote = repo if repo_given else (positional[0] if positional else None)
+    if any("$" in word or "`" in word for word in refspecs + [remote or ""]):
+        return REASONS["unresolved"]  # a variable or substitution is only known when the shell runs
     mappings = config(f"remote.{remote or 'origin'}.push")
     destinations = []
     for refspec in refspecs:

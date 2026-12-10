@@ -385,6 +385,12 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git commit -m 'never run `git push origin main`'",
                                                 branch="dev-claude/topic", config=no_config))
 
+    def test_refspecs_from_substitutions_or_variables_are_unresolved(self):
+        self.assert_blocked(['git push -u origin "$(git branch --show-current)"',
+                             "git push -u origin $(git rev-parse --abbrev-ref HEAD)",
+                             "git push origin `git branch --show-current`", 'git push origin "$BRANCH"',
+                             "git push origin ${BRANCH}:${BRANCH}", "git push $REMOTE"], "unresolved", branch="main")
+
     def test_branch_switches_are_tracked_per_checkout(self):
         self.assert_blocked(["git -C /other switch dev-claude/x && git -C /repo push origin HEAD",
                              "cd /other && git switch dev-claude/x && cd /repo && git push origin HEAD"], "main", branch="main")
