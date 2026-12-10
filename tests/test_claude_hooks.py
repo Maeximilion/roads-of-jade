@@ -96,15 +96,28 @@ class AgentLimitTests(unittest.TestCase):
 
 class SessionStartOutputTests(unittest.TestCase):
     def test_main_prints_one_hook_json_without_network(self):
-        env = dict(os.environ, ROJ_SKIP_SYNC="1", AGENT_LIMIT_DAY="Thursday", CLAUDE_PROJECT_DIR=str(ROOT))
-        result = subprocess.run([sys.executable, str(HOOKS / "session_start.py")], capture_output=True, text=True,
-                                env=env, timeout=30, check=False)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_governance(root, {"project_state": "paused", "completed_gates": ["G02"], "resume_target": "G03",
+                                    "eligible_issues": []}, [])
+            (root / "CLAUDE.md").write_text("| Thursday | 7 | sometimes |\n", encoding="utf-8")
+            env = dict(os.environ, ROJ_SKIP_SYNC="1", AGENT_LIMIT_DAY="Thursday", CLAUDE_PROJECT_DIR=folder)
+            result = subprocess.run([sys.executable, str(HOOKS / "session_start.py")], capture_output=True, text=True,
+                                    env=env, timeout=30, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout)
         self.assertEqual(payload["hookSpecificOutput"]["hookEventName"], "SessionStart")
         self.assertEqual(payload["systemMessage"], payload["hookSpecificOutput"]["additionalContext"])
         self.assertIn("Main sync skipped.", payload["systemMessage"])
-        self.assertIn("(Thursday, CLAUDE.md): 5 at once", payload["systemMessage"])
+        self.assertIn("(Thursday, CLAUDE.md): 7 at once", payload["systemMessage"])
+        self.assertIn("next gate: G03", payload["systemMessage"])
+
+    def test_failed_sync_reports_stderr_over_progress_output(self):
+        failed = subprocess.CompletedProcess([], 1, stdout="fetching origin", stderr="Local changes in x. Fetch completed.")
+        with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
+                mock.patch.object(session_start, "trusted_helper", return_value="print('x')"), \
+                mock.patch.object(session_start.subprocess, "run", return_value=failed):
+            self.assertEqual(session_start.sync_main(ROOT), "Main sync warning: Local changes in x. Fetch completed.")
 
     def test_sync_failure_becomes_a_warning_line(self):
         failed = subprocess.CompletedProcess([], 1, stdout="", stderr="No checkout of main was found. Fetch completed.")
@@ -231,6 +244,19 @@ class CommandGuardTests(unittest.TestCase):
             "pwsh -Command \"git push origin main\"",
         ], "main")
         self.assert_blocked(["git push -u origin HEAD", "git push"], "main", branch="main")
+
+    def test_blocks_pushes_hidden_in_substitutions(self):
+        self.assert_blocked(["echo `git push origin main`", 'echo "$(git push origin main)"',
+                             "x=$(cd /r && git push origin HEAD:main)"], "main")
+        self.assertIsNone(command_guard.verdict("git commit -m 'never run `git push origin main`'",
+                                                branch="dev-claude/topic", config=no_config))
+
+    def test_branch_switches_are_tracked_per_checkout(self):
+        self.assert_blocked(["git -C /other switch dev-claude/x && git -C /repo push origin HEAD",
+                             "cd /other && git switch dev-claude/x && cd /repo && git push origin HEAD"], "main", branch="main")
+        self.assert_blocked(["cd /repo && git switch main && git push"], "main")
+        self.assertIsNone(command_guard.verdict("cd /other && git switch main && cd /repo && git push origin HEAD",
+                                                branch="dev-claude/topic", config=no_config))
 
     def test_blocks_force_pushes(self):
         self.assert_blocked([

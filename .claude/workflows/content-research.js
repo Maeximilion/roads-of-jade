@@ -25,7 +25,7 @@ const RESEARCH = {
       name: { type: 'string' }, what: { type: 'string' }, fit: { type: 'string' },
       effort: { type: 'string', enum: ['S', 'M', 'L', 'XL'] }, risks: { type: 'string' }, when: { type: 'string' },
       claims: { type: 'array', items: { type: 'object', properties: { claim: { type: 'string' }, source: { type: 'string' } }, required: ['claim', 'source'] } },
-    }, required: ['name', 'what', 'fit', 'effort', 'risks', 'when'] } },
+    }, required: ['name', 'what', 'fit', 'effort', 'risks', 'when', 'claims'] } },
     principles: { type: 'array', items: { type: 'string' } },
     open_questions: { type: 'array', items: { type: 'string' } },
     sources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string' } }, required: ['title', 'url'] } },
@@ -56,6 +56,8 @@ if (args && Array.isArray(args.dimensions) && args.dimensions.length) {
   const plan = await agent(`${CONTEXT}\n\nPlan research on the topic "${TOPIC}" for Roads of Jade. Return 3 to 6 independent research dimensions that together cover mechanics in comparable games, the Roads of Jade fit (caravans, towns, jobs, weather, setting), player psychology and fairness, production effort for a tiny team, UI, and legal or cultural risks where relevant. Each prompt must be self-contained.`, { label: 'plan', phase: 'Plan', schema: PLAN })
   dims = (plan && plan.dimensions) || []
 }
+// Keys must be unique so a dropped dimension is always reported; suffix the position.
+dims = dims.map((d, i) => ({ ...d, key: `${i + 1}-${d.key}` }))
 if (!dims.length) return `content-research: no research dimensions for "${TOPIC}"; nothing ran.`
 log(`${dims.length} dimensions: ${dims.map(d => d.key).join(', ')}`)
 
@@ -69,16 +71,17 @@ const results = await pipeline(
     const claims = (r.items || []).flatMap(i => (i.claims || []).map(c => ({ item: i.name, ...c }))).map((c, id) => ({ id, ...c }))
     if (!claims.length) return { key: d.key, research: r, verdicts: [] }
     const v = await agent(`${CONTEXT}\n\nYou are a skeptical fact checker. Try to refute each claim; open the cited source or find a better one. Give exactly one verdict per claim with its id.\n\nCLAIMS:\n${JSON.stringify(claims, null, 1)}`, { label: `verify:${d.key}`, phase: 'Verify', schema: VERDICTS })
-    const verdicts = claims.map(c => (v && v.verdicts.find(x => x.id === c.id)) || { id: c.id, claim: c.claim, status: 'unverified', evidence: v ? 'the checker gave no verdict' : 'the checker returned no result' })
+    const given = v && Array.isArray(v.verdicts) ? v.verdicts : []
+    const verdicts = claims.map(c => given.find(x => x.id === c.id) || { id: c.id, claim: c.claim, status: 'unverified', evidence: v ? 'the checker gave no verdict' : 'the checker returned no result' })
     return { key: d.key, research: r, verdicts }
   },
 )
 const packed = results.filter(Boolean)
-const dropped = dims.filter(d => !packed.find(p => p.key === d.key)).map(d => d.key)
+const dropped = dims.filter((d, i) => !results[i]).map(d => d.key)
 if (dropped.length) log(`No result from: ${dropped.join(', ')} (the catalog says so)`)
 
 phase('Synthesize')
-let doc = await agent(`${CONTEXT}\n\nWrite a German options catalog (informal "du") on "${TOPIC}" for the owner, in Markdown, from the research below only. Drop refuted claims or use their correction; mark unverified ones, and every claim without a verdict, "(ungeprüft)"; where the repository lacks a needed fact write exactly "Information nicht gefunden" and name it. Structure: Kurzfassung; First Principles step by step (player motive, fixed constraints, derived principles); options (2-5) each with mechanics, Roads of Jade angle, effort S/M/L/XL, risks, earliest gate; recommendation; owner questions as closed A/B/C questions with a marked recommendation; numbered sources. Missing dimensions: ${dropped.join(', ') || 'none'}.\n\nRESEARCH:\n${JSON.stringify(packed)}`, { label: 'synthesize', phase: 'Synthesize' })
+let doc = await agent(`${CONTEXT}\n\nWrite a German options catalog (informal "du") on "${TOPIC}" for the owner, in Markdown, from the research below only. Drop refuted claims or use their correction; mark unverified ones, every claim without a verdict, and any statement about a real game, law, study or culture that is not backed by a listed claim, "(ungeprüft)"; where the repository lacks a needed fact write exactly "Information nicht gefunden" and name it. Structure: Kurzfassung; First Principles step by step (player motive, fixed constraints, derived principles); options (2-5) each with mechanics, Roads of Jade angle, effort S/M/L/XL, risks, earliest gate; recommendation; owner questions as closed A/B/C questions with a marked recommendation; numbered sources. Missing dimensions: ${dropped.join(', ') || 'none'}.\n\nRESEARCH:\n${JSON.stringify(packed)}`, { label: 'synthesize', phase: 'Synthesize' })
 
 if (!doc) return { topic: TOPIC, catalog: null, incomplete: 'the synthesis returned no result', dropped }
 

@@ -288,6 +288,40 @@ def current_branch(directory):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def substitutions(command):
+    """Texts of command substitutions (backticks and $(...)) outside single quotes."""
+    found, index, quote = [], 0, None
+    while index < len(command):
+        char = command[index]
+        if quote == "'":
+            quote = None if char == "'" else quote
+        elif char == "'" and quote is None:
+            quote = "'"
+        elif char == '"':
+            quote = None if quote == '"' else '"'
+        elif char == "\\":
+            index += 1
+        elif char == "`":
+            end = command.find("`", index + 1)
+            if end == -1:
+                break
+            found.append(command[index + 1:end])
+            index = end
+        elif command.startswith("$(", index):
+            depth, end = 1, index + 2
+            while end < len(command) and depth:
+                depth += {"(": 1, ")": -1}.get(command[end], 0)
+                end += 1
+            found.append(command[index + 2:end - 1])
+            index = end - 1
+        index += 1
+    return found
+
+
+def place(base, directory):
+    return os.path.normpath(os.path.join(base or ".", directory)) if directory else os.path.normpath(base or ".")
+
+
 def git_config(directory):
     def read(key):
         try:
@@ -301,25 +335,35 @@ def git_config(directory):
 
 def verdict(command, cwd=None, branch=None, config=None, depth=0):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
+    if depth < 3:
+        # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
+        for inner in substitutions(strip_heredocs(command)):
+            reason = verdict(inner, cwd, branch, config, depth + 1)
+            if reason:
+                return reason
     try:
         parsed = list(segments(command))
     except ValueError:
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
-    simulated = None
+    here = cwd
+    simulated = {}  # checkout directory -> branch a `git switch` earlier in this command moved to
     for segment in parsed:
         start = command_start(segment)
         if start >= len(segment):
             continue
         word, args = program(segment[start]), segment[start + 1:]
-        if word == "git":
+        if word in ("cd", "pushd", "set-location") and args:
+            here = place(here, args[-1])
+        elif word == "git":
             directory, subcommand, rest = git_subcommand(args)
+            where = place(here, directory)
             if subcommand in ("switch", "checkout"):
-                simulated = switched_branch(subcommand, rest) or simulated
+                moved = switched_branch(subcommand, rest)
+                if moved:
+                    simulated[where] = moved
             elif subcommand == "push":
-                where = os.path.join(cwd or "", directory) if directory else cwd
-
                 def current(where=where):
-                    return simulated or branch or current_branch(where)
+                    return simulated.get(where) or branch or current_branch(where)
                 reason = check_push(rest, current, config or git_config(where))
                 if reason:
                     return reason

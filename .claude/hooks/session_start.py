@@ -68,7 +68,9 @@ def sync_main(root):
                                 encoding="utf-8", errors="replace", timeout=SYNC_TIMEOUT_SECONDS, env=env)
     except Exception as error:  # a hook must report, never crash
         return f"Main sync did not run ({error.__class__.__name__})."
-    lines = (result.stdout.strip() or result.stderr.strip() or "no output").splitlines()
+    # A failure reports its error output first: a progress line on stdout must not hide the reason.
+    streams = (result.stdout, result.stderr) if result.returncode == 0 else (result.stderr, result.stdout)
+    lines = (streams[0].strip() or streams[1].strip() or "no output").splitlines()
     prefix = "Main sync" if result.returncode == 0 else "Main sync warning"
     return f"{prefix}: {lines[-1]}"
 
