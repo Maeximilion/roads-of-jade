@@ -63,7 +63,9 @@ def gate_summary(root):
     if state == "paused":
         target = policy.get("suspended_gate") or policy.get("resume_target")
         return (f"Project paused ({source}); completed: {done}; next gate: {target or 'none'}. No package is eligible: "
-                "PRs fail policy-check until the owner authorizes the gate (docs/gates.md).")
+                "implementation PRs fail policy-check until the owner authorizes the gate; design-lane PRs (docs/design/, "
+                "docs/content-research.md, docs/provenance/, art-source/, game/Content/RoadsOfJade/{Art,Audio,Characters,"
+                "Environment,Maps,VFX}/) still pass with provenance records (docs/gates.md).")
     return f"Project state {state}; completed: {done}. No further transitions."
 
 

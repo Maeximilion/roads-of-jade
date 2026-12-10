@@ -43,7 +43,10 @@ class GateSummaryTests(unittest.TestCase):
             summary = session_start.gate_summary(root)
         self.assertIn("Project paused", summary)
         self.assertIn("next gate: G02", summary)
-        self.assertIn("policy-check", summary)
+        self.assertIn("implementation PRs fail policy-check", summary)
+        # The design lane stays open while paused (docs/gates.md); the summary must not hide it.
+        self.assertIn("design-lane PRs", summary)
+        self.assertIn("art-source/", summary)
 
     def test_running_gate_lists_eligible_packages_with_issue_numbers(self):
         with tempfile.TemporaryDirectory() as folder:
