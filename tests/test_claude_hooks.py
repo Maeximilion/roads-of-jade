@@ -405,6 +405,14 @@ class CommandGuardTests(unittest.TestCase):
                              "git push origin `git branch --show-current`", 'git push origin "$BRANCH"',
                              "git push origin ${BRANCH}:${BRANCH}", "git push $REMOTE"], "unresolved", branch="main")
 
+    def test_redirections_are_not_arguments(self):
+        self.assert_blocked(["git push origin HEAD:main>/dev/null 2>&1", "git push origin main>push.log",
+                             "git push origin HEAD:main<in", "git push origin main 2>>err.log"], "main")
+        for command in ("git push --force-with-lease origin ccr-topic 2>&1", "git push -u origin HEAD >push.log 2>&1",
+                        "git push origin dev-claude/topic &>push.log"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_branch_switches_are_tracked_per_checkout(self):
         self.assert_blocked(["git -C /other switch dev-claude/x && git -C /repo push origin HEAD",
                              "cd /other && git switch dev-claude/x && cd /repo && git push origin HEAD"], "main", branch="main")

@@ -108,13 +108,23 @@ def segments(command, shell="bash"):
         text = strip_comments(text.replace("`\n", " "), shell).replace("\\", "\\\\")
     else:
         text = strip_comments(text.replace("\\\n", " "), shell)
-    lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
+    lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
     # Comments are gone already; shlex would also start one at a '#' inside a word (step#1, ${#x}).
     lexer.commenters = ""
     lexer.whitespace_split = True
-    current = []
+    current, target = [], False
     for token in lexer:
-        if token and set(token) <= set(";&|()"):
+        punctuation = bool(token) and set(token) <= set(";&|()<>")
+        if target and not punctuation:
+            target = False
+            continue
+        target = False
+        if punctuation and set(token) & set("<>") and not set(token) & set(";|()"):
+            # A redirection (main>log, 2>&1, &>log) and its target are no arguments; digits before it are its fd.
+            if current and current[-1].isdigit():
+                current.pop()
+            target = True
+        elif punctuation:
             if current:
                 yield current
             current = []
