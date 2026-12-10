@@ -267,19 +267,21 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
 
     allow_exception admits the design lane and the owner exception lane. Only the CI policy check
     passes it, so neither lane makes a PR eligible for the automatic paid review (automation/review.py).
-    changed lists the added or modified paths, which need provenance records; provenance returns the text
-    of those records. Gameplay logic is classified over every changed path, deletions included.
+    changed lists the added or modified paths, which need provenance records in every PR the CI check sees;
+    provenance returns the text of those records. Gameplay logic is classified over every changed path, deletions included.
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)
     logic = gameplay_assets(paths, read_blob) if allow_exception else []
-    if allow_exception and exception_paths(paths) and not logic:
-        validate_registry(policy, registry)
+    if allow_exception:
+        # Provenance before import holds for every PR, packaged work included, not only for the lanes.
         assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
         missing = unrecorded_assets(assets, provenance()) if assets else []
         if missing:
             raise ValueError(f"No provenance record in docs/provenance/ names {missing[0]} "
                              "(docs/provenance/README.md); add the record in the same change.")
+    if allow_exception and exception_paths(paths) and not logic:
+        validate_registry(policy, registry)
         if design_paths(paths) or owner_exception_authorized(pr, paths, list(comments())):
             return paths
         try:

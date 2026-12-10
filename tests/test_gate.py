@@ -198,11 +198,11 @@ class GateTests(unittest.TestCase):
         record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
         readme = "| Editable source and export | `art-source/props/cargo-case.blend` |"
 
-        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None):
-            pr = {"user": {"login": "owner"}, "body": "", "number": 7, "base": {"sha": "base", "repo": repo},
+        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None, policy=paused):
+            pr = {"user": {"login": "owner"}, "body": "Closes #22", "number": 7, "base": {"sha": "base", "repo": repo},
                   "head": {"sha": "head", "repo": repo}}
-            files = {"base:governance/gates.json": paused, "base:governance/issues.json": {"issues": rows},
-                     "head:governance/gates.json": paused}
+            files = {"base:governance/gates.json": policy, "base:governance/issues.json": {"issues": rows},
+                     "head:governance/gates.json": policy}
             texts = {f"head:docs/provenance/record-{i}.md": text for i, text in enumerate(records)}
             texts["head:docs/provenance/README.md"] = readme
 
@@ -291,6 +291,14 @@ class GateTests(unittest.TestCase):
                         "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/BP_Caravan.uasset"):
             with self.subTest(outside=outside), self.assertRaises(ValueError):
                 check((outside,), records=(f"`{outside}` `{world[0]}`",))
+        # Every PR needs provenance for its assets, packaged work and Blueprint drops included (GATE-PROV-01).
+        running = dict(paused, project_state="running", active_gate="G03", resume_target=None,
+                       eligible_issues=["MMO-G03-01"])
+        cart = ("game/Source/RoadsOfJade/Cargo.cpp", "game/Content/RoadsOfJade/Art/SM_CargoCart.uasset")
+        self.assertEqual(check(cart, records=(f"`{cart[1]}`",), policy=running), list(cart))
+        for paths in (cart, (blueprint, skeleton), ("game/Content/RoadsOfJade/Data/DT_Prices.uasset",)):
+            with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "provenance"):
+                check(paths, records=(), policy=running)
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):
