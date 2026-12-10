@@ -18,9 +18,9 @@ The owner (Maeximilion) decides scope, gate acceptance, activation of the next g
 
 If a task would break one of these, stop and ask.
 
-1. **The active gate decides what may enter the repository.** Work only on a package that `governance/gates.json` lists in `eligible_issues` for the `active_gate`. While `project_state` is `paused`, no PR can pass `policy-check` (`automation/gate.py`) except the owner's resume change. Never edit `governance/` to grant authority yourself; a gate decision is a separate governance PR with the owner's record (`docs/gates.md`).
+1. **The active gate decides what may enter the repository.** Work only on a package that `governance/gates.json` lists in `eligible_issues` for the `active_gate`. While `project_state` is `paused`, no PR can pass `policy-check` (`automation/gate.py`) except the owner's resume change. Never edit `governance/` to grant authority yourself; a gate decision is a separate governance PR with the owner's record (`docs/gates.md`). Repository tooling outside the registered packages, this Claude Code setup included, also needs the owner's decision (a registered package or a recorded exception) before it can land.
 2. **The server decides.** Visibility, combat outcomes, cargo ownership, currency and item grants are server-authoritative. A client receives only what the rules reveal to it (for example only what a Thief's intelligence scroll reveals). Never trust client input for these.
-3. **No power for money.** Anything sold or earned outside normal play stays out of combat and PvP power unless the owner records a decision that bounds it (`docs/game.md` names "a bounded combat advantage"; the owner also wants "not pay-to-win"; that tension is an open owner decision). Cosmetics never change silhouettes, hitboxes, detection or the readability of a job role.
+3. **No power for money.** Anything sold or earned outside normal play stays out of combat and PvP power unless the owner records a decision that bounds it (`docs/game.md` names "a bounded combat advantage"; in chat on 2026-12-10 the owner asked for free-to-play that is not pay-to-win, with pay-to-skip acceptable; that tension is an open owner decision, see `docs/content-research.md`). Cosmetics never change silhouettes, hitboxes, detection or the readability of a job role.
 4. **Provenance before import.** No asset, recording, melody, font, dataset or dependency enters without the procedure in `docs/provenance/README.md`. Maps, enemy designs and music are original or have documented rights. Never recreate another game's names, characters, art, music or levels.
 5. **Nothing private or secret in the repository.** Synthetic test data only; `private/` stays untracked; `automation/source_check.py` runs on every commit (pre-commit hook) and in CI. Tester information, account exports, license evidence and the review ledger stay out of this public repository.
 6. **Measured, not assumed.** Never report a check as green without running it on the exact revision. If a check cannot run here (an Unreal build in a Linux cloud session), say so and give the exact command for the owner's Windows machine.
@@ -82,7 +82,7 @@ Start on the model the work needs; only the owner can switch it. Mixed work take
 | Search, reading, counting and summaries by an agent that returns only its conclusion | Haiku 5.5 agent or an Explore subagent | default |
 | Fable 5.2 (`claude-fable-5-2`): only on the owner's word, for a stall consult, the design of a new subsystem the owner names, or the verdict stage of a gate review | Fable 5.2 | `high` |
 
-`low` is never used; `max` only when the owner asks. Workflows: scanning stages on Haiku or Sonnet, judging and synthesis on Opus.
+Registry labels map to rows: `area: gameplay`, `area: network`, `area: data` and `area: security` take the Opus rows; `area: build` takes the automation row; `area: governance` with `type: docs` or `type: research` takes the Sonnet row; anything unmatched takes Opus `high`. `low` is never used; `max` only when the owner asks. Workflows: scanning stages on Haiku or Sonnet, judging and synthesis on Opus.
 
 ### Agents per weekday
 
@@ -113,7 +113,8 @@ Plan, build, execute, assess, iterate. Closing the loop belongs to the task: an 
 
 - Before a task, check open PRs and branches with commits from the last 24 hours (`/task` step 4). If another session or Codex covers the work, comment there instead of opening a second PR.
 - A review finding is a claim to check against the code before any change. Confirmed: fix it with a test. Wrong or outdated: answer in its thread with evidence. Every commit that moves the head needs the review again (`docs/review.md`).
-- **Merging:** `AGENTS.md` authorizes Codex to merge ready PRs on the owner's behalf. Claude Code does not merge in this repository; the command guard hook blocks `gh pr merge` and pushes to `main`. Hand over the PR with its head SHA and check state.
+- **Independent review:** the Codex review bot reviews every PR when it opens (and on `@codex review`); the Claude review workflow of `docs/review.md` runs once PR validation passes. Triage both like any review.
+- **Merging:** `AGENTS.md` authorizes Codex to merge ready PRs on the owner's behalf. Claude Code does not merge in this repository. The command guard hook (`.claude/hooks/command_guard.py`) blocks PR and branch merges through `gh`, the REST and GraphQL APIs, HTTP clients and merge tools of MCP connectors, pushes to `main`, `--force`, `-f` and `+refspec` pushes, bulk or deleting pushes, and lease pushes to branches that are not your own session branch. It is a guard against mistakes, not a security boundary. Hand over the PR with its head SHA and check state.
 
 ### Session end
 
@@ -144,7 +145,8 @@ Hand over before context compression: at a clean point late in a long session, p
 - No emojis in code, docs, commits or UI text.
 
 **Git**
-- Branch from current `origin/main` (`CONTRIBUTING.md`): `dev-claude/<short-topic>` locally; a cloud session uses the branch its harness assigns. Stacked work branches from its prerequisite.
+- Branch from current `origin/main` (`CONTRIBUTING.md`): `dev-claude/<short-topic>` locally, mirroring the `dev-codex/` branches of Codex; a cloud session uses the branch its harness assigns. Stacked work branches from its prerequisite.
+- Rewriting history is allowed only on your own session branch (`dev-claude/`, `claude/`, `ccr-`) with `--force-with-lease`; never on `main`, a Codex branch or another session's branch.
 - Conventional Commits as in the history (`feat(...)`, `test(network): ...`, `chore(governance): ...`, `docs: ...`).
 - One PR covers one package's acceptance criteria. Governance decisions travel in their own PR.
 - Nothing is edited on `main`; nothing is left uncommitted at session end. Leftovers found (uncommitted files, a stash) are reported, never stashed, reset or deleted without the owner's word.
@@ -160,11 +162,11 @@ Hand over before context compression: at a clean point late in a long session, p
 
 - Start game code for a gate that is not active, or widen a PR beyond its package.
 - Write an owner decision, acceptance date or record link into `governance/`.
-- Merge a PR, push to `main` or force-push a shared branch.
+- Merge a PR, push to `main`, or force-push anything but your own session branch with a lease.
 - Import an asset or dependency without its provenance record.
 - Let a client decide visibility, combat, cargo, currency or item ownership.
 - Sell or grant combat or PvP power outside normal play without a recorded owner decision.
-- Design paid random rewards (loot boxes, paid draws) without the owner's legal decision; see the content research for the guardrails.
+- Design paid random rewards (loot boxes, paid draws) without the owner's legal decision; see `docs/content-research.md` for the guardrails.
 - Claim a check passed without running it.
 
 ---

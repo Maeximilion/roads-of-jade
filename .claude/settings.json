@@ -1,17 +1,16 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git status:*)",
-      "Bash(git log:*)",
-      "Bash(git diff:*)",
-      "Bash(git show:*)",
-      "Bash(git fetch:*)",
-      "Bash(git branch --list:*)",
+      "Bash(git status)",
+      "Bash(git status -sb)",
+      "Bash(git status --short)",
       "Bash(git rev-parse:*)",
-      "Bash(git worktree list:*)",
+      "Bash(git worktree list)",
+      "Bash(git fetch --prune origin)",
       "Bash(python -m unittest:*)",
       "Bash(python3 -m unittest:*)",
-      "Bash(python automation/source_check.py:*)",
+      "Bash(python automation/source_check.py)",
+      "Bash(python automation/source_check.py HEAD)",
       "Bash(python automation/sync_main.py)",
       "Bash(python automation/project_sync.py)",
       "Bash(python -B -m automation.review status)"
@@ -42,6 +41,16 @@
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/command_guard.py\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*[Mm]erge.*",
         "hooks": [
           {
             "type": "command",

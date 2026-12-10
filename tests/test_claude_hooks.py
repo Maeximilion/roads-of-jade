@@ -1,6 +1,9 @@
 """Synthetic tests for the Claude Code hooks in .claude/hooks (no network, no real session)."""
 
+import contextlib
+from datetime import datetime, timezone
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -98,42 +101,121 @@ class SessionStartOutputTests(unittest.TestCase):
             self.assertIn("did not run", session_start.sync_main(ROOT))
 
 
+class SessionStartOrderTests(unittest.TestCase):
+    def test_gate_state_is_read_after_the_sync(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_governance(root, {"project_state": "paused", "completed_gates": ["G02"], "resume_target": "G03",
+                                    "eligible_issues": []}, [])
+
+            def pull_activation(_root):
+                (root / "governance" / "gates.json").write_text(json.dumps(
+                    {"project_state": "running", "active_gate": "G03", "completed_gates": ["G02"],
+                     "eligible_issues": []}), encoding="utf-8")
+                return "Main sync: main at abc"
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": folder, "AGENT_LIMIT_DAY": "Monday"}), \
+                    mock.patch.object(session_start, "sync_main", side_effect=pull_activation), \
+                    contextlib.redirect_stdout(out):
+                session_start.main()
+        message = json.loads(out.getvalue())["systemMessage"]
+        self.assertTrue(message.startswith("Gate G03 is running"), message)
+
+    def test_weekday_fallback_follows_berlin_summer_time(self):
+        cases = [(datetime(2027, 6, 6, 22, 30, tzinfo=timezone.utc), "Monday"),
+                 (datetime(2027, 1, 3, 23, 30, tzinfo=timezone.utc), "Monday"),
+                 (datetime(2027, 1, 3, 22, 30, tzinfo=timezone.utc), "Sunday"),
+                 (datetime(2027, 3, 28, 0, 30, tzinfo=timezone.utc), "Sunday"),
+                 (datetime(2027, 10, 30, 22, 30, tzinfo=timezone.utc), "Sunday")]
+        for now, day in cases:
+            with self.subTest(now=now):
+                self.assertEqual(session_start.berlin_now(now).strftime("%A"), day)
+
+
 class CommandGuardTests(unittest.TestCase):
-    def test_blocks_merges(self):
-        for command in ("gh pr merge 12 --merge", "cd x && gh  pr merge 3",
-                        "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash",
-                        "curl https://api.github.com/repos/o/r/pulls/12/merge -X PUT"):
+    def assert_blocked(self, commands, reason, branch="dev-claude/topic"):
+        for command in commands:
             with self.subTest(command=command):
-                self.assertIn("does not merge", command_guard.verdict(command))
+                self.assertEqual(command_guard.verdict(command, branch=branch), command_guard.REASONS[reason])
+
+    def test_blocks_merges(self):
+        self.assert_blocked([
+            "gh pr merge 12 --merge", "cd x && gh  pr merge 3",
+            "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash",
+            "gh api repos/o/r/pulls/12/merge -f merge_method=squash",
+            "gh api --method=PUT /repos/o/r/pulls/12/merge",
+            "curl -X PUT https://api.github.com/repos/o/r/pulls/12/merge",
+            "curl --request PUT https://api.github.com/repos/o/r/pulls/12/merge",
+            "curl https://api.github.com/repos/o/r/pulls/12/merge -X PUT",
+            "gh api repos/o/r/merges -f base=main -f head=topic",
+            "gh api graphql -f query='mutation{mergePullRequest(input:{pullRequestId:\"x\"}){clientMutationId}}'",
+            "gh api graphql -f query='mutation{enablePullRequestAutoMerge(input:{pullRequestId:\"x\"}){clientMutationId}}'",
+            "Invoke-RestMethod -Method Put -Uri https://api.github.com/repos/o/r/pulls/12/merge",
+        ], "merge")
 
     def test_blocks_pushes_to_main(self):
-        for command in ("git push origin main", "git push origin HEAD:main", "git push -u origin refs/heads/main",
-                        "git fetch && git push origin feature:refs/heads/main"):
-            with self.subTest(command=command):
-                self.assertIn("nothing is pushed to main", command_guard.verdict(command))
+        self.assert_blocked([
+            "git push origin main", "git push origin HEAD:main", "git push -u origin refs/heads/main",
+            "git fetch && git push origin feature:refs/heads/main",
+            "git -C /home/user/roads-of-jade push origin main", "git -c push.default=current push origin main",
+            'git push origin "main"', "git push origin 'HEAD:main'", "(git push origin main)",
+            "git push \\\n  origin main", "git switch main && git push", "git checkout main; git push -u origin HEAD",
+        ], "main")
+        self.assert_blocked(["git push -u origin HEAD", "git push"], "main", branch="main")
 
     def test_blocks_force_pushes(self):
-        for command in ("git push -f origin topic", "git push --force origin topic", "git push origin +topic"):
-            with self.subTest(command=command):
-                self.assertIn("no force-push", command_guard.verdict(command))
+        self.assert_blocked([
+            "git push -f origin topic", "git push --force origin topic", "git push origin +topic",
+            "git --no-pager push --force origin topic", "git push -fu origin topic", "git push -uf origin topic",
+        ], "force")
 
-    def test_allows_ordinary_work(self):
-        for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
-                        "git push --force-with-lease origin dev-claude/topic", "gh pr view 12",
-                        "git fetch --prune origin && git switch main", "gh api repos/o/r/pulls/12/reviews",
-                        "python -m unittest discover -s tests -p 'test_*.py'"):
+    def test_blocks_bulk_and_deleting_pushes(self):
+        self.assert_blocked(["git push --mirror origin", "git push --all origin", "git push origin --delete x",
+                             "git push origin :x", "git push -d origin x", "git push --prune origin"], "bulk")
+
+    def test_lease_pushes_only_to_own_session_branches(self):
+        self.assert_blocked(["git push --force-with-lease origin dev-codex/someone-else",
+                             "git push --force-with-lease origin topic"], "lease")
+        for command in ("git push --force-with-lease origin ccr-12800635-0v6z0q",
+                        "git push --force-with-lease origin dev-claude/topic", "git push --force-with-lease"):
             with self.subTest(command=command):
-                self.assertIsNone(command_guard.verdict(command))
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic"))
+
+    def test_allows_ordinary_work_and_text_that_only_mentions_commands(self):
+        for command in ("git push -u origin dev-claude/main-menu", "git push -u origin HEAD",
+                        "gh pr view 12", "git fetch --prune origin && git switch main",
+                        "gh api repos/o/r/pulls/12/reviews", "gh api repos/o/r/pulls/12/merge",
+                        "grep -rn 'gh pr merge' docs/", 'rg -n "gh pr merge" .',
+                        "git commit -m 'docs: never git push --force here'",
+                        "git commit -F - <<'EOF'\nit's fine: never gh pr merge or git push origin main\nEOF",
+                        "curl -x proxy:8080 https://api.github.com/repos/o/r/pulls/12",
+                        "echo \"it's", "python -m unittest discover -s tests -p 'test_*.py'"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic"))
+
+    def test_unparseable_command_about_pushing_fails_closed(self):
+        self.assertEqual(command_guard.verdict('git push origin "main', branch="dev-claude/topic"),
+                         command_guard.REASONS["unparsed"])
 
     def test_hook_exit_codes(self):
         def run(payload):
-            return subprocess.run([sys.executable, str(HOOKS / "command_guard.py")], input=payload, capture_output=True,
-                                  text=True, timeout=30, check=False)
-        blocked = run(json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 1"}}))
+            data = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            # Simulate the Windows default code page for text streams: the guard must read raw UTF-8 bytes.
+            env = dict(os.environ, PYTHONIOENCODING="cp1252")
+            return subprocess.run([sys.executable, str(HOOKS / "command_guard.py")], input=data, env=env,
+                                  capture_output=True, timeout=30, check=False)
+        blocked = run({"tool_name": "Bash", "tool_input": {"command": "gh pr merge 1"}})
         self.assertEqual(blocked.returncode, 2)
-        self.assertIn("Codex", blocked.stderr)
-        self.assertEqual(run(json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})).returncode, 0)
-        self.assertEqual(run("not json").returncode, 0)
+        self.assertIn(b"Codex", blocked.stderr)
+        self.assertEqual(run({"tool_name": "Bash", "tool_input": {"command": "git status"}}).returncode, 0)
+        # U+201D is the bytes E2 80 9D; 0x9D does not exist in cp1252, the Windows default code page.
+        quoted = run({"tool_name": "Bash", "tool_input": {"command": "git push origin main && echo \u201ddone\u201d"}})
+        self.assertEqual(quoted.returncode, 2)
+        self.assertIn(b"main", quoted.stderr)
+        self.assertEqual(run(b"not json").returncode, 2)
+        self.assertEqual(run(b"\xff\xfe").returncode, 2)
+        self.assertEqual(run({"tool_name": "mcp__github__merge_pull_request", "tool_input": {}}).returncode, 2)
+        self.assertEqual(run({"tool_name": "mcp__github__get_pull_request", "tool_input": {}}).returncode, 0)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
-"""SessionStart hook: gate state, main sync and today's agent limit in one non-blocking message.
+"""SessionStart hook: main sync, gate state and today's agent limit in one non-blocking message.
 
 Prints one JSON object for Claude Code: a systemMessage for the user and the same text as
 additionalContext for Claude. It never blocks a session: every failure becomes a line of text.
+The sync runs first, so the gate state is read from the governance files it may have updated.
 Environment overrides for tests: ROJ_SKIP_SYNC=1 skips the network sync, AGENT_LIMIT_DAY sets
 the weekday (English name).
 """
@@ -10,9 +11,10 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
+
+SYNC_TIMEOUT_SECONDS = 30
 
 
 def project_root():
@@ -49,24 +51,40 @@ def sync_main(root):
     script = root / "automation/sync_main.py"
     if not script.is_file():
         return "Main sync unavailable: automation/sync_main.py is missing."
+    # Never wait for a credential prompt: the hook has no terminal and a hung fetch would hide every line.
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     try:
-        result = subprocess.run([sys.executable, str(script)], cwd=root, capture_output=True, text=True, timeout=45)
-    except (OSError, subprocess.SubprocessError) as error:
+        result = subprocess.run([sys.executable, str(script)], cwd=root, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=SYNC_TIMEOUT_SECONDS, env=env)
+    except Exception as error:  # a hook must report, never crash
         return f"Main sync did not run ({error.__class__.__name__})."
     lines = (result.stdout.strip() or result.stderr.strip() or "no output").splitlines()
     prefix = "Main sync" if result.returncode == 0 else "Main sync warning"
     return f"{prefix}: {lines[-1]}"
 
 
-def berlin_day():
+def last_sunday(year, month):
+    day = datetime(year, month + 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
+    return day - timedelta(days=(day.weekday() + 1) % 7)
+
+
+def berlin_now(now_utc):
+    """Central European time with the EU summer-time rule, for systems without zoneinfo data."""
+    start = last_sunday(now_utc.year, 3).replace(hour=1)
+    end = last_sunday(now_utc.year, 10).replace(hour=1)
+    return now_utc + timedelta(hours=2 if start <= now_utc < end else 1)
+
+
+def berlin_day(now_utc=None):
     configured = os.environ.get("AGENT_LIMIT_DAY")
     if configured:
         return configured
+    now_utc = now_utc or datetime.now(timezone.utc)
     try:
         from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo("Europe/Berlin")).strftime("%A")
-    except Exception:  # zoneinfo data can be missing on Windows; CET is close enough for a weekday
-        return (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%A")
+        return now_utc.astimezone(ZoneInfo("Europe/Berlin")).strftime("%A")
+    except Exception:  # Windows Python ships without tz data unless tzdata is installed
+        return berlin_now(now_utc).strftime("%A")
 
 
 def agent_limit(root, day):
@@ -77,13 +95,18 @@ def agent_limit(root, day):
     for line in text.splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) == 3 and cells[0] == day:
-            return f"Agent limit today ({day}, CLAUDE.md): {cells[1]} at once, a workflow's agents included; workflows, ultracode, review and audit agents: {cells[2]}."
+            return (f"Agent limit today ({day}, CLAUDE.md): {cells[1]} at once, a workflow's agents included; "
+                    f"workflows, ultracode, review and audit agents: {cells[2]}.")
     return ""
 
 
 def main():
     root = project_root()
-    lines = [gate_summary(root), sync_main(root), agent_limit(root, berlin_day())]
+    try:
+        sync = sync_main(root)
+        lines = [gate_summary(root), sync, agent_limit(root, berlin_day())]
+    except Exception as error:  # a hook must report, never crash
+        lines = [f"Session start hook failed ({error.__class__.__name__}); read governance/gates.json yourself."]
     message = " ".join(line for line in lines if line)
     print(json.dumps({"systemMessage": message,
                       "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}))
