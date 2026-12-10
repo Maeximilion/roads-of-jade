@@ -198,7 +198,7 @@ class GateTests(unittest.TestCase):
         record = "| Editable source and export | `art-source/props/case.blend`, `game/Content/RoadsOfJade/Art/SM_Case.uasset` |"
         readme = "| Editable source and export | `art-source/props/cargo-case.blend` |"
 
-        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None, policy=paused):
+        def check(paths, *, records=(record,), deleted=(), comment=None, blobs=None, policy=paused, typechanged=()):
             pr = {"user": {"login": "owner"}, "body": "Closes #22", "number": 7, "base": {"sha": "base", "repo": repo},
                   "head": {"sha": "head", "repo": repo}}
             files = {"base:governance/gates.json": policy, "base:governance/issues.json": {"issues": rows},
@@ -218,7 +218,9 @@ class GateTests(unittest.TestCase):
                 if args[1] == "ls-tree":
                     return "".join(f"docs/provenance/record-{i}.md\0" for i in range(len(records))).encode() + \
                         b"docs/provenance/README.md\0"
-                listed = [p for p in paths if "--diff-filter=AM" not in args or p not in deleted]
+                status = {**dict.fromkeys(paths, "M"), **dict.fromkeys(typechanged, "T"), **dict.fromkeys(deleted, "D")}
+                letters = [arg.split("=", 1)[1] for arg in args if arg.startswith("--diff-filter=")]
+                listed = [p for p in paths if not letters or status[p] in letters[0]]
                 return "".join(f"{p}\0" for p in listed).encode()
             comments = [{"user": {"login": "owner"}, "body": comment}] if comment else []
             with patch.object(gate.subprocess, "check_output", side_effect=git), \
@@ -314,6 +316,10 @@ class GateTests(unittest.TestCase):
                         "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/BP_Caravan.uasset"):
             with self.subTest(outside=outside), self.assertRaises(ValueError):
                 check((outside,), records=(f"`{outside}` `{world[0]}`",))
+        # A symlink replaced by real bytes (status T) needs a record as well (GATE-PROV-03).
+        banner = "game/Content/RoadsOfJade/Art/T_Banner.uasset"
+        with self.assertRaisesRegex(ValueError, "names " + banner):
+            check((banner,), records=(), typechanged=(banner,))
         # Every PR needs provenance for its assets, packaged work and Blueprint drops included (GATE-PROV-01).
         running = dict(paused, project_state="running", active_gate="G03", resume_target=None,
                        eligible_issues=["MMO-G03-01"])

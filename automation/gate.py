@@ -340,7 +340,7 @@ def check_pull_request(event):
     policy = read_at(base, "governance/gates.json")
     registry = read_at(base, "governance/issues.json")
     paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", f"{base}...{head}"]).decode().split("\0")[:-1]
-    changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AM", "-z",
+    changed = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "--diff-filter=AMT", "-z",
                                        f"{base}...{head}"]).decode().split("\0")[:-1]
 
     def read_blob(path):
