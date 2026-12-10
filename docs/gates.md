@@ -6,7 +6,7 @@ The [gate policy](../governance/gates.json) on main controls which work packages
 |---|---|---|
 | Running | The first unfinished gate | At least one listed package in that gate |
 | Paused during a gate | None | An owner-authorized change to resume the suspended gate |
-| Paused after acceptance | None | An owner-authorized change to activate the immediate successor |
+| Paused after acceptance | None | Only when the owner chose a pause: an owner-authorized change to activate the immediate successor |
 | Completed | None | No further transitions |
 
 Pause G04 before acceptance and the policy records `suspended_gate: G04`. When the owner accepts G08 and pauses, the completed history includes G08 and `resume_target` points to G09. In both cases the work list is empty until a separate activation. The owner can also end the project after accepting a gate. G11 has no successor.

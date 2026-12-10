@@ -216,8 +216,12 @@ def validate_running_change(policy, proposal, evidence, owner):
         raise ValueError("Gate history requires an explicit acceptance of the active gate.")
     if proposal["project_state"] == "completed":
         return
+    if proposal["project_state"] == "running":
+        # Owner decision of 2026-12-10: an acceptance may start the next gate at once, so no pause follows.
+        # validate() has already required the immediate successor and at least one of its packages.
+        return
     if proposal["project_state"] != "paused" or proposal["suspended_gate"] is not None:
-        raise ValueError("Accept and activate in separate owner decisions.")
+        raise ValueError("An accepted gate leads to its running successor or to a pause before it.")
 
 
 def check_change(pr, paths, policy, registry, read_candidate, comments, allow_exception=False,

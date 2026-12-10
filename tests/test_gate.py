@@ -122,9 +122,10 @@ class GateTests(unittest.TestCase):
         check(g08, accepted)
         check(accepted, running(9))
         check(g08, inactive(g08, "completed", accepted=True))
+        check(g08, running(9))  # acceptance starts the successor at once (owner, 2026-12-10)
         check(running(11), inactive(running(11), "completed", accepted=True))
         for before, after in ((paused, running(5)), (g04, inactive(g04, "paused", target="G04")),
-                              (g04, inactive(g04, "completed")), (g08, running(9)),
+                              (g04, inactive(g04, "completed")), (g08, running(10)),
                               (g08, inactive(g08, "paused", suspended="G09", accepted=True)),
                               (inactive(g08, "completed", accepted=True), running(9))):
             with self.subTest(before=before, after=after), self.assertRaises(ValueError):
