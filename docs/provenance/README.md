@@ -4,7 +4,7 @@ Keep a public Markdown record here for each original game asset or related set o
 
 ## External material
 
-Before importing third-party code, models, textures, samples or fonts, add a proposed entry to [the source register](../../governance/source-policy.json) in a reviewable change. Each entry in `approved_external_sources` identifies the following:
+Before importing third-party code, models, textures, samples or fonts, add a proposed entry to [the source register](../../governance/source-policy.json) in a reviewable change. The owner approves that change with the comment `Exception <base SHA> <head SHA>` ([owner exception lane](../gates.md#owner-exception-lane-for-tooling)), in any project state. Each entry in `approved_external_sources` identifies the following:
 
 - The component, creator and canonical source URL.
 - The exact version or SHA-256 and the paths the approval covers.

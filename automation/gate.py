@@ -33,7 +33,8 @@ BLUEPRINT_MARKER = b"BlueprintGeneratedClass"
 LOGIC_MARKERS = (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData", b"StateTree",
                  b"InputMappingContext", b"InputAction", b"/Script/RoadsOfJade")
 # Owner exception lane: repository tooling outside the gate plan, admitted per revision by the owner's comment.
-EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py"} | DESIGN_FILES
+# The source register is in it so the owner can approve external art, sound and fonts in any project state.
+EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py", "governance/source-policy.json"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
 GAME_EXTENSIONS = {".uasset", ".umap", ".uproject", ".cpp", ".h", ".fbx", ".wav", ".ogg"}
 POLICY_FIELDS = {"schema_version", "project_state", "active_gate", "completed_gates", "suspended_gate",
@@ -280,7 +281,8 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
     allow_exception admits the design lane and the owner exception lane. Only the CI policy check
     passes it, so neither lane makes a PR eligible for the automatic paid review (automation/review.py).
     changed lists the added or modified paths, which need provenance records in every PR the CI check sees;
-    provenance returns the text of those records. Gameplay logic is classified over every changed path, deletions included.
+    provenance returns the text of those records. Gameplay logic is classified over every changed path,
+    deletions included.
     """
     proposal = read_candidate("governance/gates.json") if "governance/gates.json" in paths else policy
     validate(proposal)

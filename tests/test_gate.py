@@ -317,6 +317,11 @@ class GateTests(unittest.TestCase):
         for paths in (cart, (blueprint, skeleton), ("game/Content/RoadsOfJade/Data/DT_Prices.uasset",)):
             with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "provenance"):
                 check(paths, records=(), policy=running)
+        # The owner registers external material through the exception lane, also while paused (GATE-DESIGN-05).
+        register = ("governance/source-policy.json", "docs/provenance/record-0.md", "art-source/props/case.blend")
+        self.assertEqual(check(register, comment="Exception base head"), list(register))
+        with self.assertRaisesRegex(ValueError, "Exception base head"):
+            check(register)
         self.assertEqual(check(("docs/design/notes.md", ".claude/commands/content.md"), comment="Exception base head"),
                          ["docs/design/notes.md", ".claude/commands/content.md"])
         with self.assertRaisesRegex(ValueError, "Exception base head"):

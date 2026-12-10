@@ -31,7 +31,7 @@ Known limits: the provenance check matches paths, not meaning. A note that names
 
 ## Owner exception lane for tooling
 
-Some work belongs to no gate package and is no design work: the Claude Code working setup (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`). A PR that changes only these paths, optionally together with design-lane paths and `.gitignore`, passes `policy-check` in any project state when the owner comments `Exception <base SHA> <head SHA>` on it, with the PR's exact base and head revisions. Game code, governance files, automation, workflows and other docs stay outside the lane and follow the gate rules.
+Some work belongs to no gate package and is no design work: the Claude Code working setup (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`) and the source register `governance/source-policy.json`, so the owner can approve external art, sound and fonts in any project state. A PR that changes only these paths, optionally together with design-lane paths and `.gitignore`, passes `policy-check` in any project state when the owner comments `Exception <base SHA> <head SHA>` on it, with the PR's exact base and head revisions. Game code, the other governance files, automation, workflows and other docs stay outside the lane and follow the gate rules.
 
 The comment binds to one revision pair: after a new push, or when the base moves, the owner comments again. PR validation does not run on comments, so re-run the failed `policy-check` job or edit the PR description afterwards. Both lanes only satisfy the CI policy check. Neither makes a PR eligible for the automatic paid review (`automation/review.py` keeps the gate rules), so Codex reviews such PRs and a paid review stays a manual owner decision.
 
