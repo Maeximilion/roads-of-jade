@@ -48,8 +48,8 @@ REASONS = {
              "Never rewrite another session's or Codex's branch.",
     "bulk": "Blocked: --mirror, --all, --branches, --delete, --prune and deleting refspecs touch branches beyond "
             "the topic branch. Push one named branch.",
-    "refspec": "Blocked: this push names no branch and its destination cannot be established from the git "
-               "configuration (push.default=matching or a wildcard remote push mapping). Name the branch: "
+    "refspec": "Blocked: this push names no single branch. A wildcard refspec, push.default=matching or a "
+               "wildcard remote push mapping can update many branches, main included. Name the branch: "
                "git push origin <branch>.",
     "explicit": "Blocked: git configuration comes from GIT_CONFIG_* environment variables, which the guard cannot "
                 "read. Name source and destination explicitly: git push origin <branch>:<branch>.",
@@ -173,11 +173,24 @@ def last(values):
     return values[-1] if values else None
 
 
+def full_ref(name):
+    return name if name.startswith("refs/") else "refs/heads/" + name
+
+
 def mapped_destination(source, mappings):
-    """(destination, forced) a remote.<name>.push mapping gives an explicit source, or (None, False)."""
+    """(destination, forced) the first remote.<name>.push mapping that matches an explicit source gives,
+    or (None, False). A wildcard mapping such as refs/heads/*:refs/heads/x-* translates the name, as git does."""
+    source = full_ref(source)
     for mapping in mappings:
         src, _, dst = mapping.lstrip("+").partition(":")
-        if dst and src.removeprefix("refs/heads/") == source.removeprefix("refs/heads/") and "*" not in src:
+        if not dst:
+            continue
+        src = full_ref(src)
+        if "*" in src:
+            head, _, tail = src.partition("*")
+            if len(source) >= len(head) + len(tail) and source.startswith(head) and source.endswith(tail):
+                return dst.replace("*", source[len(head):len(source) - len(tail)], 1), mapping.startswith("+")
+        elif src == source:
             return dst, mapping.startswith("+")
     return None, False
 
@@ -248,6 +261,9 @@ def check_push(args, current, config=lambda key: [], explicit_only=False):
             force, refspec = True, refspec[1:]
         if refspec.startswith(":"):
             return REASONS["bulk"]
+        if "*" in refspec:
+            # A pattern refspec pushes every matching branch (git push docs), which can include main.
+            return REASONS["refspec"]
         destination = refspec.split(":", 1)[1] if ":" in refspec else refspec
         if destination in ("HEAD", "@"):
             destination = current() or ""

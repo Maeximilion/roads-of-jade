@@ -297,6 +297,25 @@ class CommandGuardTests(unittest.TestCase):
         with mock.patch.object(command_guard.subprocess, "run", return_value=detached):
             self.assertIsNone(command_guard.current_branch("."))
 
+    def test_wildcard_refspecs_are_refused(self):
+        self.assert_blocked(["git push origin 'refs/heads/*:refs/heads/*'", "git push origin refs/heads/*:refs/heads/*",
+                             "git push origin '+refs/heads/*:refs/heads/*'", "git push origin 'refs/heads/*'",
+                             "git push origin 'refs/heads/dev-claude/*:refs/heads/dev-claude/*'",
+                             "git push --repo=origin 'refs/heads/*:refs/heads/*'",
+                             "git push origin dev-claude/topic 'refs/heads/*:refs/heads/*'"], "refspec")
+
+    def test_wildcard_mappings_translate_explicit_sources(self):
+        self.assert_blocked(["git push origin in"], "main", config=config_of(
+            {"remote.origin.push": ["refs/heads/*:refs/heads/ma*"]}))
+        self.assert_blocked(["git push origin dev-claude/topic"], "force", config=config_of(
+            {"remote.origin.push": ["+refs/heads/*:refs/heads/*"]}))
+        self.assert_blocked(["git push --force-with-lease origin dev-claude/topic"], "lease", config=config_of(
+            {"remote.origin.push": ["refs/heads/dev-claude/*:refs/heads/dev-codex/*"]}))
+        self.assertIsNone(command_guard.verdict("git push origin dev-claude/topic", branch="dev-claude/topic",
+                                                config=config_of({"remote.origin.push": ["refs/heads/*:refs/heads/*"]})))
+        self.assertEqual(command_guard.mapped_destination("dev-claude/topic", ["refs/heads/other/*:refs/heads/x/*"]),
+                         (None, False))
+
     def test_forced_configured_mappings_count_as_force(self):
         self.assert_blocked(["git push", "git push origin"], "force", config=config_of(
             {"remote.origin.push": ["+refs/heads/dev-claude/topic:refs/heads/dev-codex/other"]}))
