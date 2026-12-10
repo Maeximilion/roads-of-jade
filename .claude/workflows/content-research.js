@@ -68,7 +68,8 @@ const results = await pipeline(
     if (!r) return null
     // Every cited claim is checked, whatever the planner said; a claim the checker skips, or every
     // claim when it returns nothing, is marked unverified explicitly (matched by id, not by wording).
-    const claims = (r.items || []).flatMap(i => (i.claims || []).map(c => ({ item: i.name, ...c }))).map((c, id) => ({ id, ...c }))
+    // Position and item name win over fields the agent adds, so every claim keeps a unique id.
+    const claims = (r.items || []).flatMap(i => (i.claims || []).map(c => ({ ...c, item: i.name }))).map((c, id) => ({ ...c, id }))
     if (!claims.length) return { key: d.key, research: r, verdicts: [] }
     const v = await agent(`${CONTEXT}\n\nYou are a skeptical fact checker. Try to refute each claim; open the cited source or find a better one. Give exactly one verdict per claim with its id.\n\nCLAIMS:\n${JSON.stringify(claims, null, 1)}`, { label: `verify:${d.key}`, phase: 'Verify', schema: VERDICTS })
     const given = v && Array.isArray(v.verdicts) ? v.verdicts : []
