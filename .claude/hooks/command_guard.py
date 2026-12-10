@@ -18,8 +18,11 @@ import sys
 
 OWN_BRANCH = re.compile(r"^(?:dev-claude/|claude/|ccr-)")
 HEREDOC = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
-PREFIX_WORDS = {"command", "exec", "nohup", "time", "sudo", "env", "builtin", "!", "{", "}", "then", "do",
-                "else", "if", "while", "until", "xargs", "&"}
+ARITHMETIC = re.compile(r"\$?\(\((?:[^()]|\([^()]*\))*\)\)")
+PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "if", "while", "until", "&"}
+# Commands that run another command after their own options and values (`env -i git push`).
+WRAPPERS = {"command", "exec", "nohup", "time", "sudo", "doas", "env", "builtin", "nice", "ionice", "timeout",
+            "stdbuf", "setsid", "taskset", "chrt", "xargs", "unbuffer"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env",
                           "--super-prefix"}
@@ -33,6 +36,7 @@ MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
 SHELL_COMMAND_FLAGS = {"-c", "-command", "-lc", "-ic"}
+CHECKED = {"git", "gh", "cd", "pushd", "set-location"} | HTTP_CLIENTS | SHELLS
 
 REASONS = {
     "merge": "Blocked: Claude Code does not merge in this repository. AGENTS.md authorizes Codex (on the owner's "
@@ -66,8 +70,10 @@ def strip_heredocs(text):
                 pending.pop(0)
             continue
         kept.append(line)
-        pending.extend(match.group(1) for match in HEREDOC.finditer(line))
-    return "\n".join(kept)
+        # A shift inside $((...)) is arithmetic, not a heredoc opener.
+        pending.extend(match.group(1) for match in HEREDOC.finditer(ARITHMETIC.sub(" ", line)))
+    # An opener without its terminator is no heredoc the guard can trust: check every line instead.
+    return text if pending else "\n".join(kept)
 
 
 def segments(command, shell="bash"):
@@ -95,7 +101,30 @@ def command_start(segment):
     index = 0
     while index < len(segment) and (segment[index] in PREFIX_WORDS or ASSIGNMENT.match(segment[index])):
         index += 1
+    if index < len(segment) and program(segment[index]) in WRAPPERS:
+        # Skip the wrapper's own options and values: the command it runs is the next one the guard checks.
+        for later in range(index + 1, len(segment)):
+            if program(segment[later]) in CHECKED:
+                return later
     return index
+
+
+def wrapper_options(prefix):
+    """`env -C dir` changes the directory and `env -S 'cmd'` runs a split string; return both."""
+    directory, split = None, None
+    if not any(program(token) == "env" for token in prefix):
+        return directory, split
+    for index, token in enumerate(prefix):
+        following = prefix[index + 1] if index + 1 < len(prefix) else None
+        if token in ("-C", "--chdir"):
+            directory = following
+        elif token.startswith("--chdir="):
+            directory = token.split("=", 1)[1]
+        elif token in ("-S", "--split-string"):
+            split = following
+        elif token.startswith("--split-string="):
+            split = token.split("=", 1)[1]
+    return directory, split
 
 
 def program(word):
@@ -262,6 +291,12 @@ def check_gh(args):
     while index < len(args):
         arg = args[index]
         name, _, inline = arg.partition("=")
+        if arg.startswith("-X") and len(arg) > 2:  # compact form: -XPUT
+            method, index = arg[2:].upper(), index + 1
+            continue
+        if arg[:2] in ("-f", "-F") and len(arg) > 2 and not arg.startswith("--"):  # compact form: -fkey=value
+            has_fields, index = True, index + 1
+            continue
         if arg.startswith("-") and (name in GH_API_OPTIONS_WITH_VALUE or arg in GH_API_OPTIONS_WITH_VALUE):
             value = inline if inline and arg.startswith("--") else (args[index + 1] if index + 1 < len(args) else "")
             if name in ("-X", "--method"):
@@ -284,6 +319,8 @@ def check_http(args):
         following = args[index + 1] if index + 1 < len(args) else ""
         if arg in ("-X", "--request") or lowered == "-method":
             method = following.upper()
+        elif arg.startswith("-X") and len(arg) > 2:  # compact form: -XPUT
+            method = arg[2:].upper()
         elif lowered.startswith("--request=") or lowered.startswith("--method="):
             method = arg.split("=", 1)[1].upper()
         elif lowered in ("-d", "--data", "--data-raw", "--data-binary", "--json", "-body", "--post-data"):
@@ -380,13 +417,19 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         if start >= len(segment):
             continue
         word, args = program(segment[start]), segment[start + 1:]
+        # When the wrapper runs no command the guard checks (env -S 'cmd'), read the wrapper's own options.
+        moved_to, split = wrapper_options(segment if word in WRAPPERS else segment[:start])
+        if split and depth < 3:
+            reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
+            if reason:
+                return reason
         if word in ("cd", "pushd", "set-location") and args:
             here = place(here, args[-1])
         elif word == "git":
             directory, overrides, subcommand, rest = git_subcommand(args)
             # Configuration injected through the environment cannot be resolved here.
             environment_config = any(token.split("=", 1)[0].startswith("GIT_CONFIG") for token in segment[:start])
-            where = place(here, directory)
+            where = place(place(here, moved_to), directory)
             if subcommand in ("switch", "checkout"):
                 moved = switched_branch(subcommand, rest)
                 if moved:
@@ -422,15 +465,26 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
 def main():
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-        tool = event.get("tool_name") or ""
-        command = (event.get("tool_input") or {}).get("command") or ""
-    except (UnicodeDecodeError, ValueError, AttributeError):
+        if not isinstance(event, dict):
+            raise ValueError("event is not an object")
+        tool, tool_input, cwd = event.get("tool_name") or "", event.get("tool_input") or {}, event.get("cwd")
+        if not isinstance(tool_input, dict):
+            raise ValueError("tool_input is not an object")
+        command = tool_input.get("command") or ""
+        if not isinstance(tool, str) or not isinstance(command, str) or not isinstance(cwd, (str, type(None))):
+            raise ValueError("unexpected field types")
+    except (UnicodeDecodeError, ValueError):
         print(REASONS["input"], file=sys.stderr)
         return 2
-    if tool.startswith("mcp__"):
-        reason = REASONS["merge"] if MERGE_TOOL.search(tool) else None
-    else:
-        reason = verdict(command, cwd=event.get("cwd"), shell="powershell" if tool == "PowerShell" else "bash")
+    try:
+        if tool.startswith("mcp__"):
+            reason = REASONS["merge"] if MERGE_TOOL.search(tool) else None
+        else:
+            reason = verdict(command, cwd=cwd, shell="powershell" if tool == "PowerShell" else "bash")
+    except Exception as error:  # a guard that cannot decide blocks
+        print(f"Blocked: the command guard failed ({error.__class__.__name__}). Simplify the command or report "
+              "the guard bug.", file=sys.stderr)
+        return 2
     if reason:
         print(reason, file=sys.stderr)
         return 2

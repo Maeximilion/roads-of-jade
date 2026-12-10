@@ -73,6 +73,14 @@ class GateSummaryTests(unittest.TestCase):
                 self.assertNotIn("G, 0", summary)
                 self.assertTrue(summary.startswith(("Gate state unreadable", "Gate", "Project")), summary)
 
+    def test_unhashable_issue_ids_do_not_hide_the_summary(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_governance(root, {"project_state": "running", "active_gate": "G03", "completed_gates": ["G02"],
+                                    "eligible_issues": ["MMO-G03-01"]},
+                             [{"id": ["bad"], "github_issue_number": 1}, {"id": "MMO-G03-01", "github_issue_number": 22}])
+            self.assertIn("MMO-G03-01 (#22)", session_start.gate_summary(root))
+
     def test_repository_policy_is_summarized(self):
         self.assertNotIn("unreadable", session_start.gate_summary(ROOT))
 
@@ -151,6 +159,12 @@ class SessionStartOutputTests(unittest.TestCase):
             helper.write_text('print("untrusted helper")\n', encoding="utf-8")
             with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
                 self.assertEqual(session_start.sync_main(work), "Main sync: trusted helper")
+            helper.write_text("import os, sys\nprint('' in sys.path or os.getcwd() in [os.path.abspath(p) for p in sys.path if p])\n",
+                              encoding="utf-8")
+            git("commit", "-am", "probe", cwd=work)
+            git("push", "origin", "HEAD:main", cwd=work)
+            with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
+                self.assertEqual(session_start.sync_main(work), "Main sync: False")
                 self.assertIn("not readable from origin/main", session_start.sync_main(base))
 
 
@@ -242,6 +256,20 @@ class CommandGuardTests(unittest.TestCase):
         with mock.patch.object(command_guard, "current_branch", return_value=None):
             self.assertEqual(command_guard.verdict("git push origin HEAD", config=no_config),
                              command_guard.REASONS["unresolved"])
+
+    def test_wrappers_compact_flags_and_arithmetic(self):
+        self.assert_blocked(["env -i git push origin main", "env -u HOME git push origin main",
+                             "sudo -u me git push origin main", "timeout 30 git push origin main",
+                             "nice -n 5 git push origin main", "env -S 'git push origin main'",
+                             "echo $((1<<n))\ngit push origin main", "x=$((1 << 2)); git push origin main",
+                             "cat <<EOF\ngit push origin main"], "main")
+        self.assert_blocked(["curl -XPUT https://api.github.com/repos/o/r/pulls/12/merge",
+                             "gh api -XPUT repos/o/r/pulls/12/merge", "gh api repos/o/r/pulls/12/merge -fmerge_method=squash"],
+                            "merge")
+        for command in ("env FOO=1 python -m unittest", "timeout 5 git status",
+                        "cd /a && git switch main && env -C /b git push origin HEAD"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
     def test_detached_head_is_not_a_branch(self):
         detached = subprocess.CompletedProcess([], 0, stdout="HEAD\n", stderr="")
@@ -356,6 +384,11 @@ class CommandGuardTests(unittest.TestCase):
         self.assertEqual(run({"tool_name": "mcp__github__get_pull_request", "tool_input": {}}).returncode, 0)
         windows = run({"tool_name": "PowerShell", "tool_input": {"command": "git -C C:\\work\\roads-of-jade push origin HEAD"}})
         self.assertEqual(windows.returncode, 2)
+        for malformed in ({"tool_name": "Bash", "tool_input": {"command": ["git", "push"]}},
+                          {"tool_name": 7, "tool_input": {"command": "git status"}},
+                          {"tool_name": "Bash", "tool_input": ["git status"]}, ["not", "an", "object"]):
+            with self.subTest(malformed=malformed):
+                self.assertEqual(run(malformed).returncode, 2)
 
 
 if __name__ == "__main__":

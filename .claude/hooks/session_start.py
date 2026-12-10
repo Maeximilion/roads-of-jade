@@ -39,7 +39,7 @@ def gate_summary(root):
     state = policy.get("project_state")
     if state == "running":
         issues = registry.get("issues") if isinstance(registry.get("issues"), list) else []
-        titles = {issue.get("id"): issue for issue in issues if isinstance(issue, dict)}
+        titles = {issue["id"]: issue for issue in issues if isinstance(issue, dict) and isinstance(issue.get("id"), str)}
         eligible = []
         for package in names(policy.get("eligible_issues")):
             issue = titles.get(package, {})
@@ -64,7 +64,8 @@ def sync_main(root):
     # Never wait for a credential prompt: the hook has no terminal and a hung fetch would hide every line.
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
     try:
-        result = subprocess.run([sys.executable, "-"], input=helper, cwd=root, capture_output=True, text=True,
+        # -I (isolated mode) keeps the working tree and PYTHON* variables off the import path.
+        result = subprocess.run([sys.executable, "-I", "-"], input=helper, cwd=root, capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=SYNC_TIMEOUT_SECONDS, env=env)
     except Exception as error:  # a hook must report, never crash
         return f"Main sync did not run ({error.__class__.__name__})."
