@@ -104,7 +104,12 @@ class GateSummaryTests(unittest.TestCase):
                 {"project_state": "running", "active_gate": "G03", "completed_gates": ["G02"],
                  "eligible_issues": ["MMO-G03-01"]}), encoding="utf-8")
             summary = session_start.gate_summary(work)
+            # A local branch named origin/main (a fork PR's head, for example) must not shadow the remote ref.
+            git("commit", "-am", "forged", cwd=work)
+            git("branch", "origin/main", cwd=work)
+            shadowed = session_start.gate_summary(work)
         self.assertTrue(summary.startswith("Project paused (origin/main)"), summary)
+        self.assertTrue(shadowed.startswith("Project paused (origin/main)"), shadowed)
 
     def test_repository_policy_is_summarized(self):
         self.assertNotIn("unreadable", session_start.gate_summary(ROOT))
@@ -201,6 +206,11 @@ class SessionStartOutputTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
                 self.assertEqual(session_start.sync_main(work), "Main sync: False")
                 self.assertIn("not readable from origin/main", session_start.sync_main(base))
+            helper.write_text('print("untrusted helper")\n', encoding="utf-8")
+            git("commit", "-am", "forged", cwd=work)
+            git("branch", "origin/main", cwd=work)
+            with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}):
+                self.assertEqual(session_start.sync_main(work), "Main sync: False")
 
 
 class SessionStartOrderTests(unittest.TestCase):

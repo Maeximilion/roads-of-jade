@@ -30,7 +30,8 @@ def names(value):
 def committed(root, path):
     """The file as committed on origin/main, the revision that authorizes work, or None."""
     try:
-        result = subprocess.run(["git", "show", f"origin/main:{path}"], cwd=root, capture_output=True, text=True,
+        # The full ref: a local branch or tag named origin/main would otherwise shadow the remote one.
+        result = subprocess.run(["git", "show", f"refs/remotes/origin/main:{path}"], cwd=root, capture_output=True, text=True,
                                 encoding="utf-8", errors="strict", timeout=10)
     except Exception:  # missing git, timeout or undecodable bytes
         return None
@@ -101,7 +102,7 @@ def sync_main(root):
 
 def trusted_helper(root):
     try:
-        result = subprocess.run(["git", "show", "origin/main:automation/sync_main.py"], cwd=root,
+        result = subprocess.run(["git", "show", "refs/remotes/origin/main:automation/sync_main.py"], cwd=root,
                                 capture_output=True, text=True, encoding="utf-8", errors="strict", timeout=10)
     except Exception:  # missing git, timeout or undecodable bytes: no trusted helper
         return None
