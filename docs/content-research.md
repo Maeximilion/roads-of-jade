@@ -1,0 +1,1579 @@
+# Content and live-operations research
+
+Status: research proposal from 2026-12-10, not an accepted design. The owner decides scope. The shop remains a later product decision. Any package change needs the governance procedure in docs/gates.md. All items below are options, not commitments.
+
+Evidence: sources [1]-[19] and [34]-[64] were cross-checked; [20]-[33] and [65]-[84] were not. [85]-[87] and [89] come from review notes and partly rest on search excerpts only. [88] is unchecked. Sources are cited as [N]. GitHub issues are cited as "Issue #N (package ID)". Owner questions in section 13 are F1 to F27. "Information not found" marks facts absent from the repository and research.
+
+## Owner decisions so far
+
+Recorded from the owner's answers in chat on 2026-12-10. Everything else in this document is an option until the owner decides it.
+
+1. **Lifeskills for every character, no fourth job.** Gathering and processing are lifeskills any character can practise. Trader, Hunter and Thief stay the only jobs, because the game revolves around the Jade Road; a smith or similar job is rejected.
+2. **Lifeskills grant main character XP** as well as lifeskill XP.
+3. **Lifeskills are job-neutral:** each one is useful to Trader, Hunter and Thief, for example papermaking and inkmaking for the Thief's intelligence scrolls.
+4. **At most two masteries are active at a time;** every lifeskill can be learned.
+5. **Lifeskill names** follow the crafts of the Silk Road era, as translated terms rather than Chinese names (for example Cartwright, Papermaker, Jade Carver). The era itself is still open (F4).
+6. **Quality over the cheapest route** in every design choice.
+7. **Quality bar:** the game is not and will not become generic generated content; bugs and map glitches are prevented; a stuck character can return to a nearby safe point; sound design is held to the highest bar (recorded as hard rule 7 in `CLAUDE.md`).
+8. **Working mode:** one topic at a time. The next topics in order are estates, housing, fortresses, then quality and unstuck. No pop-up questions until the owner asks for them again.
+
+## 0. Summary
+
+Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].
+
+Top recommendations:
+
+1. Monetization charter no later than MMO-G07-01 (Issue #50): sell only cosmetics and convenience with no effect in PvP areas. Drop the repo phrase "bounded combat advantage" from the shop.
+2. One data-driven, server-side event toolkit instead of one-off events. Event currency and tickets come only from play. Skins are purchasable at fixed prices. Draws use earned currency only, with a pity counter. Nothing purchasable leads into event currency, festival marks or tickets.
+3. Weekly job boards in Huayin, Huazhou and Chang'an, one track per job, plus tracks for explorers and for characters without a job. Add NPC substitutes and a login calendar that never expires.
+4. Three separate skin tiers (shop, event, achievement) and a cosmetic safety spec: silhouette, job readability, no camouflage. Pack-animal cosmetics reveal neither species nor load size.
+5. Write foundations into existing packages now: appearance separate from equipment (MMO-G03-02), account ledger (MMO-G04-01/02), conditional event loot rows (MMO-G03-04), job boards and event framework in G07, a micro-event in the G08 playtest. The minimum core (PROPOSED-G03-a, G04-a, G07-a, G07-c, G08-a) costs about 92 to 182 h. Four owner questions are open before G03.
+
+## 1. First principles
+
+### (a) Why players stay
+
+1. Progress without level pressure: reputation with the Grain Office Huayin, Market Guild Huazhou and Court Merchants Chang'an; titles, trade licenses; a bestiary of seven encounter types including the named unique Ershu of Millet Slope (Issue #24 (MMO-G03-03)).
+2. Identity and display: skins, pennants on the lead animal, titles.
+3. Collecting: sets, bestiary, and a route book covering the six directed runs between the three cities (main road, detours, weather variants).
+4. Social play: escorts, group caravans, community goals, later guild fortresses (Issue #68 (MMO-G09-05)).
+5. Rituals: short, plannable tasks. A study of 178 players found daily rewards motivate, cause fear of missing out and feel like obligation at once [20].
+6. Novelty: events and patches on a clear rhythm.
+7. Fairness and autonomy: pausing costs nothing, paying wins nothing.
+
+### (b) Fixed constraints
+
+- Mini team: 490 to 882 h to G08 (612.5 to 1,102.5 h with 25 % buffer). G09 to G11 are funded separately. Events must be mostly data and art, not new code.
+- F2P, explicitly no pay-to-win, pay-to-skip allowed (chat of 2026-12-10). The repo says instead "convenience pets and a bounded combat advantage" and "The shop belongs to a later product decision".
+- Open-world PvP with thieves: cargo, karma and possible item loss depend on player encounters. Paid time, speed, vision or durability is direct power here.
+- Server authority over vision, combat and cargo ownership; events, rewards and cosmetic ownership must be server-side too.
+- Pack train without carriages: "The train travels the map with pack animals, no carriages." Horse is faster, camel carries more, larger loads need visibly more baggage (Issue #37 (MMO-G05-02)).
+- EU audience (EN, DE, PL); every event package needs localization.
+- Law: gambling, youth protection (USK/PEGI), EU consumer law (section 7).
+- Provenance: assets must be original or have documented rights (docs/provenance).
+- Tech: game/RoadsOfJade.uproject sets "DisableEnginePluginsByDefault": true and enables only OnlineSubsystemUtils. docs/zone-network-probe.md fixes UE 5.8.4.
+- Open facts, all "information not found": setting epoch (Issue #68 (MMO-G09-05) names a Tang-leaning draft); target age rating; operator company and platform; live-ops capacity in hours per year; which level model applies. docs/game.md (60/80/100/120) conflicts with Issue #50 (MMO-G07-01) and Issue #68 (MMO-G09-05) (China 80, Europe 100, then 110/120) (F26). The "2,080 h to 80" target in Issue #52 (MMO-G07-03) belongs to the newer model.
+
+### (c) Design principles
+
+1. Core loop first: every task is a by-product of transport, escort, robbery or exploration.
+2. No purchase changes who wins: no stats, speed, discovery, durability, load capacity, loss rules or level in PvP areas.
+3. No real-money bridge into randomness: random things are never sold; sold things have fixed content and price. Nothing purchasable leads into event currency, festival marks, tickets or draws.
+4. Week over day: the weekly board carries. Daily tasks are optional and short (under 10 min each, 15 to 20 min total).
+5. No streak loss: the login calendar never expires. Daily and weekly tasks are banked (3 days / 2 weeks), beyond that not made up. PEGI treatment is open (section 7).
+6. Everything returns: event cosmetics get a later route via recurrence or archive.
+7. Everyone participates: merchant, hunter, thief, explorer and jobless characters (levels 1-29) each have a route in every event, plus an NPC variant for small server populations.
+8. PvP never forced: event goals never push jobless characters into PK-capable situations (Issue #40 (MMO-G05-05)). Merchant event cargo carries normal job risk; others get an equivalent variant in the guard belt or with NPC escort.
+9. One big event at a time, at most two time-limited activities, with quiet gaps for patches.
+10. Configuration over code: calendar, prices and drops are server data, with a kill switch per reward source.
+11. Transparency: caps, odds and real-money prices are visible in the UI.
+12. Respectful culture:
+    - Memorial days are not parties.
+    - Decide the epoch before activating MMO-G03-05 (Issue #26).
+    - The Smithsonian calls the reading of Nowruz in Sogdian art speculative [31]. No Zoroastrian rites in casual gameplay.
+    - The Dragon Boat Festival commemorates Qu Yuan; keep the tone respectful.
+    - The "Year Beast" (Nian motif) origin is unverified; check its age against the epoch before any lore.
+    - Polish customs such as Wigilia only after native-speaker review.
+    - Chrysanthemum wine is alcohol: item flavor only, mind the age rating.
+    - Culture and native-speaker review before each lore text (PROPOSED-G09-a).
+
+## 2. Topic map
+
+| Category | What | Fits RoJ because | Effort | Package / hours | Earliest gate |
+|---|---|---|---|---|---|
+| Event toolkit | Event currency, cap, vendor, quest template, decor layer, boss reskin, calendar | Turns each festival into data plus art | L | PROPOSED-G07-c, 32-64 h | G07; mini-test G08 (PROPOSED-G08-a, 16-30 h) |
+| Seasonal festivals | Year 1: 3-4 events; full build from year 2-3: 3 flagships and 4-6 small | Silk Road festivals fit the setting | small M, flagship L | Calendar PROPOSED-G09-a (8-16 h); each event own estimate (year 1: 240-840 h) | first real event after G08 |
+| Login calendar | 28 cells per round, one per login day, no month end, no expiry | Black Desert style without penalty | S | within PROPOSED-G07-a | G07, testable in G08 |
+| Job boards | Daily/weekly tasks, ledger goal; tracks per job, explorer, jobless | Uses cargo, escort, robbery from G05 | M | PROPOSED-G07-a, 24-48 h | G07 |
+| Reputation and factions | Grain Office, Market Guild, Court Merchants, Hunter Lodge, Underworld | Horizontal endgame without power | M | Rep values in PROPOSED-G07-a; rank system unpackaged | Values G07; ranks after G08 |
+| Codex, collections, titles | Silk Road compendium, bestiary, route book | Cheap content from existing assets | M | PROPOSED-G07-b, 16-32 h | G07 |
+| Season pass | 8-12 weeks, free track complete, paid track cosmetic only, no expiry | Regular rhythm | L | unpackaged | from G10 |
+| Skins | Clothing, weapon looks, mounts, pack-animal cosmetics, pennants, pets, emotes | Pack train is visible on every route | XL (ongoing) | Rules PROPOSED-G03-a (8-16 h), parity test in MMO-G06-03; pipeline PROPOSED-G09-b (24-48 h) | Rules G03/G06, production after G08 |
+| Dye system | 2-3 mask channels, curated palettes | Variety from few meshes | M | in PROPOSED-G09-b | G09 |
+| Character editor | Face, hair, colors, later barber | Base for every skin | M-L | Data fields PROPOSED-G03-a; editor unpackaged | Fields G03, editor after G08 |
+| UI foundation and polish | Style guide, HUD, later wardrobe, board, event panel | Owner wants perfect UI | M | PROPOSED-G03-b (16-32 h), PROPOSED-G08-b (20-40 h) | G03, G08 |
+| Account ledger and wardrobe | Account entitlements, wardrobe, multi-currency ledger | Base for events, collections, shop | M | PROPOSED-G04-a, 12-24 h | G04 |
+| Shop | Cosmetics and convenience, visible real-money prices | F2P funding | L | PROPOSED-G10-a/b, 136-272 h | G10 |
+| Supporter pack | Cosmetics only, founder title, pennant | Would bridge G08-G09 funding, not sellable before legal review | S | decision in PROPOSED-G10-a | after MMO-G10-04 (Issue #74) |
+| Living cities | Daily routines, crowds, animals, barks, soundscape, roadside wildlife | Owner wants a living world | L | PROPOSED-G06-a, 48-96 h | G06 |
+| Villages and waystations | Farm hamlet near Huayin, post station, ferry or ford, teahouse on the Huayin-Huazhou road | Owner wish; not in the brief | M-L | unpackaged | after owner decision (F27); build after G08 |
+| Dynamic road events | Festival convoys, bandit camps, storm and flood closures | NPC caravans and raiders exist | M | unpackaged (timetables as data in MMO-G05-02) | after G08 |
+| Life skills | Farming, cooking, gathering, crafting | Produce stealable cargo | L | unpackaged | after G08 |
+| Bosses and dungeons | Regional unique boss, event reskins, event zone vs dungeon | Encounter tiers already defined | L | Boss in MMO-G07-05; comparison PROPOSED-G09-c (60-120 h) | G07; dungeon G09 at earliest |
+| PvP formats | Caravan war (opt-in), power-capped arenas | Natural form for merchant-hunter-thief | XL | unpackaged | after G08, full from G09 |
+| Guild fortress and siege, Issue #68 (MMO-G09-05) | Three fort tiers, siege windows, raidable supply caravans, guild chest | Already drafted in repo | XL | content limits in MMO-G09-05; build unpackaged | after G08, needs a guild system |
+| Main camp assault, Issue #68 | Hunters trigger an attack on the thieves' regional camp after two independent proofs | Gives hunter-thief conflict a goal | L | unpackaged | after first fort test |
+| King election, Issue #68, idea store | One king per playable origin, elected from top 10 or 25 | Social endgame | L | unpackaged | idea store, no mandate |
+| Minigames | Dragon boat, lantern riddles, board games, tea, music | Social goals in town | M | unpackaged | after G08 |
+| Story chapters | Short chapters per city, thread to Jade Gate | Reasons to visit NPCs | L | unpackaged; no quest/narrative package | after G08 |
+| Challenge mode | Weekly "Silk Road Run" with modifiers, leaderboard per Issue #53 (MMO-G07-04) | Recombines existing systems | M | unpackaged | after G08 |
+| Reset seasons | Leagues on time-limited servers | Veteran appeal | L | unpackaged | after G11 |
+| Photo mode, mentors | Camera, poses; mentor-apprentice pairs | Marketing and onboarding | M | unpackaged | after G08 |
+
+Packages up to G08 in this table total 192 to 382 h (section 12). "Unpackaged" items are in no total and need their own estimate.
+
+## 3. Events
+
+### Event toolkit (PROPOSED-G07-c)
+
+1. Calendar row: ID, UTC start/end, rule (lunar, solar, computed Easter), region, feature flag, kill switch. Lunar dates come from a library or table.
+2. One event currency per event: earn-only, account-bound, non-tradable. At event end it converts 1:1 into festival marks, never into coins or premium currency. Precedents:
+   - ESO formerly gave 1-3 tickets per day, max 12 held [1].
+   - Since 2026-03-09 [86] tickets are replaced by uncapped Trade Bars [2], at 1 ticket = 100 bars [85].
+   - LOTRO uses festival tokens for cosmetics, housing items, pets and mounts [4].
+3. Quest template: 3-5 goal types (deliver, escort, intercept, collect, visit). One quest per job, one for explorers, one "No job (level 1-29)" track. ESO's 2025 Jester's Festival had 7 daily quests at 3 tickets per day [3].
+4. Exchange vendor in each city with stock from a data table.
+5. Decor layer: lanterns and banners as runtime-switchable data layers [74].
+6. Event encounter: a reskin of an existing rig within encounter tiers. LOTRO also awards festival tokens in seasonal instances [5]. Albion's 2026 Keeper Uprising (4 Jul to 31 Aug) added missions, enemies and cosmetic rewards [15].
+7. Cosmetic set of 2-4 pieces.
+8. Road modifier: weather or cargo variant, symmetric for all jobs.
+9. Text keys for EN, DE, PL and a telemetry tag.
+
+Minimum level: decor, login calendar and city activities from level 1, event quests from level 10, job tracks from level 30. Level 10 is a proposal that depends on the onboarding curve in MMO-G07-02/03 (information not found).
+
+Budget rule: each event brings at most one new mesh set and one new boss behavior; everything else is recolor, decor or data.
+
+### Year 1 calendar (proposal)
+
+Three fixed events plus one optional; no overlaps, none in February. Hours assume a finished toolkit (PROPOSED-G07-c) and cosmetics pipeline (PROPOSED-G09-b). L is roughly 160-480 h (1-3 months at 40 h per week).
+
+| Period | Event | Size / effort | Western occasion | Skin set (2-4 pieces) |
+|---|---|---|---|---|
+| Mar/Apr, 1-2 weeks around Easter (2027: 28 Mar, 2028: 16 Apr [30]) | Spring Outing | small, M (40-120 h) | Easter, Smigus-dyngus | painted eggs as saddle ornament, peach-blossom robe, water-bowl emote |
+| Sep/Oct, 2-3 weeks around Mid-Autumn (2027: 15 Sep [28]; 2028: 3 Oct, provisional per source [29]) | Harvest Moon (flagship, builds on G08 micro-event) | L (about 160-480 h) | Thanksgiving, Dozynki | harvest straw hat, mooncake saddlebags, rabbit lantern backpiece, grain-ear bells for lead animal |
+| Dec, 6 Dec to 1 Jan (Dongzhi 2027: 22 Dec [28]; 2028: 21 Dec, provisional [29]) | Midwinter Market (small, no guild caravan) | M (40-120 h) | Mikolajki, Christmas, Wigilia, New Year's Eve | fur-trimmed coat, star lantern backpiece, snow saddle cloth, fireworks emote (epoch caveat) |
+| optional: late Oct, 1 week to 31 Oct | Lantern Night | M (40-120 h) | Halloween (avoid All Saints/Zaduszki, 1-2 Nov) | paper masks, ghost lantern, ghost-fox pet |
+
+Year 1 hours: 2 x M + 1 x L = 240-720 h; with Lantern Night 280-840 h; operations and bug fixing come on top (section 10). The whole plan to G08 is 490-882 h. Live-ops capacity is unknown (information not found), so realistically the flagship at the low end plus two small events.
+
+Valentine's Day and Spring Festival come from year 2; their sets are prepared in the idea store.
+
+Naming under option F5-A: Christmas becomes Midwinter Market, Halloween Lantern Night, Easter Spring Outing, Valentine's Day "Letters and Silk" or Weaver Girl Night. Under F5-B the same sets carry their original names as out-of-world events.
+
+### Idea store (full build from year 2-3)
+
+| Month | Event | Western occasion | In-world theme | Core mechanic | Skin set |
+|---|---|---|---|---|---|
+| Jan/Feb | Spring Festival with Lantern Festival finale (flagship 1). 2027: 6-20 Feb [28]; 2028: 26 Jan-9 Feb, provisional [29] | New Year, New Year's Eve aftermath | Year change in the three cities | Gift cargo to all cities, lantern riddle trail | lantern saddle cloth, red saddlebags, fireworks backpiece (epoch caveat) |
+| Feb | "Letters and Silk" (small) | Valentine's 14 Feb (2027 overlaps Spring Festival) | Custom of foreign merchants | Timed delivery of sealed letters | pair silk ribbon for any two players, seal emote (shares set with Qixi) |
+| Feb (optional) | Mask Market | Carnival, Tlusty czwartek (2027: 4 Feb, computed, unchecked) | Jugglers in Huazhou | Masks only in the town square, pastry delivery run | juggler mask (square only), bell harness |
+| Mar/Apr | Spring Outing (Shangsi/Easter). Easter 2027: 28 Mar, 2028: 16 Apr [30] | Easter, Smigus-dyngus | River purification, spring outing [33] | Egg hunt on safe roads, water-splash day without PvP | painted eggs, peach-blossom robe, splash emote |
+| Apr | Qingming, quiet. 2027: 5 Apr [28]; 2028: 4 Apr, provisional [29] | - | Ancestor remembrance | Short ritual quest, no monetization | none (memorial day) |
+| Mar (later) | Fair in the Foreigners' Quarter (Nowruz, 21 Mar) [32] | - | Sogdian merchants at Jade Gate [31]; Nowruz reading speculative per source | Rare imports, thief interest, escort bonus | Sogdian merchant cap, carpet saddle cloth, glass lantern |
+| May/Jun | River Regatta (Dragon Boat). 2027: 9 Jun [28]; 2028: 28 May, provisional [29] | Midsummer, Sobotki (unchecked) | Rice dumplings, amulets, respectful remembrance of Qu Yuan | Zongzi express in heat and flood, team regatta without PvP | dragon-head pennant, herb amulet pouch, reed hat |
+| Aug | Weaver Girl Night (Qixi). 2027: 8 Aug [28]; 2028: 26 Aug, provisional [29] | Reuses Valentine set | Love festival | Cooperative crafting for two players | pair silk ribbon, magpie-bridge pennant |
+| Aug/Sep | Ghost Festival, quiet. 2027: 16 Aug [28]; 2028: 3 Sep, provisional [29] | - | Remembrance | Lanterns on the river, no humor about the dead | none (memorial day) |
+| Sep/Oct | Harvest Moon (flagship 2). Mid-Autumn 2027: 15 Sep [28]; 2028: 3 Oct, provisional [29] | Thanksgiving, Dozynki | Granary of Huayin | Grain and mooncake caravan to Chang'an, community progress bar | straw hat, mooncake saddlebags, rabbit lantern, grain-ear bells |
+| Oct | Summit Run (Double Ninth). 2027: 8 Oct [28]; 2028: 26 Oct, provisional [29] | - | Honoring elders | Lookout quest, bonus for mentor pairs | chrysanthemum pin, hiking staff backpiece (wine as item flavor only) |
+| Late Oct | Autumn Ghost Season, "Lantern Night" | Halloween 31 Oct (avoid 1-2 Nov) | Night fog | Night caravan in fog, ghost encounter | paper masks, ghost lantern, ghost-fox pet |
+| Dec | Midwinter Market (flagship 3). Dongzhi 2027: 22 Dec [28]; 2028: 21 Dec, provisional [29] | Mikolajki 6 Dec, Christmas, Wigilia 24 Dec, New Year's Eve | Hospitality of the Silk Road | "A place for the traveler", gift caravan as group variant (guild variant needs a guild system, Issue #68 (MMO-G09-05), later), year-end fireworks | fur coat, star lantern, snow saddle cloth, fireworks emote (epoch caveat) |
+| various | Other occasions (optional, unchecked) | Walpurgis 30 Apr; Orthodox Easter 2 May 2027 and 16 Apr 2028 [30]; Midsummer/Sobotki 21-24 Jun; St. Martin 11 Nov; Andrzejki 29 Nov | Spring fire on a hill near Huayin; lantern procession in Huazhou; wax-pouring riddle at Chang'an fountain; Orthodox Easter only with the Rus region | one small ritual or delivery quest each | at most 1-2 pieces, mostly recolors |
+
+February rule: at most two of three events (Spring Festival, "Letters and Silk", Mask Market) per year. In 2027 "Letters and Silk" could be part of Spring Festival.
+
+Epoch (per research, details unchecked): Lantern Festival prominent in Sui and Tang; Mid-Autumn grows large in Tang to Song; fireworks in the modern sense are more Tang to Song. The epoch is undecided (information not found); Issue #68 names a Tang-leaning draft. Which props fit can only be said after F4 (before MMO-G03-05).
+
+### Event concepts (short)
+
+Event cargo rule: event cargo is normal job cargo with normal risk, only for characters with the Trader job. Everyone else gets a guard-belt variant (Issue #40 (MMO-G05-05)) or an NPC-escort variant for equal event points.
+
+| Event | Concept | PvP context | No-job track (level 1-29) |
+|---|---|---|---|
+| Spring Festival | Merchants deliver gift cargo (sweets, paper, cloth) to every city before New Year. Hunters escort. Thieves play a "festival bandit" mode against NPC targets without item loss. Finale: lantern-riddle trail through all three cities. Red envelopes have fixed content, no pay-for-chance. Boss: a "Year Beast" unique near Huayin (origin unchecked). | Gift cargo is normal job cargo for merchants. Bandit mode is NPC-only. Riddle trail is in cities. | Hang lanterns in the guard belt; gift variant with NPC escort |
+| Harvest Moon | Granary of Huayin, grain and mooncake caravan to Chang'an. Full-moon weather modifier with equal vision for all, plus a server-wide progress bar unlocking city decor. Community goals reward all players, as in Maykoko Fest [17]. Threshold scales with active players. | Caravan is normal job cargo and can be intercepted. Modifier symmetric. Guard-belt deliveries count equally. | Harvest the fields near Huayin, deliver in the guard belt |
+| Midwinter | Rest at waystations; hosts and visitors share rewards. Player gifts only as free cosmetic cloth. No Santa, no reindeer. Gift caravan as group variant; guild variant needs a guild system. | Protection window on 24 Dec (below). Otherwise event cargo rule. | Host a waystation in the guard belt |
+| Lantern Night | Fog and night as mechanic, using G06 fairness work. Hunters carry lanterns as escort. Ghost encounters at all tiers. Later a small haunted-inn dungeon (after PROPOSED-G09-c). | Fog/night modifier symmetric; parity test of Issue #45 (MMO-G06-03) applies. Night caravan is normal job cargo. | Collect ghost lanterns in the guard belt |
+| River Regatta | Rowing can wait; start with the Zongzi express with weather modifier and NPC ambushes. Respectful tone for Qu Yuan. | Zongzi express is normal job cargo. Team regatta has no PvP. | Collect herb amulets, hand in in town |
+| Spring Outing | Egg hunt on safe roads, water-splash day in cities. | Safe roads and guard belt only, no PvP. | The egg hunt itself |
+| Small events ("Letters and Silk", Mask Market, Summit Run) | Each M (40-120 h), cosmetics only plus a delivery chain on Huayin-Huazhou. Masks apply only in Huazhou's town square and never hide names outside. Summit Run gives a mentor-pair bonus. | Sealed letters are normal job cargo for merchants; otherwise guard-belt variant. | Errands in the guard belt, lookout near Huayin |
+
+Protection window on 24 Dec (proposal):
+- Server-wide from 24 Dec 15:00 UTC to 25 Dec 03:00 UTC; nobody can receive a PK flag.
+- Thieves get NPC targets (festival bandit mode) with equal scoring for tasks and event currency, so income does not vanish.
+- Recovery periods for already stolen goods (Issue #39 (MMO-G05-04)) keep running.
+- Under F16-A the same rules apply on Qingming and at the Ghost Festival.
+
+### Currency, caps, tickets and draws
+
+1. Daily cap and reachability: a daily cap on event currency; the whole catalog is reachable with about 60-70 % of event days (design proposal, not from the repo). No holding cap that expires earned currency. Leftovers convert 1:1 into festival marks at the end.
+2. Tickets only by play: bought at a fixed price with event currency. Never purchasable, never from premium currency, a paid skip, trade or gift.
+3. Draws:
+   - No casino look: no wheels, reels or "jackpot". Name such as "collection draw" or "lantern ticket".
+   - Odds published, pity counter shown, duplicates become festival marks.
+   - Every draw skin is also directly available for event currency or festival marks.
+   - Lost Ark's 2026 Korean service fed a capsule machine with tokens from in-game missions [16].
+4. Event drops are exempt from PvP item loss (event currency in inventory). Event cargo on a pack animal follows the event cargo rule.
+5. Recurrence: each festival returns yearly with 2-4 new skins. Older skins are in the festival archive at a higher festival-mark price or as a new color variant.
+6. Precedents: FFXIV rotates rewards yearly and sells old ones in its online store [8]; GW2 brought exactly one prior-year item to the festival vendor in 2019, other returns appeared in the Gem Store [9]; OSRS re-offers earlier rewards [10][11].
+7. Achievement skins never return and are never purchasable.
+
+### Currencies at a glance
+
+| Name | How earned | Purchasable? | Spent on | Lifecycle |
+|---|---|---|---|---|
+| Coins (name open, proposal "Wu Zhu", Issue #36 (MMO-G05-01)) | Trade, tasks, loot | no (no gold swap before G09 data, F14) | Goods, animals, repair, scrolls, services | permanent |
+| Event currency (own name per event, e.g. lantern token) | Event tasks, event drops, daily cap | no | Event vendor (skins at fixed price), tickets | 1:1 into festival marks at event end, never coins or premium |
+| Festival marks (replace marks, cosmetic and skin fragments) | Login milestones (day 7, 14, 28), ledger goal, draw duplicates, conversion of event currency and tickets | no | Festival archive vendor, cosmetic collections | permanent, no holding cap |
+| Tickets (draw entries) | Exchange of event currency at fixed price | no | Collection draw with odds and pity counter | unused tickets convert at purchase price into festival marks at event end |
+| Reputation (progress value) | Tasks, events | no | Unlocks ranks (cosmetics, titles, task variety) | permanent, no decay |
+| Pass points (progress value) | Tasks during a season | no; paid track unlocks only a cosmetic row, no points | Season pass tiers | pass stays reachable |
+| Premium currency (only under F12-A) | - | yes, real money | Shop cosmetics and convenience only | permanent; never converted into another currency |
+
+## 4. Recurring tasks
+
+### Login calendar
+
+Counts login days, no month end, never expires. A round has 28 cells, each login day fills the next, then a new round starts. Nothing is missed or made up. Milestones at login day 7, 14 and 28 give festival marks.
+
+Why:
+- Black Desert wrote in December 2026 "Unclaimed rewards due to missed logins during the event cannot be recovered" [12]; its Easter 2025 login event rewarded up to 21 days [13]. This loss is what the owner wants to avoid.
+- Since June 2026 PEGI rates rewards for regular return as PEGI 7; if missing costs rewards or status, PEGI 12 [50][51].
+- GW2 replaced login rewards with the optional Wizard's Vault on 2023-08-22 [21][22].
+
+### Daily, weekly and ledger rhythm
+
+| Level | Offer | Active at once | Time | Fully rewarded (cap) | Bank | Cap applies to |
+|---|---|---|---|---|---|---|
+| Daily | 3 tasks from your track pool (job, explorer or jobless), done in passing | 3 | under 10 min each, 15-20 min total | 3 per day | 3 days | Account, shared across jobs and characters |
+| Weekly (backbone) | 6 goals to choose from | 3 | about 20-60 min each (estimate) | 6 per week | 2 weeks | Account, shared |
+| Ledger | 1 goal derived from weekly progress (e.g. a festival-mark bundle per 24 fully rewarded weekly completions); progress-based, not calendar month | 1 | no own time | 1 per threshold | none, never expires | Account |
+| Login | 1 cell per login day | - | seconds | 1 per login day | none, never expires | Account |
+
+- Expiry: daily tasks beyond the bank are not made up. Whether that counts as loss under PEGI is settled in the PEGI/USK questionnaire (section 7).
+- Reset: once daily in UTC or rolling cooldown (F23). Exact hour: information not found.
+- Thieves: rewards for stealing from real players are also capped per victim per week, otherwise griefing pays.
+
+### Tracks and task pools
+
+Precedent for reputation with ranks and a cosmetic-only shop: Sea of Thieves Trading Companies [25]. Caps are shared per account.
+
+| Track | Daily pool (examples) | Weekly pool (examples) | Reward |
+|---|---|---|---|
+| Merchant | short run, e.g. grain Huayin to Huazhou with pack horse or camel (Issue #37 (MMO-G05-02)) | long route, multi-city chain, distance goal | Reputation, license ranks (pack-train cosmetics, titles), coins |
+| Hunter | bounty | escorts (incl. NPC caravans on timetable, Issue #37), a named unique (e.g. Ershu of Millet Slope, Issue #24 (MMO-G03-03)), "road cleared" | Reputation with Hunter Lodge, trophy cosmetics, titles |
+| Thief | scouting task (safe) | interceptions (NPC allowed), fence delivery, escape via return scroll to hideout (Issue #39 (MMO-G05-04)) | Underworld reputation, disguise cosmetics within silhouette frame; scroll discount (earned economic advantage, evaluated in MMO-G07-06 (Issue #55), never sold) |
+| Explorer/PvE | wandering task | landmarks, remove a hazard, repair a bridge, fill a granary | Codex pages, map fragments, compass and lantern skins |
+| No job (level 1-29) | errand in guard belt (Issue #40 (MMO-G05-05)), harvest near Huayin | fill granary, accompany NPC caravan with NPC escort, bestiary entry | Grain Office Huayin reputation, starter cosmetics, festival marks |
+
+Thief tasks have a karma-sparing variant (NPC targets only), worth the same. XP comes only from the active actions inside a task, not as a completion bonus (per Issue #51 (MMO-G07-02)).
+
+### Season pass ("Seasonal Ledger", from G10, own estimate)
+
+- 8-12 weeks. Free track complete and doable in about 4-6 h per week (proposal). Paid track is cosmetics only and grants no event currency, festival marks or tickets.
+- Progress from tasks, not playtime. Expired passes stay reachable, as Helldivers 2 Warbonds never expire [23].
+- Points per task rise near season end so late joiners catch up.
+- USK counts season passes under "pressure to play a lot" [52] (section 7).
+- Paid tier skips are open. For children, DFA proposal Art. 16 would ban pay-to-progress [48].
+
+### Achievements, titles, collections
+
+- Festival book: per festival 8-12 checkmarks and a title such as "Lantern Keeper". GW2 distributes Wintersday cosmetics via achievements [14]; WoW Winter Veil items feed a series of achievements [7].
+- Silk Road compendium: goods, routes, creatures, weather, NPC stories.
+- Route book and bestiary: route book covers six directed runs, main road and detours; bestiary covers seven encounter types (Normal, Champion, Giant, Unique, Party, Party Champion, Party Giant) (Issue #24 (MMO-G03-03)).
+- Scope: account-wide where sensible; only level and job skills stay per character.
+- Rested bonus "Rest by the Road": applies only to task and pass points, never combat XP. Precedent for capping: WoW's maximum of 150 % of a level [26].
+- Returning players after over 14 days get 7 days of double reputation. USK lists comeback gifts under "pressure to play a lot" [52]. Alternative: a welcome package with no deadline.
+
+## 5. Skins and cosmetics
+
+### Types (by value and fit)
+
+1. Clothing and headwear: merchant robes, hunter leather, thief wraps.
+2. Weapon looks (visual only).
+3. Mounts for the standalone riding role (Issue #37): bridles, saddle cloths.
+4. Pack-animal and pack-train cosmetics for pack horse and camel: pack saddle, saddlebags, cargo covers or tarps over the pack saddle, saddle cloths, bridles, bells, pennant or banner pole on the lead animal. This is the signature product, because the pack train is visible on every route. No carriages: "The train travels the map with pack animals, no carriages" (Issue #37).
+5. Pets without function.
+6. Emotes: negotiation bow, tea, toast.
+7. Titles and name frames.
+8. Decor for hideout (Issue #39) and shop.
+9. Effects: lantern colors, banners, dust or blossom trail.
+
+### Sources
+
+| Tier | Source | Rule |
+|---|---|---|
+| Shop | Real money or premium currency | Recognizable by a detail such as a seal glyph. Share is limited so "equivalent cosmetic choice" stays earnable (Issue #53 (MMO-G07-04)). |
+| Event (current) | Event currency at fixed price | Returns. Not for real money in year 1. |
+| Event (archive) | Festival marks at archive vendor | Higher price or new color variant. |
+| Achievement | Performance only | Never purchasable, never reissued. |
+
+### Fairness rules (cosmetic safety spec, tied to G06)
+
+1. Independent of skin: hit zone, collision and animation timing.
+2. Silhouettes per job: a skin stays in its silhouette family (heavy stays heavy, bow stays bow). The job identifier stays readable at 30-50 m (design proposal, not from repo).
+3. No camouflage and no skin less visible in fog, rain or dust than the base version. The parity test of Issue #45 (MMO-G06-03) runs with darkest and lightest skin at minimum, standard and ultra.
+4. Server markers remain: PK flag, karma, name and job alias come from the server and cannot be hidden or recolored.
+5. Pack-train skins reveal nothing: they change neither animal species (horse/camel, Issue #37), visible load size nor any server-side cargo display. Whether cargo class is visible without a scroll is decided by G05/G06 (Issue #37; Issue #39 (MMO-G05-04): cheap scrolls show player and NPC caravans equally).
+6. Reserved looks: hunter emblems and NPC raider looks are locked.
+7. Change lock: no appearance change in combat or with a PK flag.
+8. Cosmetic effects belong to the lowest effect tier, are never louder than combat warnings and never cover telegraphs (Issue #27 (MMO-G03-06)).
+
+### Character editor and appearance change
+
+- Foundation for all skins: face, hair, hair and skin colors from curated palettes, body build within the silhouette family.
+- Repo state: CharacterProfile.h knows only Origin, Job, Weapon, Armor and Progress. docs/character-model-probe.md separates origin, job, progress and equipment, but not appearance.
+- Hook-in: appearance fields go into the record from MMO-G03-02 (Issue #23) or PROPOSED-G03-a. The editor has no package (own estimate, after G08).
+- Later changes: a barber in each city for coins. A shop variant would be convenience only. Never in combat or with PK flag (fairness rule 7).
+- Origins: further origins (Issue #68) bring matching styles.
+- Tech: mesh merge loses morph targets [69], so faces stay near via leader pose, far without morphs.
+
+### Technical pipeline in UE5
+
+- Modular characters: shared skeleton with slot meshes. Near via leader pose, mid and far via mesh merge. Per Epic, leader pose is costliest on the render thread and merge cheapest at render but loses morph targets [69]. Measure on target hardware.
+- Dyeing: one master material with mask channels; identical combinations share a material instance (cache).
+- Replication: only a compact struct of cosmetic IDs and color indices, distributed by relevance. Server validates against the entitlement ledger at creation. Assets load async with a default outfit as placeholder.
+- Wardrobe: account-wide; unlocked once for all characters, colors too (as in GW2 [75]). Stats and looks separate; outfit templates as in FFXIV [76].
+- Budgets per visible character (triangles, draw calls, max 4 materials at LOD0), measured in a full Chang'an test scene.
+- Provenance entry per cosmetic set.
+
+## 6. Shop and monetization
+
+### Models
+
+| Model | Pro | Con |
+|---|---|---|
+| Pure cosmetic shop (Path of Exile [34]) | Trust, fits "no P2W" | Needs lots of art. PoE also sells non-cosmetic stash tabs. |
+| Convenience membership (ESO Plus: 1,650 Crowns stipend, craft bag, double bank, +10 % XP and gold [87]) | Predictable revenue | XP and gold boosts would be PvP power here. If at all: cosmetics, storage and a premium-currency stipend that grants no event currency, festival marks or tickets. |
+| Season pass with free track | Rhythm, fair | FOMO; USK lists season passes under "pressure to play a lot" [52]. Throne and Liberty dropped premium quests and allowed payment with Lucent [37]. |
+| Premium currency with gold swap (GW2 [42], PLEX [43], WoW Token [44]) | Legal channel against real-money trading | Ties real money to the economy. Thieves can launder loot into skins. Albion introduced a fee on gold purchases with silver in 2023 and set it to 0 % later that year [45]. If at all: gold to premium only, with fee, cap and lock for new accounts. |
+| Supporter or founder pack (PoE league and early-access packs never return per official announcement [35]; whether annual Core packs [89] follow the same rule is unchecked) | Simple, little tech | Promises must be kept. Legally only after MMO-G10-04 (Issue #74). A never-returning pack is a time-limited real-money offer (PEGI 12, USK "increased purchase incentives"). No sale during closed test. |
+| Paid random boxes (gacha) | High revenue per whale | PEGI 16/18 [50], Belgium, Poland, DFA proposal Art. 15. Not recommended. |
+
+### Supporter pack: conditions
+
+The pack would close the funding gap between G08 and G09 but is not sellable before the legal review in MMO-G10-04 (Issue #74), which requires before any real-money feature: operator, transparent prices, product effect, and a complaint and refund path. Operator company and platform are unknown (information not found). Recommendation: only after MMO-G10-04.
+
+Pre-funding would need an earlier legal review (own estimate; lawyer costs: information not found). Open risks:
+- Presale of rewards in a paused project whose G09-G11 are funded separately.
+- What happens on project stop: delivery promise and refund.
+- VAT and the OSS procedure.
+- Expiry of the right of withdrawal (section 7, item 11).
+- Game access as a sale item (PoE 2 early-access packs granted access, per review note).
+
+Preconditions: operator, imprint, VAT/OSS, withdrawal process, delivery promise and refund on project stop legally reviewed; no game access as a sale item without review.
+
+### Pay-to-skip in a game with thieves and merchants
+
+1. Zero-sum: a robbery has a winner and a loser. Every bought advantage costs another player real playtime.
+2. Time is the currency: a bought level skip for the thief makes every honest merchant trip riskier. A bought speed advantage for the merchant devalues thieves' scouting.
+3. Information edge: paid discovery or camouflage is power.
+4. Loss rules: whoever can buy less item or karma loss makes the wallet the judge.
+5. Level is combat value: over-level gives a capped advantage, so a level skip sells combat power.
+
+Safe skips: catching up cosmetic collections (direct purchase at fixed price, no event currency, festival marks or tickets), character and wardrobe slots, city storage, name change.
+
+Gray zone: teleport, load capacity, repair discount, revival, boosters, crafting queues. Crafting queues only for purely cosmetic recipes, since pack saddle and harness parts, repair kits and scroll paper are tradable, stealable cargo or material for thief scrolls. Anything in the gray zone is allowed only if it never acts in PvP areas. Teleport never with cargo.
+
+Throne and Liberty states "Combat and power upgrades must be accessible to all players" [37]; critics still accused it of pay-to-win via premium currency and auction house, especially around launch [38].
+
+### Red lines
+
+- Nothing purchasable changes stats, speed, discovery, durability, item or karma loss, load capacity or level in PvP areas.
+- No real-money bridge into chance. Nothing purchasable (pass, membership, bundles, catch-up purchases) grants event currency, festival marks, tickets or draws.
+- Real-money offers are never tied to an event window or countdown.
+- No premium currency to gold.
+- No paid bonuses on loot or success chance. Damage shown by:
+  - Black Desert: Pearl items in the marketplace, August 2016 [39], and Kamasylve with +20 % loot [40].
+  - ArcheAge: labor potions [41].
+  - Lost Ark: Yoz's Jar with 1-2 % attack, removed after player feedback [36].
+- No later tightening of monetization; players read it as betrayal.
+
+Recommendation:
+- Cosmetic shop plus capped convenience without PvP effect.
+- Supporter pack at earliest after MMO-G10-04.
+- Season pass from G10.
+- No gold swap before real economy data (after G09 at earliest).
+- No paid draws.
+
+### The contradiction, stated openly
+
+docs/game.md says "The eventual free-to-play design can include convenience pets and a bounded combat advantage". The owner says no pay-to-win. Both hold only if the combat advantage is not purchasable.
+
+- Proposal A (combat): the capped advantage arises only from earned over-levels.
+- Proposal B (companions): await the companion trials of Issue #53 (MMO-G07-04), which test a purchasable pickup helper and a purchasable combat companion each against a freely earnable variant. Then the owner decides. The boundary proposed in Issue #53: no extra combat stats, rank points or job cargo. Picking up loot or cargo would be a PvP effect.
+
+Decision point is MMO-G07-01 (Issue #50), which already separates "play comfort, combat contribution and possibly purchasable advantage".
+
+Naming risk: the proposal "Jade" for a premium currency (Issue #36 (MMO-G05-01)) sits next to raw jade, the most valuable cargo; players would confuse them.
+
+## 7. Law (DE, PL, EU, UK)
+
+This is research, not legal advice.
+
+1. DE, gambling: gambling under section 3(1) GlueStV 2021 exists if a fee is charged for a chance of winning and chance predominates [54]. Minors may not take part (section 4(3) sentence 2). No German rulings declaring loot boxes gambling were found. Literature is split; a Beck author considers many models already unlawful [55]. Conclusion: no stake, no gambling. Earned tickets only is the safe path.
+2. DE, youth protection: section 10b JuSchG lists purchase functions, gambling-like mechanics and excessive-use mechanics as risks for age rating [53]. USK uses notes such as "In-game purchases + random items" and descriptors "Increased purchase incentives" (confusing shops, pay-to-win, expiry timers) and "Pressure to play a lot" (push, season passes, comeback gifts, penalties for not playing) [52].
+3. PEGI since June 2026 (new submissions only):
+   - Paid random items: PEGI 16 or 18.
+   - Time- or quantity-limited purchase offers: PEGI 12.
+   - Rewards for returning: PEGI 7; with loss for missing, PEGI 12.
+   - Parental controls with spending locked by default can lower to PEGI 7 [50][51].
+   - Mapping to this document's proposals: see table below.
+4. EU, CPC principles of 2025-03-21 (non-binding):
+   - Content: prices in real money, no obscuring through multiple currencies, no forced surplus purchases, pre-contract information, withdrawal notice, clear terms, child protection.
+   - Only currencies bought with real money are covered; purely earned currencies are not [46]. So event currency and festival marks stay outside as long as nothing purchasable leads into them (red line, section 6).
+   - Already applied: the Star Stable case concerned direct purchase appeals to children and time-limited offers [47].
+5. EU, Digital Fairness Act (proposal of 2026-11-11, not law):
+   - Art. 14: monetary value beside premium prices; premium currency purchase off by default for children.
+   - Art. 15: for paid random systems, disclose odds and offer an opt-out for all players; off by default for children.
+   - Art. 16: no pay-to-win and no pay-to-progress for children [48][49].
+   - Recital 62: any rating below 18 suggests a game for minors [49]. Consequence: at PEGI/USK 12 or 16 (F20) the child rules of Art. 14-16 apply if adopted as proposed. Pay-to-skip variants F2-B and F2-C would then be blocked for minors.
+   - Applies 12 months after entry into force.
+   - Fines up to 6 % of worldwide turnover, only with direct Commission enforcement [49].
+   - A 2028/2029 adoption date is unchecked.
+6. Austria: the OGH ruled on 2025-12-18 (6 Ob 228/24h) that FIFA packs are not gambling: the game is assessed as a whole, skill predominates, and conversion to cash is prohibited. Expressly not for all loot boxes [56].
+7. Netherlands: the Raad van State (2022-03-09) annulled EA's penalty; loot boxes are assessed within the whole game [57].
+8. Belgium:
+   - In 2018 the gaming commission classed paid loot boxes in FIFA 18, Overwatch and CS:GO as gambling. Battlefront II was spared only because EA rebuilt the boxes [58]. FIFA 18 items are officially not cashable; so "no cash-out" gave no protection there. This is an inference from the fact check, not stated in [58].
+   - In 2025 an Antwerp court declared the loot boxes in Top War illegal gambling, in proceedings against Apple only. Apple settled and the CJEU referral was withdrawn [59].
+9. Poland:
+   - The NSA (II GSK 1341/26, 2026-11-05) made final a ruling treating a paid wheel of fortune for in-game items as online gambling; virtual items can be prizes [60]. The written reasoning is not yet published; the basis is a single law-firm note.
+   - A bill is to regulate "games for virtual goods". Who drafted it is disputed in sources [61].
+   - UOKiK measures on loot boxes: unchecked.
+   - Conclusion: no wheel look, earned tickets only.
+10. UK: no statute. Ukie published eleven principles in July 2023, including no loot boxes for under-18s without parental consent; independent research was commissioned [62][63]. Progress reports on a new Ukie plan expected end of January 2027 are announced [62].
+11. Withdrawal right: for digital content it lapses only if the player expressly consents, acknowledges the loss and the provider confirms (section 356(5) BGB). A blanket store notice was not enough before LG Koeln (31 O 372/17) [64].
+12. Telemetry: pseudonymized data stays personal [84]. The Spanish AEPD and Belgian data authority published a games guide [83]. Already in G08 you need a legal basis, a privacy notice and an opt-out for non-essential analytics, since the 4-8 invited testers are EU persons. The full consent flow follows before G10.
+
+### Proposal to USK/PEGI effect
+
+| Proposal in this document | USK/PEGI effect | Consequence |
+|---|---|---|
+| Login calendar by login days, no expiry | PEGI 7 (reward for returning) [50][51] | acceptable |
+| Daily and weekly tasks expiring beyond the bank | possibly PEGI 12 (loss for missing) [50][51] | clarify in questionnaire; alternative: nothing expires |
+| Season pass (even without expiry) and returner bonus "7 days double reputation" | USK "Pressure to play a lot" [52] | plan the descriptor or make the bonus open-ended |
+| Time-limited real-money offers (featured with expiry, never-returning founder pack, countdown) | PEGI 12 [50][51], USK "Increased purchase incentives" [52], Star Stable case [47] | excluded by the rule "never tied to event window or countdown" |
+| Multiple currencies, confusing shop | USK "Increased purchase incentives" [52], CPC principle 2 [46] | currency inventory (section 3), at most one premium currency |
+| Paid random items | PEGI 16 or 18 [50][51] | not planned (F3-A) |
+| Pay-to-win | USK "Increased purchase incentives" [52], DFA Art. 16 [48] | excluded |
+| Parental control with spending locked by default | can lower to PEGI 7 [50] | plan it (F20) |
+| Push notifications outside the game | USK "Pressure to play a lot" [52] | not planned |
+
+Before any real-money feature, at the latest before public beta (MMO-G10-04, Issue #74), a lawyer must review:
+1. Whether any draw under the planned currency flows involves a "stake" under DE and PL law, including via pay-to-skip.
+2. Pay-to-skip against DFA Art. 16 and USK criteria.
+3. Age verification, parental consent and GDPR.
+4. The withdrawal consent flow.
+5. Price display in euro, zloty and pound, and VAT.
+6. Answers in the USK/PEGI questionnaire, including whether expiring daily tasks are a loss.
+7. A ban on real-money trading in the terms.
+8. Permits for promotional prize draws.
+9. The Belgian and Dutch markets.
+10. Duties for a UK launch.
+11. Supporter pack: operator, imprint, VAT/OSS, withdrawal process, delivery promise and refund on project stop reviewed; no game access as a sale item without review.
+
+## 8. Living world
+
+- Content:
+  - Huayin: farmers at dawn in fields and granaries.
+  - Huazhou: market stalls from late morning. Crowd density rises on fixed market days and with announced NPC caravans on timetable (Issue #37), never in reaction to player caravans.
+  - Chang'an: officials and foreign merchants.
+  - Everywhere: lighting lanterns at dusk, night watch, animals (chickens, donkeys, camels, dogs, birds, fish in canals), barks about weather, caravans, karma and festivals, umbrellas and shutters in rain.
+  - Start with 3-5 behaviors per city.
+- Villages and waystations: farm hamlet near Huayin, a post station, a ferry or ford and a teahouse on the Huayin-Huazhou road. Villages are not in the brief: owner decision (F27). The repo mentions "village and city development" only in the king-election idea store of Issue #68.
+- Geography: Huayin lies at the north foot of Hua Shan in the Wei valley. This is common knowledge but not in the research evidence, so no source number. The Summit Run could use Hua Shan, the Regatta the Wei. Whether the map depicts real geography: information not found.
+- Sound:
+  - A soundscape per time of day: market, fields, night watch, weather.
+  - Event music only original or with rights in the provenance register.
+  - Sound reveals nothing about players or caravans; hearing ranges from Issue #45 (MMO-G06-03) stay equal.
+- Roadside wildlife: birds, hares, foxes, herons at the river. Pure scenery (tier 0), not targetable and never flee from players, so they do not betray hidden thieves.
+- Three tiers:
+  - Tier 0 (scenery): crowds, animals, background caravans in town, wildlife, sound. Client-only, deterministic from time and city state, no replication. Not targetable, not lootable.
+  - Tier 1 (interaction): quest givers, vendors, guards. Few, server-owned.
+  - Tier 2 (gameplay-relevant): NPC caravans, raiders, bosses. Fully server-driven.
+- Fairness: scenery must never reveal or hide information about players, caravans or cargo. Ambient travelers look clearly different from job caravans and never appear in thief scrolls.
+- Tech:
+  - Building blocks: MassEntity/MassCrowd with ZoneGraph lanes, StateTree for behavior, Smart Objects for stalls, benches, wells and fields, Mass LOD and the Animation Budget Allocator [65][66][67].
+  - Plugins: the project disables engine plugins by default and docs/zone-network-probe.md fixes UE 5.8.4. Enable each plugin individually and check in client and server build against UE 5.8.4; spike with abort criterion.
+  - Replication: an Epic developer wrote MassReplication was not yet public and in development [68] (older forum post, check against 5.8.4). So no plan depends on Mass replication.
+  - Approach: a 1-2 week spike first. Fallback: simple spline walkers with animation sharing.
+- Server cost: tier 0 costs zero server CPU and bandwidth. Measure against the G02 targets (P95 22.2 ms route, 33.3 ms encounter at 1080p Low) and server tick.
+- Proposal: package PROPOSED-G06-a with 20-40 NPCs in Huayin and on the road to Huazhou, a soundscape per time of day with placeholders and provenance entry, and 3-5 wildlife species. Cost 48-96 h. Target NPC density and budget share: information not found.
+
+## 9. Other content pillars beyond leveling and grinding
+
+1. Life skills as cargo source: farming (grain, millet, mulberry/silk, tea), cooking (travel rations), gathering (herbs, ore, jade, wood), crafting (pack saddle and harness parts, repair kits, scroll paper).
+   - Products are tradable, stealable cargo or material for thief scrolls, hence no paid acceleration except purely cosmetic recipes (section 6).
+   - In Black Desert packed goods sell to NPC delivery points at 250 % of market price with a daily limit [77].
+   - Start with farming, cooking and one gathering skill, after G08 (own estimate).
+2. Dynamic road events: imperial grain delivery, bandit camps on busy routes, storm or flood closures, recovering lost cargo, caravan races. Duration 10-20 min, voluntary, filled with NPC caravans on timetable (Issue #37).
+3. Exploration: ruins, shrines, rest stops and the detours of Huayin-Huazhou-Chang'an feeding the route book. Exploration knowledge reveals nothing the server hides and never replaces a thief scroll (Issue #39).
+4. Mounts and pack animals: load capacity is earnable only: horse faster, camel carries more (Issue #37). Looks are sellable as long as they obscure neither species nor load size.
+5. Guild fortress and siege, Issue #68 (MMO-G09-05):
+   - Three site tiers: entry fort near Huayin, mid fort toward Huazhou, higher fort toward Chang'an. Conquest happens in a siege window.
+   - Supply caravans with pack animals feed the fort; player and NPC thieves can raid them. The guild defends itself or pays an escort (Issue #38 (MMO-G05-03)).
+   - Guild chest and raidable fort store have their own access rules.
+   - Requires a guild system. Scope and date of the siege are decided before implementation.
+   - Main camp assault (Issue #68): a hunter triggers it after two independent proofs, at most once per rolling seven days, with announcement and defense. Thieves already have hideout and return scroll (Issue #39). If hunters win, the camp moves elsewhere in the same region; small safe hideouts remain.
+   - King election (Issue #68, idea store, no mandate): one king per playable origin, elected from the top 10 or 25. Conceivable: limited influence on imports/exports and funds for village and city development. The vote is realm-wide.
+6. Bosses: one regional boss (G07, MMO-G07-05), one conditional world boss (sandstorm, river spirit) and 2-3 small dungeons from kits. Caution: the roadmap "keeps jobs, exploration and PvE on the same world map"; instancing is not planned. Event dungeons therefore need a comparison (PROPOSED-G09-c).
+7. PvP formats: the caravan war is a planned voluntary contest under its own rules. Power-capped arenas serve those who do not want open-world PvP. Guild PvP over locations runs via the fortress (item 5). Albion introduced instanced Crystal Realm guild battles with the 2018 Nimue update; territories give guilds daily participation chances there [88].
+8. Minigames: lantern riddles in Huazhou's square, board games and tea in the teahouse on the Huayin-Huazhou road, camel races against pack horses (Issue #37), music. Music only original. No real-money bets.
+9. Story chapters per city and a thread to Jade Gate, Europe, Africa and Rus. No quest and narrative system package exists: information not found.
+10. Challenge mode: weekly "Silk Road Run" with random modifiers. Leaderboards follow the ranking draft in Issue #53 (MMO-G07-04): realm-wide lists per level and job, voluntary wealth list, seasonal earnings list. Prefer cooperative metrics, not kills or thefts.
+11. Leagues and reset seasons: OSRS leagues are time-limited servers with tiered tasks [27]. With a small population, only after G11.
+12. Photo mode: locked or limited in contested zones, free in the guard belt (Issue #40) and cities. Player-run markets and tournaments award only cosmetics.
+13. Mentor system: a merchant mentoring a new hunter fits escort. Mentor pairs get the Summit Run bonus. Plus a "What's new" log.
+
+## 10. Content rhythm
+
+- Benchmarks:
+  - Path of Exile: leagues every four months, staggered starts about every two months [78].
+  - GW2: episodes 2-4 months apart [79]. ArenaNet wrote in 2023 that Living World tied up "nearly the entire team" [80].
+  - FFXIV: major patches about every 133-138 days [81].
+  - Festival length: WoW Winter Veil 2023 16 Dec to 2 Jan [6], FFXIV Starlight 2025 17-31 Dec [19], OSRS Christmas 10 Dec 2025 to 7 Jan 2026 [18].
+- Proposal:
+  - 12-week seasons (or 3 x 16 weeks), each with one content patch and one quiet month.
+  - Year 1: 3-4 events per the year-1 calendar (section 3), 240-720 h or 280-840 h with Lantern Night.
+  - Full build from year 2-3: 3 flagships and 4-6 small events, never two big ones at once.
+  - Reserve at least 30 % of the year for bugs, operations and other work.
+  - Live-ops hour capacity: information not found.
+- Effort per content type (estimate, not from sources; calibrate on the first two events):
+
+  | Content | Effort |
+  |---|---|
+  | Small event from toolkit | M (40-120 h) |
+  | Flagship event | L (about 160-480 h) |
+  | Quest pool refresh | S |
+  | Login calendar | S |
+  | Skin reskin set | S to M |
+  | New boss | M to L |
+  | Event dungeon | L |
+  | New city | XL |
+
+  Localization costs about 15-20 % extra.
+- 12-week schedule:
+
+  | Weeks | Content |
+  |---|---|
+  | 1-2 | Design and data |
+  | 3-6 | Build |
+  | 7-8 | Test, including with the community |
+  | 9 | Polish, localization freeze, patch notes |
+  | 10 | Launch with checklist (backup, rollback, kill switch) |
+  | 11-12 | Stabilization and design of next season |
+
+  If late, cut scope, do not move the date.
+- Do not overload:
+  - At most one new system per season and at most two time-limited activities at once.
+  - Total daily effort about 15-20 minutes (table in section 4).
+  - Permanent content (routes, bounty boards) always stays.
+  - A "What's new" panel.
+  - FFXIV Island Sanctuary shows how a relaxing daily system becomes a duty once players optimize it [24].
+  - OSRS polls permanent content (70 % threshold) but not temporary events [82].
+- Tooling:
+  - Event definitions as UPrimaryDataAsset and data tables.
+  - Server scheduler in UTC with feature flags, kill switches and an admin time-jump command.
+  - Larger seasons as Game Feature plugins [71].
+  - Three patch tiers: server hotfix for data, download chunks, client patch per season.
+  - ChunkDownloader is pak-based; community reports say IoStore does not work reliably, so spike first [72][73].
+  - Game Features and ChunkDownloader are plugins and the project does not auto-enable engine plugins. Enable each individually and check in client and server build against UE 5.8.4; spike with abort criterion.
+- Telemetry:
+  - Metrics: D1/D7/D30 retention, daily actives per job, participation rate, funnel per event quest, ratio of earned to spent currency.
+  - Collected server-side, pseudonymous, short raw-data retention.
+  - Debug data is never covertly used for monetization [83][84].
+  - Already in G08: legal basis, privacy notice and opt-out for non-essential analytics. Full consent flow before G10.
+
+## 11. UI/UX for events, shop and wardrobe
+
+- Event hub (one window, hotkey):
+  - Tabs: Today (day and week), Events (active and upcoming as a calendar strip), Login, Collections.
+  - Each card shows remaining time relative and as local time, a three-line summary, the reward track and a "guide me" button that sets a waypoint (e.g. lantern vendor in Chang'an).
+- Tracker: collapsible on the right. "Done for this week" state clearly visible, reset time too. Auto-completion if the action was already done.
+- Notifications:
+  - Critical (attack) always.
+  - Personal progress as a small toast, max 2 at once.
+  - Live-ops and shop only as a passive badge, never in combat, on the road or during an escort. Shop pop-ups default to 0.
+  - Login splash at most one panel, skippable.
+- Shop:
+  - Opens only on the player's request. Featured area has at most 3 slots and shows only permanently available items; rotation changes placement, not availability.
+  - Categories: outfits, weapon looks, pack train/mount/pet, dyes, convenience, bundles.
+  - Real-money price beside premium price, at most one premium currency, currency packs without remainders.
+  - Real-money offers never tied to an event window or countdown.
+  - Bundles with ownership deduction. Confirmation with item list and withdrawal notice, spending limits.
+  - Convenience clearly marked.
+- Fitting stage (one widget everywhere):
+  - Own character, day and night light, city light, walk loop and emotes, color sliders, pack-animal and mount view.
+  - A switch "how a stranger sees you at distance" shows the LOD. It is also the QA tool for silhouette and load checks (fairness rule 5).
+  - Preview shows the real in-game result, not a promo image.
+- Wardrobe: filters for owned, event, shop and achievement. "Never purchasable" badge. Collection progress such as "12/40 Huayin Harvest".
+- Rarity: 5 tiers with frame shape, corner glyph, color and text, never color alone. Red for danger always with a second cue.
+- Localization: string tables with ICU plural rules (Polish has several plural forms), 40 % text reserve, test build with pseudo-localization (accented Polish letters, sharp s, umlauts). Font strategy for Chinese place names: information not found.
+- Tech:
+  - CommonUI with layer stacks for HUD, menu, modal and toast so only the top widget gets input [70].
+  - CommonUI is a plugin and not active in the project. Enable individually and check in client and server build against UE 5.8.4; spike with abort criterion.
+  - Shared widget library: tracker row, reward card, price tag, rarity frame, preview stage.
+  - Virtualized lists for shop and wardrobe.
+  - Content comes from the server so offers change without a client patch.
+
+## 12. Placement in gates
+
+The project is paused after G02, the next target is G03, and eligible_issues is empty. The tables below are proposals; the owner decides.
+
+### Existing packages that need requirements now
+
+| Package (Issue) | Gate | Added acceptance | Why now |
+|---|---|---|---|
+| MMO-G03-02 (Issue #23) | G03 | Appearance record separate from equipment, fields for face, hair and colors reserved, silhouette families, server validates against entitlements. CharacterProfile.h has only Origin, Job, Weapon, Armor, Progress. | Later every skin would rebuild combat assets |
+| MMO-G03-04 (Issue #25) | G03 | Loot rows with event condition, UTC window and idempotency key, tests at window edges | Reward model is born here |
+| MMO-G03-05 (Issue #26) | G03 | Own seasonal decor layer, walk lanes and work spots for NPCs, space for notice board and event vendor; space for villages and waystations only on owner yes (F27); decide epoch first (F4) | Retrofitting means redoing layout tests |
+| MMO-G03-06 (Issue #27) | G03 | Cosmetic effects as a decorative tier that drops first | Effect tiers are named here |
+| MMO-G04-01 (Issue #29) | G04 | Account entitlements, wardrobe, ledger for coins, event currency, festival marks and reserved premium currency (currency inventory, section 3), lifecycles | Retrofitting the account level is a migration of all tables |
+| MMO-G04-02 (Issue #30) | G04 | Atomic exchange of event currency or festival marks for skin, login and daily claims, later store grants, reversal instead of deletion | Duplicate protection designed once |
+| MMO-G04-04 (Issue #32), MMO-G04-06 (Issue #34) | G04 | Restore and diagnostics cover ledger and grants | "Reward missing" support cases |
+| MMO-G05-01 (Issue #36) | G05 | Name all currency types; event currency never convertible to coins or premium, only 1:1 to festival marks; time-limited demand modifier per city | Makes festivals caravan content |
+| MMO-G05-02 (Issue #37), MMO-G05-05 (Issue #40) | G05 | NPC caravan timetables as data; skins change neither species (horse/camel) nor visible load; PvP context of each event activity and event cargo rule (section 3); flags cannot be covered | Thief scrolls and fairness |
+| MMO-G06-01 (Issue #43), MMO-G06-03 (Issue #45) | G06 | Event weather as data, parity test with lightest and darkest skin | Becomes the test reference for every later skin |
+| MMO-G07-01 (Issue #50) | G07 | Record monetization limit, resolve contradiction, define pay-to-skip, update docs/game.md and docs/roadmap.md including level model (F26) | Only planned decision point |
+| MMO-G07-02/03/06 (Issues #51, #52, #55) | G07 | No XP from login or events, simulation with tasks and events, power comparison including all sellable items and the earned scroll discount | Targets (Issue #52: 2,080 h to 80) remain valid |
+| MMO-G07-04 (Issue #53), MMO-G07-05 (Issue #54) | G07 | Collections, titles, skin recurrence rule, limited shop share; companion trials decide option B (section 6). The souvenir rule from Issue #100 (decision log for MMO-G07-05) is precedent for draws. | Already parked as "noted for later" |
+| MMO-G08-01/02/06 (Issues #57, #58, #62) | G08 | Feature flags and event file in the build, one-week micro-event without money, privacy notice and analytics opt-out, live-ops costs feed the decision | Only evidence from real players |
+| MMO-G09-02/04/05, MMO-G10-02/04/05, MMO-G11-03/05 (Issues #65, #67, #68, #72, #74, #75, #80, #82) | G09-G11 | Operating costs, bot abuse, live-ops calendar with cap, event patch with rollback, EU/DE checklist with item 11 (supporter pack), incident drills, load spike at event start, refund support | Operations and law |
+
+### Proposed new packages
+
+| Proposal | Gate | Content | Hours |
+|---|---|---|---|
+| PROPOSED-G03-a | G03 | Appearance slots, reserved fields for the character editor, readability rules | 8-16 |
+| PROPOSED-G03-b | G03 | UI foundation and HUD style guide (EN/DE/PL) | 16-32 |
+| PROPOSED-G04-a | G04 | Account entitlements, wardrobe, multi-currency ledger | 12-24 |
+| PROPOSED-G06-a | G06 | Living city and road probe, with soundscape per time of day and wildlife | 48-96 |
+| PROPOSED-G07-a | G07 | Job boards (day, week, ledger) with tracks per job, explorer and jobless, reputation values as rewards, loss-free login track | 24-48 |
+| PROPOSED-G07-b | G07 | Collections, titles, achievement journal | 16-32 |
+| PROPOSED-G07-c | G07 | Event framework (quest series builds on PROPOSED-G07-a) | 32-64 |
+| PROPOSED-G08-a | G08 | Micro-event in closed playtest (uses a daily task from PROPOSED-G07-a) | 16-30 |
+| PROPOSED-G08-b | G08 | UI polish and usability test | 20-40 |
+| PROPOSED-G09-a/b/c | G09 | (a) Calendar and festival catalog with culture and native-speaker review (CN festivals, PL/DE customs) before every lore text; external costs: information not found (8-16 h). (b) Cosmetics pipeline with dye system and provenance entries, also for event music (24-48 h). (c) Event zone vs event dungeon (60-120 h). | 92-184 |
+| PROPOSED-G10-a/b | G10 | Business model decision with legal review including supporter pack (16-32 h, excluding lawyer costs); shop and payment integration (120-240 h) | 136-272 |
+| PROPOSED-G11-a | G11 | Live-ops runbook | 16-32 |
+
+Totals:
+- Up to G08, 192-382 h are added to the 490-882 h. PROPOSED-G06-a is extended by sound and wildlife (48-96 instead of 40-80 h).
+- That is about +39 to 43 % and more than the whole 25 % buffer (122.5-220.5 h). docs/roadmap.md requires: "Scope changes and public operation require separate estimates."
+- The minimum core costs 92-182 h, about +19 to 21 %. It consists of PROPOSED-G03-a, G04-a, G07-a, G07-c and G08-a (G07-c and G08-a depend on G07-a). It fits arithmetically into the buffer but consumes 75-83 % of it.
+
+### Governance steps
+
+1. Decide on this document in chat: open questions go into an unregistered issue as a decision log, following issues #100 to #102. New packages stay proposals until registered by the owner.
+2. Choose a route (F18):
+   - Route A (cheapest): the owner adds acceptance criteria to the issue texts of the existing packages above. Per the roadmap, scope changes need a new estimate.
+   - Route B: new packages. automation/gate.py accepts only MMO-Gxx-0[1-7] and all slots from G03 to G11 are taken, so this needs a tooling change, which itself needs a registered package or recorded exception.
+3. Resume G03: an owner governance PR changing only gates.json, issues.json and decision.json, plus the owner comment `Activate G03 <base SHA> <head SHA>`. Registry changes can come in the same PR.
+4. Afterwards: exactly one `Closes #N` per PR. Gate acceptance runs via Gxx-07; acceptance and activation are separate decisions.
+5. Drafting role: assistant sessions write drafts only; owner decisions and Activate comments come from the owner.
+
+## 13. Owner questions
+
+F1 to F27 are fixed identifiers referenced throughout. Sorted by deadline; [E] marks the recommendation.
+
+1. **F4 - Epoch of the setting?** A: Tang-leaning; nearly all festivals and Sogdian content fit, and Issue #68 already names a Tang-leaning draft [E]. B: Han. C: epoch-neutral fantasy-historical. Deadline: before activating MMO-G03-05 (Issue #26).
+2. **F27 - Villages and waystations?** A: reserve space for a farm hamlet near Huayin and a waystation on the road to Huazhou in MMO-G03-05, build after G08 [E]. B: decide after G08. C: no villages. Deadline: before activating MMO-G03-05.
+3. **F18 - Route for gates?** A: add acceptance criteria to existing packages [E]. B: extend gate.py. C: both. Deadline: before G03 (with the resume PR).
+4. **F24 - Who makes the skin art?** A: owner. B: freelancer with rights contracts. C: mixed. No recommendation; budget: information not found. Deadline: before G03.
+5. **F12 - Premium currency?** A: a single one, real-money price beside it [E]. B: direct purchase without currency. C: several. Deadline: before G04 (ledger in MMO-G04-01).
+6. **F17 - Tradability of cosmetics?** A: account-bound [E]. B: event drops tradable. C: everything tradable. Deadline: before G04.
+7. **F23 - Reset time?** A: once daily in UTC at a quiet EU hour [E]. B: rolling per player. Deadline: before G04 (reconnect across reset, Issue #31 (MMO-G04-03)).
+8. **F22 - Scenery NPCs?** A: purely cosmetic and client-side [E]. B: partly as pickpocket targets with server logic. Deadline: before G06 (PROPOSED-G06-a).
+9. **F1 - Paid combat advantage?** A: strike entirely, advantage only through earned over-levels [E]. B: companion: await trial results of Issue #53 (MMO-G07-04) (combinable with A [E]). C: purchasable but capped and also earnable. Deadline: before G07.
+10. **F2 - What may pay-to-skip do?** A: only non-PvP time: catch up collections, storage, slots; crafting queues only for cosmetic recipes [E]. B: additionally XP boosters in safe areas. C: also level skips. B and C would be blocked for minors if DFA Art. 16 passes and the rating is under 18 (F20). Deadline: before G07.
+11. **F3 - Paid random items?** A: never [E]. B: only draws from earned currency with odds and pity counter (allowed in addition to A [E]). C: paid gacha after lawyer review. Deadline: before G07.
+12. **F14 - Gold swap?** A: none before G09 data [E]. B: gold to premium only, with fee and cap. C: both directions. Deadline: before G07.
+13. **F15 - Thief tasks against real players?** A: same value as NPC targets and capped per victim [E]. B: NPC targets only. C: uncapped. Deadline: before G07.
+14. **F26 - Which level model applies?** A: align documents to Issue #50 (MMO-G07-01) and Issue #68 (MMO-G09-05) (China 80, Europe 100, then 110/120); per Issue #50 the public documents are outdated [E]. B: docs/game.md holds (60/80/100/120). C: another model. Deadline: before G07 (reward tuning).
+15. **F19 - Micro-event in G08 playtest?** A: yes, a one-week harvest market in Huayin without money [E]. B: framework test only. C: no. Deadline: before G08.
+16. **F5 - Western holidays?** A: only as in-world counterparts and customs of foreign merchants; Christmas is called Midwinter Market in game [E]. B: with original names as events outside the game world. C: omit. Deadline: after G08.
+17. **F6 - Which three flagships?** A: Spring Festival, Harvest Moon, Midwinter in full build; year 1 only Harvest Moon [E]. B: other selection (please name). C: only one at first. Deadline: after G08.
+18. **F7 - Events in year 1?** A: 3-4 per the year-1 calendar [E]. B: 6. C: 8 or more. Deadline: after G08.
+19. **F8 - Return of event skins?** A: recurrence next year and archive vendor for festival marks [E]. B: recurrence in event only. C: exclusive forever. Deadline: after G08.
+20. **F9 - Event skins for real money?** A: never. B: earliest after one year, as a new color variant, permanently in shop and never with a countdown [E]. C: immediately. Deadline: after G08.
+21. **F10 - Login calendar?** A: free, by login days, no month end, never expires [E]. B: additionally a paid track granting no festival marks, event currency or tickets. C: classic streak. Deadline: after G08.
+22. **F11 - Season pass?** A: free track plus cosmetic paid track, no expiry; plan USK descriptor "pressure to play a lot" [E]. B: free only. C: no pass. Deadline: after G08.
+23. **F13 - Name of premium currency?** A: not "Jade", to avoid confusion with raw jade [E]. B: "Jade". C: other suggestion. Deadline: after G08.
+24. **F16 - PvP during festivals?** A: unchanged, plus a server-wide protection window on memorial days and 24 Dec in which thieves get NPC targets with equal scoring [E]. B: festival market as truce zone. C: unchanged without exceptions. Deadline: after G08.
+25. **F20 - Target age rating?** A: 16 [E, unchecked against game content]; the DFA child rules apply if adopted (recital 62 [49]) and pay-to-skip variants F2-B and F2-C are then blocked for minors. B: 12, same consequence. C: 18. Deadline: after G08, at the latest before MMO-G10-04.
+26. **F21 - Event dungeons?** A: open event zones on the world map first, instance after measurement [E]. B: plan instances. C: none. Deadline: after G08.
+27. **F25 - Markets at public beta?** A: DE, PL and EU without paid chance [E]. B: plus UK. C: DE and PL only. Deadline: after G08.
+
+Open idea fields for the owner (any time; the earlier, the more it feeds PROPOSED-G07-c and G09-a):
+- Own festival ideas with favorite mechanic.
+- Skin wishlist (pack saddles, saddle cloths, camels, pennants, robes).
+- Event bosses and legends.
+- Minigames.
+- Guild activities.
+- Rewards for veterans.
+- What "pay-to-skip" concretely means to the owner.
+
+## 14. Sources
+
+1. [UESP: Online:Event Tickets](https://en.uesp.net/wiki/Online:Event_Tickets)
+2. [Bethesda: Introducing Seasons to ESO](https://bethesda.net/en-AU/news/introducing-seasons-to-the-elder-scrolls-online)
+3. [HighGround Gaming: ESO Jester's Festival guide](https://www.highgroundgaming.com/eso-jesters-festival-event-guide/)
+4. [LOTRO Yuletide Festival guide](https://www.lotro.com/guides/lotro-yuletide-festival-guide-en)
+5. [LOTRO Spring Festival guide](https://www.lotro.com/guides/lotro-guide-spring-festival-en)
+6. [Blizzard: Feast of Winter Veil 2023](https://worldofwarcraft.blizzard.com/en-gb/news/23237901/don-your-holiday-apparel-the-feast-of-winter-veil-has-begun)
+7. [Blizzard: Festive Feast of Winter Veil](https://worldofwarcraft.blizzard.com/news/24249604)
+8. [Icy Veins: Moonfire Faire 2026](https://www.icy-veins.com/ffxiv/news/ffxiv-players-can-earn-a-new-mount-from-moonfire-faire-2026/)
+9. [GW2 Wiki: Game updates 2019-12-17](https://wiki.guildwars2.com/wiki/Game_updates/2019-12-17)
+10. [OSRS Wiki: Holiday items](https://oldschool.runescape.wiki/w/Holiday_items)
+11. [OSRS Wiki: 25th Anniversary Event](https://oldschool.runescape.wiki/w/Update:25th_Anniversary_Event:_25_Years,_25_Mementos!)
+12. [Black Desert NA/EU: December Daily Login Rewards](https://www.naeu.playblackdesert.com/News/Detail?groupContentNo=10862)
+13. [Bleeding Cool: Black Desert Easter 2025](https://bleedingcool.com/games/black-desert-brings-back-duskwing-for-2025-easter-event)
+14. [Guild Wars 2: Wintersday 2022 is live](https://guildwars2.com/news/wintersday-2022-is-live)
+15. [Xbox Wire: Albion Online Keeper Uprising](https://news.xbox.com/en-us/2026/07/07/in-albion-online/)
+16. [Gamemeca: Lost Ark Spooky Arkland](https://www.gamemeca.com/en/view.php?gid=1782950)
+17. [Lost Ark: Maykoko Fest explainer](https://www.playlostark.com/en-gb/news/articles/maykoko-fest-explainer)
+18. [OSRS Wiki: 2025 Christmas event](https://oldschool.runescape.wiki/w/2025_Christmas_event)
+19. [Siliconera: FFXIV 2025 Starlight Celebration](https://www.siliconera.com/ffxiv-2025-starlight-celebration-starts-ahead-of-christmas/)
+20. [Utrecht University: Daily Quests or Daily Pests?](https://research-portal.uu.nl/en/publications/daily-quests-or-daily-pests-the-benefits-and-pitfalls-of-engagement-rewards-in-games/)
+21. [GW2 Wiki: Login reward](https://wiki.guildwars2.com/wiki/Login_reward)
+22. [Guild Wars 2: Wizard's Vault](https://www.guildwars2.com/en-gb/news/discover-the-wonders-within-the-wizards-vault-in-guild-wars-2-secrets-of-the-obscure/)
+23. [Prima Games: Helldivers 2 Warbonds](https://primagames.com/tips/do-helldivers-2s-warbonds-go-away-answered)
+24. [PC Gamer: Island Sanctuary](https://pcgamer.com/how-to-maximize-your-island-sanctuary-in-final-fantasy-14-without-being-too-sweaty)
+25. [Sea of Thieves Wiki: Trading Company](https://seaofthieves.wiki.gg/wiki/Trading_Company)
+26. [Warcraft Wiki: Rested](https://warcraft.wiki.gg/wiki/Rested)
+27. [OSRS Wiki: League](https://oldschool.runescape.wiki/w/League)
+28. [studycli: Chinese holidays 2027](https://studycli.org/chinese-holidays/2027/)
+29. [studycli: Chinese holidays 2028](https://studycli.org/chinese-holidays/2028/) (2028 dates provisional per source, "pending official State Council schedule")
+30. [leancrew: Aligned Easters](https://leancrew.com/all-this/2025/03/aligned-easters/)
+31. [Smithsonian: The Sogdians Abroad](https://sogdians.si.edu/the-sogdians-abroad/)
+32. [UN: International Day of Nowruz](https://www.un.org/en/observances/international-nowruz-day)
+33. [Wikipedia: Double Third Festival](https://en.wikipedia.org/wiki/Double_Third_Festival)
+34. [Steam: Path of Exile](https://store.steampowered.com/app/238960/Path_of_Exile/)
+35. [GGG: Ultimatum Supporter Packs End Soon](https://www.pathofexile.com/forum/view-thread/3184588/filter-account-type/staff)
+36. [Lost Ark: Team Update Yoz's Jar](https://www.playlostark.com/en-gb/news/articles/team-update-yozsjar)
+37. [Throne and Liberty: Business Model](https://www.playthroneandliberty.com/news/articles/tl-business-model)
+38. [PCGamesN: Throne and Liberty pay-to-win response](https://www.pcgamesn.com/throne-and-liberty/pay-to-win-response)
+39. [Kotaku: Pay-to-win protests in Black Desert](https://kotaku.com/pay-to-win-protests-hit-the-streets-of-black-desert-o-1784949509)
+40. [MMOs.com: Blessing of Kamasylve](https://mmos.com/news/black-desert-online-sparks-p2w-controversy-addition-blessing-kamasylve)
+41. [MMOBomb: ArcheAge Labor Points](https://mmobomb.com/labor-points-good-idea-implementation)
+42. [GW2 Wiki: Currency exchange](https://wiki.guildwars2.com/wiki/Currency_exchange)
+43. [EVE Online: The Way of the PLEX](https://www.eveonline.com/article/the-way-of-the-plex)
+44. [Blizzard: Introducing the WoW Token](https://worldofwarcraft.blizzard.com/en-us/news/18141101/introducing-the-wow-token)
+45. [Albion Devtracker: Gold market purchase fee set to 0%](https://devtrackers.gg/albion/p/5596ca00-gold-market-purchase-fee-set-to-0)
+46. [Reed Smith: Q&As on the CPC guidance](https://www.reedsmith.com/articles/qas-on-the-eu-consumer-protection-authorities-joint-guidance-paper/)
+47. [Lewis Silkin: CPC action against Star Stable](https://www.lewissilkin.com/insights/2025/03/26/eu-bodies-act-against-gaming-companies-to-protect-children-from-in-game-purchase-102k658?page=254)
+48. [Pinsent Masons: Digital Fairness Act proposal](https://www.pinsentmasons.com/out-law/analysis/digital-fairness-act-proposal-puts-video-game-monetisation-models-in-focus)
+49. [Liaise Advocaten: Digital Fairness Act and video games](https://www.liaiseadvocaten.nl/en/digital-fairness-act-video-games/)
+50. [PEGI: What do the labels mean](https://pegi.info/what-do-the-labels-mean)
+51. [Game Developer: PEGI revises its age ratings](https://www.gamedeveloper.com/business/pegi-revises-its-age-ratings-system-with-considerations-for-loot-boxes-daily-quests)
+52. [USK: Age ratings and descriptors](https://usk.de/en/?p=63389896)
+53. [JuSchG section 10b](https://www.gesetze-im-internet.de/juschg/__10b.html)
+54. [BzKJ: Rechtliche Ueberlegungen (GlueStV 2021)](https://www.bzkj.de/resource/blob/221578/b00f7715d1fa2cabffc0f53f3a8d22f7/20231-rechtliche-ueberlegungen-data.pdf)
+55. [beck-aktuell: Lootboxen und Gluecksspiel](https://www.beck-aktuell.de/heute-im-recht/rechtspolitik-gesetzgebung/lootboxen-videospiele-gluecksspiel-verbraucherschutz-zufall-gewinnmoeglichkeit-2025-04-03)
+56. [DLA Piper: Austrian Supreme Court on loot boxes](https://www.dlapiper.com/insights/publications/2026/01/supreme-court-shifts-the-playing-field-lootboxes-fall-outside-the-austrian-gambling-act)
+57. [CMS: Dutch court on FIFA loot boxes](https://cms.law/en/nld/legal-updates/Dutch-court-rules-FIFA-loot-boxes-not-a-game-of-chance-revokes-EA-penalty)
+58. [Game Developer: Belgian Gaming Commission declares loot boxes illegal](https://gamedeveloper.com/business/belgian-gaming-commission-declares-loot-boxes-illegal)
+59. [MLex: Apple loot box case Belgium](https://www.mlex.com/mlex/articles/2347861)
+60. [CMS Poland: Loot boxes may constitute gambling](https://cms.law/en/pol/legal-updates/loot-boxes-may-constitute-gambling-and-virtual-items-can-be-gambling-prizes)
+61. [theigaming.eu: Poland Gambling Act amendment](https://theigaming.eu/2025/12/09/poland-tables-gambling-act-amendment-to-regulate-paid-lootboxes-as-games-of-chance/)
+62. [GOV.UK: Loot boxes independent research](https://www.gov.uk/guidance/loot-boxes-independent-research-into-industry-led-principles)
+63. [Game Developer: UK loot box principles](https://gamedeveloper.com/business/uk-games-industry-issues-new-loot-box-principles-to-help-companies-self-regulate)
+64. [IT-Recht Kanzlei: LG Koeln Widerrufsrecht digitale Inhalte](https://www.it-recht-kanzlei.de/lg-koeln-widerrufsrecht-verzicht-digitale-inhalte.html)
+65. [Epic: Overview of Mass Entity](https://dev.epicgames.com/documentation/unreal-engine/overview-of-mass-entity-in-unreal-engine)
+66. [Epic: Smart Objects overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/smart-objects-in-unreal-engine---overview)
+67. [Epic: Animation Budget Allocator](https://dev.epicgames.com/documentation/unreal-engine/animation-budget-allocator-in-unreal-engine)
+68. [Unreal Forum: UE5 Mass Replication](https://forums.unrealengine.com/t/ue5-mass-replication/649737) (older forum post, check against 5.8.4)
+69. [Epic: Working with Modular Characters](https://dev.epicgames.com/documentation/unreal-engine/working-with-modular-characters-in-unreal-engine)
+70. [Epic: CommonUI Input Technical Guide](https://dev.epicgames.com/documentation/unreal-engine/commonui-input-technical-guide-for-unreal-engine)
+71. [Epic: Game Features and Modular Gameplay](https://dev.epicgames.com/documentation/unreal-engine/game-features-and-modular-gameplay-in-unreal-engine)
+72. [Epic: Implementing ChunkDownloader](https://dev.epicgames.com/documentation/unreal-engine/implementing-chunkdownloader-in-your-gameplay-in-unreal-engine)
+73. [Unreal Forum: ChunkDownloader and IoStore](https://forums.unrealengine.com/t/chunk-downloader-does-not-account-for-iostore-files-it-fails-to-mount-utoc-files/2705358)
+74. [Epic: World Partition Data Layers](https://dev.epicgames.com/documentation/unreal-engine/world-partition-data-layers-in-unreal-engine)
+75. [GW2 Help: FAQ Account Wardrobe](https://help.guildwars2.com/hc/en-us/articles/230633328-FAQ-Account-Wardrobe)
+76. [FFXIV UI Guide: Glamour Dresser](https://na.finalfantasyxiv.com/uiguide/fashion/equipment-glamours/fashion_dresser_how_to.html)
+77. [Black Desert Wiki: Imperial Delivery](https://www.naeu.playblackdesert.com/en-US/Wiki?wikiNo=85)
+78. [PCGamesN: PoE league cadence](https://www.pcgamesn.com/path-of-exile/3-26-different-poe2)
+79. [GW2 Wiki: Release](https://wiki.guildwars2.com/wiki/Release)
+80. [Guild Wars 2: Studio Update 2023](https://www.guildwars2.com/news/studio-update-guild-wars-2-in-2023/)
+81. [Icy Veins: FFXIV major drops](https://www.icy-veins.com/ffxiv/news/ffxiv-players-heres-every-major-drop-before-evercold-hits/)
+82. [OSRS Wiki: Polling](https://oldschool.runescape.wiki/w/Polling)
+83. [AEPD: Videogames recommendations for industry](https://www.aepd.es/en/guides/videogames-recommendations-industry.pdf)
+84. [EDPB: Pseudonymisation guidelines](https://www.edpb.europa.eu/news/edpb-adopts-pseudonymisation-guidelines-and-paves-the-way-to-improve-cooperation-with_en)
+85. [ZOS Forum: Trade Bar Conversion FAQ](https://forums.elderscrollsonline.com/en/discussion/comment/8440026) (exchange rate per search excerpt)
+86. [UESP: Online:Update 49](https://en.uesp.net/wiki/Online:Update_49) (date per search excerpt)
+87. [Xbox Store: ESO Plus](https://www.xbox.com/en-GB/games/store/eso-plus/CFQ7TTC0K5DG)
+88. [MassivelyOP: Albion Online Crystal Realm PvP](https://massivelyop.com/2018/11/19/albion-online-delves-into-crystal-realm-pvp-battles-ahead-of-nimue-updates-release/)
+89. [Maxroll: PoE Core Supporter Packs 2024](https://maxroll.gg/poe/news/core-supporter-packs-2024)
+
+---
+
+# Part 2: lifeskills, estates, housing, fortresses, unstuck and sound design
+
+Worked out with the owner on 2026-12-10 from the owner's own ideas, fact-checked and attacked by a red team. Sources in this part are numbered separately from part 1.
+
+## Lifeskills, estates, housing, fortresses, unstuck and sound design
+
+Status: 10.12.2026, revised after the red-team review and the owner's decisions of the same day. Only what the decision status lists as decided is decided. Everything else is a proposal to go through together. Six of the seven topics are in no registered package (`governance/issues.json`). Each would need a new package, and only the owner's governance decision creates one (`docs/gates.md`). The exception is fortresses: issue #68 (MMO-G09-05) already holds the owner's draft with a first fortress trial (topic 5). In passing, #68 also touches topics 1 and 2 (the lumber service and the workshop of the fortress) and notes a shared guild chest and an inventory draft for later. The basic versions of the other topics do not fit existing packages either: MMO-G04-03 is 9-15 h, MMO-G03-05 is 12-21 h. The project is paused; the next goal is G03.
+
+**Effort:** rough estimate in the owner's hours, excluding art and sound recording. S up to ca. 20 h, M ca. 20-60 h, L ca. 60-150 h, XL over 150 h. For comparison: a whole gate between G03 and G08 is budgeted at 40-140 h, G03 to G08 together at 380-660 h (`docs/roadmap.md`). Where art is the largest block, the section at least gives the asset count. The total is in the overview. Per decision 4, effort is planning information only: no recommendation here relies on a variant being cheaper.
+**Evidence:** [n] points to the source list before the open questions. "(unverified)" means the research could not confirm the point.
+**What "no AI slop" means here:** every system needs a derivation, a sink, a test, and a source for every claim. Every "Original or genre-standard?" box names the closest predecessor and the distinguishing feature in one checkable sentence. Nothing is adopted just because another game has it.
+**Open questions:** numbered at the very end ("Open questions (no pop-ups)"). The owner answers whenever they like.
+
+### Decision status of 10.12.2026
+
+**Decided** (the owner's chat answers):
+1. **Lifeskills for every character**, explicitly not a fourth job like a blacksmith. The three jobs Trader, Hunter and Thief stay, because the game revolves around the Jade Road.
+2. **Character XP:** practicing lifeskills also grants experience on the character's main XP bar, not only lifeskill XP.
+3. **Job-neutral:** lifeskills must be useful to Trader, Hunter and Thief. The owner's objection: a Thief does not start caravans, so gathering must not be useless for him.
+4. **Quality before the cheapest path.** "Cheapest" is not a criterion.
+5. **Masteries:** all lifeskills are learnable, but at most 2 masteries are active at once.
+6. **Names:** lifeskills follow the crafts of the Silk Road era in China, but with translated or vernacular occupation names, as the craft would be called in German or English, not Chinese names. The era is not fixed in the repository. Start small: about three gathering and three processing skills, more with content patches. The principle is decided; the concrete name list is still a proposal.
+
+Procedure: no more pop-up questions until the owner says so. Open questions stay as a list in the document.
+
+**Proposals under the owner's review** (not decided):
+- **Job-neutral assignment** (topic 1): the principle "whoever produces need not transport", a table of each lifeskill's use for Trader, Hunter and Thief, paper and ink for the Thief scrolls, the silk chain as signature chain (topic 2), mastery examples and the XP rule.
+- **Name list** with starting scope (topic 1).
+
+**What changes in the text:**
+- Topics 1 and 2: options and questions answered by the decisions are marked done or removed: fourth job, blacksmith as job, no player gathering, character XP yes or no, crafting as its own skill yes or no.
+- Topic 5 builds on the owner's draft in issue #68. Where the first version proposes something different from #68, it says "proposal for #101".
+- The other topics stay the same in substance. Where decision 4 touches a recommendation, a note says so.
+
+### The owner's ideas (recorded)
+
+- Quality: the game is not AI slop and should not become one. No bugs or map glitches. (-> decision 4)
+- If a character does glitch, it can be reset to a nearby save point.
+- Sound design should be perfect. Model: Amazon's New World, where mining stone or ore sounds as if the pickaxe really echoes in the mountains. Wanted for woodcutting, stone and resource gathering.
+- What the resources are used for is still open. (-> proposal: job-neutral assignment in topic 1)
+- Housing might interest players. Or, like Black Desert, a farm that gathers resources passively in the background.
+- Perhaps blacksmithing or a blacksmith next to the main jobs. The owner is unsure whether that is unnecessary or too much, especially since the game will be grind-heavy. Might be interesting for character development or min-maxing. (-> decided: no fourth job, decision 1. Metalwork exists as a lifeskill, in the name proposal as Iron Founder; that is a proposal, the name list is not decided.)
+- Players should also grind XP by mining or woodcutting, not only by combat. (-> decided, decision 2)
+- Fortresses: how does Black Desert do "every guild can build one"? The owner wants a real fight over a fortress. For weak guilds not yet in the endgame, the Main Fortress would be too dull. (-> owner's draft in issue #68, answer in topic 5)
+- Idea: build small fortifications on the map. Open: limiting spam and keeping the map from being blown up. Not near the Silk Road / Jade Road, possibly only in designated building areas. (-> topic 5: fixed sites as in #68 instead of freely buildable structures)
+- A separate layer only for guild fights where fortresses load is not liked. The fortress idea may also be dropped.
+- Everything must be original, no copy-paste from other games. The job system (Trader, Hunter, Thief) is the distinguishing feature.
+- Procedure: go through the ideas together first, then record them. (-> open questions are at the end, without pop-ups)
+
+### Up front: what are the raw materials for? (the owner's open point, now with a proposal)
+
+Derivation: a raw material without consumption drives inflation and becomes a bot product. Roads of Jade already has the main sink: cargo that can be lost on the road. This gives the chain: **gather -> raw cargo (price depends on the city, G05) -> workshop (more value per weight) -> cargo -> consumption.** For the sink to work, every trade good is cargo, raw or processed, however light (topic 1). Per decision 3 a second axis is added: each job has its own uses for the goods (table in topic 1). That creates a market between the jobs, also for a Thief who starts no caravan.
+
+Possible uses, sorted by effort:
+1. Sell as cargo in another city. Uses the G05 regional prices, almost no extra work.
+2. Caravan consumables: provisions, torches, feed, wagon repair kits. They wear out, so demand is permanent. They change neither detection range nor combat stats.
+3. Wagon parts as side-grades (capacity vs. speed vs. durability), within fixed bands and never above base speed on the main road.
+4. Cosmetics: dyes, fabrics, lacquer work for clothing, wagons and the trading office (Kontor).
+5. City orders: a city orders a quantity with a delivery destination, paid only on arrival. A reason for Trader trips.
+6. Building projects: supply and expansion of guild fortresses per #68 (topic 5) and material for estates (topic 3).
+7. Job tools: wagon parts and freight bills for Traders; traps, bandages and danger reports for Hunters; lockpicks, caltrops and Thief scrolls for Thieves (table in topic 1).
+
+Excluded: combat stats beyond the G07 limits, detection advantages, speed above the main road's base speed, and anything buyable for money (CLAUDE.md, rule 3). This also applies to masteries and job tools.
+
+### Cross-cutting: rules for all seven topics
+
+These rules come from the red-team review and apply to every topic that creates goods, rewards or logs.
+
+- **Collusion with second accounts and friends:** trophies, job XP and wages from PvP are only given against unconnected opponents. Connected means: shared guild, friends list, shared device or payment method in the last 30 days. The fight must also have a real karma consequence. Yields decline per player pair per week. Captured order goods give the thief only the raw value, not the order's premium. Matching device and payment method processes personal data; the data protection point applies.
+- **Duplication:** origin, quality, spoilage and maker's mark make stacks unequal, and every new transfer path is an attack surface. New World disabled all currency transfers on 1.11.2021 because of duplicated gold: sending, guild bank, player trade and trading posts [79]. On 15.11.2021 a second shutdown followed because of an item duplication bug [80]. Consequences:
+  - Origin only as a region enum, no mixed stacks.
+  - Maker's mark only on goods that do not stack.
+  - Every transfer path (lease storage -> cargo, fortress storage, Kontor) runs through the idempotent crediting path of MMO-G04-02 ("Prevent transaction duplication") and gets a test with a command sent twice.
+  - Every transfer path has its own kill switch, so trade as a whole need not be shut down.
+- **Data protection** (not legal advice; the legal decision is the owner's):
+  - The unstuck log with recent positions and the crediting log are personal data. Data minimisation and storage limitation apply (GDPR Art. 5(1)(c) and (e)) [81]. Hence: fix the purpose, deletion period e.g. 30 days for raw data, analyses only aggregated without account ID, plus a privacy notice.
+  - Art. 22(1) gives the right not to be subject to a solely automated decision with legal or similarly significant effect. Para. 3 names human intervention, expressing a view and contesting [82]. Bot bans therefore only after human review and with an appeal path (fits MMO-G11-05).
+  - The number of reports never triggers a sanction automatically. In New World in 2021, per Mein-MMO, the strongest players of the opposing side were mass-reported shortly before wars and provisionally banned for 24 h [84]. I know the PC Gamer report only from search excerpts (unverified) [83].
+- **Pay-to-skip:** per CLAUDE.md rule 3 the owner considers pay-to-skip defensible; the tension with "No power for money" is an open decision. For workshop timers, lease renewal and spoilage this would become pay-to-win: skipped crafting time means more cargo and more wagon parts. Recommendation: no shop item shortens a timer whose result is tradable or PvP-relevant. Simplest are flows without such timers (open question 14).
+- **Predecessors and law:** under US case law, game rules and mechanics are not protected, their expression and look-and-feel are (Tetris Holding v. Xio, D.N.J. 2012) [76]. I could not load the full text; the content comes from summaries (unverified). Legal risk is low as long as names, visuals and texts are original. The real risk is the "no copy-paste" requirement: a false claim of uniqueness leads to wrong decisions. Genuinely original are the job contracts, i.e. the Hunters' escort contracts and the Thief scrolls with value bands. The topics are aligned to this. With decision 3 come the job-neutral uses of lifeskills (topic 1).
+- **Bot defence is permanent work:** detection, ban waves and appeals run continuously. From G09 they belong in the budget as monthly hours. The amount can only be estimated with alpha telemetry. With character XP from lifeskills (decision 2) it matters even more.
+
+---
+
+### 1. Lifeskills and gathering (wood, ore and stone, herbs, later mulberries)
+
+**Term:** "Lifeskill" translates BDO's "Life Skill"; the German BDO wiki says "Arbeitstalente" [75]. It stays the working term in this document. The game still needs its own umbrella term. Per decision 6, individual skills carry the names of the crafts (list below).
+
+**Decided (1, 2, 3, 5):** every character can learn all lifeskills, regardless of job. There is no fourth job. Lifeskills grant lifeskill XP and character XP, must be useful to all three jobs, and at most two masteries are active at once. This is option A of the first version ("lifeskill for all"), a genre-proven pattern: BDO life levels [3], trade skills in New World [13][14], gathering fame in Albion separate from combat [23][24], OSRS skills [42]. Rejected: option B, a fourth job "Gatherer" (none of the games studied makes gathering an alternative to a combat class), and option C, no player gathering, only NPC raw goods.
+
+**Derivation**
+1. Player motive: progress without combat (the owner's wish, now decision 2), calm routine, mastery, feeling needed. Gatherers want to see it pay off: in level, money or demand. This holds for every job, including a Thief who starts no caravan (decision 3).
+2. Source: gathering creates goods from nothing. Without a sink prices fall, and bots profit first. OSRS names Woodcutting, Fishing and Mining as typical bot targets [43]. New World has long had complaints about gathering bots and the price pressure they cause; these are player reports, so anecdotal [15][16][17].
+3. Sinks: loss of cargo to thieves and NPC bandits, processing and consumption (topic 2), plus the job tools in the table below.
+4. Fixed limits: the server decides node state, position, rhythm and crediting (rule 2). XP only for active play (G07, MMO-G07-02). The main road stays the fastest path. Free-to-play makes second accounts and bots cheap, so every per-account limit is weak.
+5. Character XP from gathering is not a documented standard pattern in the research. BDO separates life levels from combat. An older guide calls character XP from lifeskills too low for levelling; the newer official wiki mentions some combat-skill XP [3][5]. For New World it is unverified [13]. OSRS makes gathering a full path with levels up to 99 [42]. The owner chose character XP (decision 2), so the brakes against bots must sit all the firmer.
+6. Conclusion: gathering must be active. Yields must enter the cargo cycle instead of travelling invisibly. Each job needs its own use. Gathering XP must be included in the G07 simulation (MMO-G07-03). And anything a bot does more easily than a human must not bring extra yield.
+
+**Names and starting scope (proposal for decision 6)**
+
+Basis: the crafts of the Silk Road era in China, with translated occupation names. The era is not fixed in the repository (open question 3).
+
+| Area | Lifeskill | At start? |
+|---|---|---|
+| Gathering | Woodcutter | yes |
+| Gathering | Ore Cutter | yes |
+| Gathering | Herb Gatherer | yes (open question 2) |
+| Gathering | Mulberry Farmer | later, with estates (topic 3) |
+| Processing | Cartwright | yes |
+| Processing | Iron Founder | yes |
+| Processing | Papermaker and Inkmaker | yes |
+| Processing | Silk Weaver and Dyer | later (silk chain, topic 2) |
+| Processing | Lacquer Master | later |
+| Processing | Potter | later |
+| Processing | Apothecary | later |
+| Processing | Jade Carver | later; per the owner's naming proposal raw jade comes from the west and is carved in Chang'an (historically unverified) |
+
+So at start three gathering and three processing skills, as decision 6 requires. The three processing skills together cover all three jobs (table below). Simple herbal goods such as provisions, feed, bandages and smoke and sleep powder are made at start in the city workshop as an NPC service from gathered herbs (topic 2), so the Herb Gatherer counts for the Thief too. Smoke and sleep powder are checked against the G07 power limit. The Apothecary comes with a content patch.
+
+**Job-neutral: whoever produces need not transport (proposal for decision 3)**
+
+- **Principle:** everyone can sell raw goods in the nearest city at the local price without market risk. The assignment the owner read says "without risk"; whether the way there is also protected is open question 6. More profit only via caravan to a distant market, and that is the Traders' game. How "without risk" fits "every trade good is cargo" is under the cargo point below.
+- **Market between the jobs:** each job has its own uses for the products. A Hunter buys traps from the Iron Founder, a Trader paper for freight bills, a Thief caltrops from the Cartwright, or each makes them himself.
+
+| Lifeskill | Trader | Hunter | Thief |
+|---|---|---|---|
+| Woodcutter -> Cartwright | wagon parts, weatherproof crates | barricades, torches for night escorts | caltrops and roadblocks against carts, decoy crates |
+| Ore Cutter -> Iron Founder | fittings, axles | traps against NPC bandits | lockpicks, crowbars |
+| Herb Gatherer (later Apothecary) | provisions, feed | bandages, medicine | smoke and sleep powder, ropes |
+| Papermaker and Inkmaker | contracts, freight bills | danger reports | Thief scrolls (reconnaissance) |
+| Silk Weaver and Dyer | valuable goods | guild banners | disguise as merchant |
+
+For all jobs: repairs, provisions, dyes for own cosmetics, material for estates (topic 3) and guild buildings (topic 5).
+
+- **Paper and ink for the Thief:** per `docs/game.md`, Thieves activate job-rank-dependent reconnaissance scrolls in their hideout, with cooldown. Better tiers narrow the area, identify the caravan type and finally show a value band. Hunters have their own danger reports. If scrolls and danger reports are made from paper and ink, the lifeskill is tied directly to the Thief's play. Paper is a Chinese invention and fits the world (unverified). Guardrail: which tier a Thief can activate stays bound to his job rank. Paper does not replace a job rank, and the client still receives only what the role shows (`docs/game.md`). Details in open question 10.
+- **Guardrails for job tools (proposal):**
+  - Everything that acts in PvP (caltrops, roadblocks, barricades, smoke and sleep powder, bandages) is checked against the G07 power limit.
+  - Caltrops, roadblocks and barricades are time-limited, do not stack and count as part of a raid or a defence. Karma and PK flag apply. So nobody blocks a route permanently.
+  - Traps against NPC bandits do not affect players.
+  - Torches make the carrier more visible, not more perceptive (topic 2).
+  - The merchant disguise touches the visibility rules (G06) and is open question 11.
+- **Signature chain:** silk from mulberry to bale, details in topic 2.
+
+**Masteries (decision 5; the examples are proposals)**
+
+Everyone can learn all lifeskills; at most two masteries are active at once. Masteries give utility, never combat power, player detection, or speed above the main road's base speed. The limit of two ensures nobody has all mastery benefits at once and players with other masteries are needed. Base recipes stay open to all. How to switch a mastery is open question 9. Examples:
+- **Cartwright:** repairs a broken wheel on the road and so saves a caravan. A Thief can also make a captured cart drivable again.
+- **Ore Cutter, "Prospecting":** shows rich veins nearby. Only nodes are shown, never players or cargo.
+- **Herb Gatherer:** recognises plants and brews stronger mixtures, within the G07 bands.
+- **Woodcutter:** builds a roadside camp with fire as rest and weather shelter. The camp is no PvP safe zone and no rest point for unstuck (topic 6), heals and buffs nothing beyond base values, and disappears after use so no build spam arises.
+- **Papermaker:** makes higher-grade scrolls, bound to the job rank of whoever activates them.
+
+**Details (from the first version, still proposal)**
+- **Every trade good is cargo.** The server marks every trade good, raw or processed, as cargo regardless of weight. Otherwise the most valuable and lightest goods (lacquer, dye, fine parts) would travel invisibly in hand luggage, and several second accounts with full bags would replace a cart.
+  - The smallest form is the back basket (Kiepe). It is visible to Thief scrolls, slows the carrier and has a value limit, not only a weight limit. Beyond that only with pack animal or cart.
+  - The scrolls' value bands apply to all cargo. A crate of lacquer appears in the same band as a cart of ore of equal value.
+  - The personal bag only holds tools, own provisions and quest items.
+  - Sale, handover, storage and city orders accept trade goods only from cargo.
+  - Test: the server rejects trade goods in the bag.
+  - On "whoever produces need not transport": the short way from the find to the nearest city stays cargo in the basket. "Without risk" in the proposal means: safe purchase at the local price, without market risk. The basket's value limit keeps a possible loss small. Whether this way should be fully protected is open question 6.
+- **Risk instead of quantity.** Better qualities at side routes and remote slopes. Higher-value resources in riskier zones are known from Albion [26][27]. Loud mining attracts NPC bandits. Something similar exists in Valheim, supported only by community sources, officially unverified [74]. So that noise does not become a spawn button:
+  - Bandits drawn by noise attack only the causer and their group. A griefer cannot pull them onto a foreign caravan.
+  - They vanish when that group leaves the node and drop no loot or only capped loot.
+  - They count against the region's existing encounter budget. Per `docs/game.md` this budget accounts for job experience and cargo risk.
+  - This yields the contract type "Mining escort" (Schürfgeleit) for Hunters. Pay depends on the secured gathered quantity, not on bandits killed. So a second account ordering bandits does not pay off.
+- **Rhythm as comfort, not yield.** Each strike has a good moment that is heard (the vein rings brighter) and also seen. The second signal is for accessibility, as with the Thief scrolls. Because the client must show the signal, a bot can read it and hit every time. So "good" and "perfect" give equal yield and XP. The rhythm only provides tempo and sound variety. The window is generous, the server only checks plausibility (position, node state, strike sequence), and the rhythm can be switched off without yield loss. This protects players with high latency or motor impairment, and a forged client timestamp gains nothing.
+- **Node ownership.** A node belongs to the active gatherer until N s after their last strike. Nobody can steal the last strike with bonus. In groups the yield is split in proportion to strikes.
+- **XP (decision 2; details are proposal).** Lifeskill XP without limit, plus character XP on the main bar.
+  - Rate: character XP per hour of active work is comparable to combat, with a surcharge in risk areas. Values come from the G07 simulation (MMO-G07-03).
+  - Brakes against bots: diminishing yield and XP at the same spot, wandering deposits (rich veins and stands change place, so fixed bot routes go stale) and the regional depletion below. Gathering happens in the open world, not in instances.
+  - The first version instead had a rate below combat XP and a weekly quota per account, with the same total as seven daily quotas: full rate until then, strongly reduced afterwards. Whether the weekly quota stays as an extra brake is open question 7.
+  - Switch: character XP from lifeskills stays server-side switchable. In closed tests it is on so the simulation measures it. Publicly it is on from the start (decision 2). Bot detection and trust level are therefore a precondition for the public launch of lifeskills as a whole, otherwise bots level accounts to the job choice at 30 and sell them. The switch is only an emergency brake for an incident (open question 8).
+- **Limits and bot protection.**
+  - The limit applies to extraction of raw materials, never to trade. Trade is the Traders' job.
+  - Extraction is limited through node depletion per region, not per account. Per account every limit would multiply with free second accounts. Bots then compete with players for the same quantity, so detection remains mandatory.
+  - An account may trade raw materials and cargo only from a trust level, e.g. job choice at 30 plus playtime. Models: OSRS restricts new free accounts in trade until they have over 20 h playtime, 10 quest points and total level 100 [69]. Jagex limited transfers from new free accounts to 25,000 coins per 24 h in 2011 [70].
+  - Every credit is logged server-side, with purpose and deletion period (cross-cutting: data protection). OSRS resets skills and bank value of bots [43]. The press figures for 2026 (6.2 million bans) are unverified [44][45].
+
+**Recommendation:** lifeskill for all, character XP and two active masteries are decided. For the details: every trade good as cargo, job-neutral uses per the table, masteries with pure utility, character XP with the brakes above. At start three gathering skills (Woodcutter, Ore Cutter, Herb Gatherer) and three processing skills (topic 2). The first version started with field crops and grain (Huayin), wood and ore/stone, herbs later (open question 2).
+
+**Original or genre-standard?**
+- Genre-standard: own gathering levels (BDO, New World, Albion, OSRS), tool tiers, better resources in risk zones (Albion). Specialisations as a system exist in Albion [24]. Whether any game allows exactly two active masteries was not researched.
+- Closest predecessor: ArcheAge trade packs. They are made from region-typical materials and slow the carrier. "The longer and the more dangerous the route, the higher the pay." Enemies take the goods, and whoever delivers a foreign pack gets 80 %, the maker 20 % [72][73]. Noise that attracts enemies exists similarly in Valheim (community source) [74].
+- Difference, checkable: every gathered cargo can be secured by a Hunter contract (escort or mining escort), and a thief finds it only via a scroll that shows its value band. Each lifeskill has its own use for Trader, Hunter and Thief, and Thief scrolls are made from paper and ink. Price follows the G05 regional prices, and character XP from lifeskills has an emergency switch and is braked by diminishing yield at the same spot. Terms and systems of other games are not adopted.
+
+**Effort:** M for the core (three raw materials, server validation, cargo connection, node ownership). L at full scope with mining escort, noise bandits and trust level. New and not yet estimated: masteries, diminishing yield at the same spot, wandering deposits. The job tools from the table count under topic 2. Gathering sounds count in topic 7, bot detection from G09 as running cost.
+**Art (not in the hours, estimate):** 3 tool models (pickaxe, axe, sickle), one gathering animation per tool with wind-up and abort, 3-4 node types (ore vein, boulder, tree, herb stand or grain field depending on the starting choice) with about 3 extraction stages each, 3-4 effects (sparks, splinters, shavings, leaves or chaff). This is the largest block of the topic.
+**Earliest gate:** G07, because of the XP rule and the simulation. Precondition is G05 (cargo and regional prices).
+
+**Open questions for this topic:** nos. 1-11 at the end.
+
+---
+
+### 2. Processing and crafting
+
+**Decided (1, 5, 6):** processing is a lifeskill like gathering, with levels and at most two active masteries. A blacksmith as its own job is rejected. This matched the owner's gut feeling ("maybe too much") and the research result. So option B of the first version applies ("second lifeskill crafting" with levels and specialisation), with occupation names per decision 6 instead of "blacksmith, carpenter, cook, dyer". Option C (blacksmith as own job) is dropped.
+
+Metalwork exists as a lifeskill, in the name proposal as Iron Founder (proposal, the name list is not decided).
+
+**Derivation**
+1. Player motive: mastery, min-maxing (the owner's point), expression (colours, lacquer) and the feeling that others need my goods.
+2. Source: the workshop turns raw goods into goods with more value per weight. That makes a trip more worthwhile and makes cargo more attractive to thieves. Because the goods get lighter, they must still remain cargo (topic 1).
+3. Sink: the sinks that work in the genre are consumption and loss. Examples are worker feed in BDO [2] and inventory loss on death in Albion zones [25]. For us that is provisions, repair, feed and wagon parts with durability.
+4. Fixed limits: the G07 PvP power limit and "no power for money" (rule 3; the tension with "limited combat strength" in `docs/game.md` and with pay-to-skip is an open owner decision). In cargo PvP, speed is escape power. Per `docs/game.md` the main road is "the shortest and fastest path under comparable conditions"; wagon parts must not tip that. In a small team every recipe is balancing work.
+5. Conclusion: processing yes, but as a tool of the cargo and caravan economy and of the three jobs, not as a second source of combat gear, speed or detection.
+
+**Implementation (proposal)**
+- **Workbenches without timers.** Work happens at workbenches in the cities. From the earlier option A ("city workshops as a service") remains: no timer, so no lever for shortcuts in the shop. Transport costs the time. The lifeskill level decides what you can make and in what quality. Simple goods such as provisions, feed, bandages and smoke and sleep powder can still be made by an NPC for material and fee.
+- **XP (decision 2; details proposal).** Processing grants character XP. The brakes from topic 1 are location-bound and do not apply at the workbench in the safe city, and the risk-area surcharge does not apply. Proposal: diminishing XP for the same recipe in a row and a rate below gathering in risk areas, values from the G07 simulation (MMO-G07-03). Since material is tradable, bought material, also bot-gathered, would otherwise become character XP (open question 15).
+- **Start:** Cartwright, Iron Founder, Papermaker and Inkmaker. Each of these skills has recipes for all three jobs (table in topic 1).
+- **Guild form from #68.** Per #68 a fortress workshop needs a building tier, real stock and an imported component for special goods. Proposal: this component can come from player crafting, e.g. fittings from the Iron Founder. This gives crafters orders from guilds (topic 5).
+- **Silk chain as signature chain.** Mulberries on an estate near Huayin, silkworms, reeling, weaving: silk bales as the most valuable cargo in the game, going west (design goal). The chain needs estates (topic 3) and therefore comes with them. It gives all three jobs work: the Trader hauls the bales, the Hunter secures the trip, and a Thief sees the high value band on his scroll.
+- **Jade Carver (later).** Per the owner's naming proposal raw jade comes from the west and is carved in Chang'an (historically unverified). This is the opposite direction to silk, so the road east also carries valuable cargo.
+
+**Additions from the first version (remain)**
+- **City orders** with delivery destination. The goods are paid only at the destination, a Trader takes the trip, and a Thief can intercept it. Captured order goods give the thief only the raw value, not the order's premium. Otherwise one's own Thief second account would intercept one's own order.
+- **Wagon parts as real side-grades** in fixed bands:
+  - No part raises speed above the base speed on the main road. More capacity costs speed. Parts for side routes only reduce the terrain penalty. Example: a light cart loses less speed on side routes and carries less, but stays below the main road's base speed there too. So the main road remains the fastest path at comparable load.
+  - Mobility explicitly becomes part of the G07 power limit. Every part is checked against G05 and G07.
+  - Parts are tradable but bound on attachment.
+  - Min-maxing lives here, without raising PvP combat power or escape power.
+- **Consumables** change neither detection range nor combat stats. A torch makes the carrier more visible, not more perceptive, also in fog (G06). Provisions prevent penalties on long trips but give no bonus above base values.
+- **No craftable weapons or armour with higher stats than loot.** Only repair and cosmetic variants are allowed. This also applies to the Iron Founder: fittings, axles, traps, lockpicks and crowbars yes, better weapons no.
+- A maker's mark on the goods (the crafter's name) would be good for reputation, but only on goods that do not stack (cross-cutting: duplication). The pattern is known in the genre but not documented in the research.
+
+**Recommendation:** crafting as a lifeskill at workbenches without timers, starting with three crafts, the silk chain together with the estates. Blacksmith as job is rejected.
+
+**Original or genre-standard?**
+- Genre-standard: crafting as its own strand (BDO [3], New World [14], OSRS with production skills including Smithing [42]) and workshops with NPC workers (BDO [2]).
+- Closest predecessor: ArcheAge, where trade packs are made from region-typical materials and moved as slow, removable goods [72].
+- Difference, checkable: finished goods are paid in full only at the destination, a captured order gives the thief only the raw value, and no crafted part raises combat stats, detection or speed above the main road's base speed. Paper and ink are material for Thief scrolls and Hunter danger reports.
+
+**Effort:** workbenches without timers (formerly A): M. Crafting as lifeskill with masteries (formerly B): L. Blacksmith as job (formerly C): dropped, was XL. The silk chain is not estimated, it comes with topic 3.
+**Earliest gate:** G09 (extended alpha scope, MMO-G09-05), after G07 has fixed the power limits.
+
+**Open questions for this topic:** nos. 12-15 at the end.
+
+---
+
+### 3. Estates (passive production)
+
+**Derivation**
+1. Player motive: ownership, a long-term goal and the feeling that the world keeps working while you are offline.
+2. Source: offline yields are goods without playtime and thus the biggest lever for inflation and multi-accounting. In a free-to-play game second accounts are free. A per-account limit therefore mainly slows honest players.
+3. Sink: wages and feed. BDO limits workers via stamina refilled with food and via storage logistics [2]. Transport risk adds to this.
+4. Fixed limits:
+   - No XP offline (G07). Offline yields also must have no PvP effect; G07 so far only regulates XP.
+   - Larger quotas must not be available for money. ArcheAge tied land and offline labour points to the paid Patron subscription; the press called it a severe restriction for free-to-play players [30][31].
+   - Scarce land creates land rush and hoarding (ArcheAge [29], the lottery in FFXIV [35][36][37]).
+   - The map is handbuilt, the team small.
+5. Conclusion: no new land, no hoarding, low yields, no mandatory logins and pickup only when active.
+
+**Options**
+- **A - Lease shares in existing farms, pits and brickworks around the cities.** The places are already handbuilt, so no new map area.
+  - Lease slots are unlocked through job rank from active play, not per account.
+  - Costs depend on the player's own number of leases and a fixed capacity per farm, not on the total number of lessees in the region. Otherwise second accounts lease cheaply and drive up the price for others. Rising upkeep with the number of own buildings is a genre pattern; Albion does it for hideouts [21].
+  - A lease expires (e.g. after two weeks, to be tuned in playtest) and can only be renewed actively. This prevents hoarding.
+  - Yield accumulates in the farm's storage. A full storage stops production instead of spoiling. So there is no pressure to collect at a given time.
+  - Lease yields are only trade goods and cosmetics, no wagon parts and no consumables.
+  - Pickup is cargo and can be intercepted. Farms have several exits and brief protection on leaving, so thieves cannot simply wait at the only gate.
+  - Pickup can be assigned as an order to a Trader. That is new content for the job and fits the principle "whoever produces need not transport" (topic 1).
+  - The silk chain starts here (proposal, topic 2): mulberries on a lease farm near Huayin, tended with the Mulberry Farmer lifeskill. Active tending gives XP per topic 1, the passive yield does not.
+  - Pro: no spam, no map change, uses the cargo cycle.
+  - Con: less feeling of "own plot".
+- **B - Own plots (first proposal 3):**
+  Pro: strong sense of ownership.
+  Con: scarcity, lottery and hoarding. Then demolition rules are needed as in FFXIV, where an estate is demolished after 45 days without entering, with warnings at 30, 35 and 42 days and 80 % refund of the base price [38][39]. Plus map work. XL.
+- **C - Workers via menu, goods appear in the city storage** (the BDO worker principle [2]; BDO ties nodes and houses to a family-wide currency, per a community guide [4]):
+  Pro: cheap (per decision 4 no deciding reason).
+  Con: goods teleport and bypass the core game. Too close to BDO.
+
+**Assessment of first proposal 3: improve.** Plots become lease shares in existing places. Plus: storage at the farm, production stop when storage is full, a weekly cap, no XP for passive yield (G07: no XP offline), no PvP-relevant yields and nothing of this in the shop. Whoever works actively on the farm as Mulberry Farmer gets lifeskill and character XP as with any lifeskill (decision 2). The core of the first proposal remains and is the real unique feature: the yield must be driven to the city, and thieves can intercept it. Yield per hour is clearly below active gathering. **The storage is safe, the trip is not.** Nobody is robbed offline.
+
+**Recommendation:** A, but only after launch, when cargo and prices are stable.
+
+**Original or genre-standard?**
+- Genre-standard: passive workers (BDO [2]), labour points (ArcheAge [30]), land and plots (ArcheAge [28], FFXIV [35]).
+- Closest predecessor: the BDO workers who extract raw materials at nodes [2].
+- Difference, checkable: the lease yield exists only as cargo at the farm in the open world and reaches a city only via a trip that a thief can intercept and a Trader can take over on order.
+
+**Effort:** A: L · B: XL · C: M.
+**Earliest gate:** G09, realistically only after G11 as a live update.
+
+**Open questions for this topic:** nos. 16-18 at the end.
+
+---
+
+### 4. Housing
+
+**Derivation**
+1. Player motive: expression, collecting and showing off, a meeting place and storage.
+2. Economy: housing is mainly a sink (furniture, rent). It becomes a source only with bonuses. Storage space is economic power in a cargo game.
+3. Fixed limits: scarce plots in the world cause years of trouble. FFXIV has a lottery with 5 days of registration and 4 days of results, and per the press there are still too few plots [35][36][37]. Free decoration is expensive: placement, collision, storage and abuse must be solved. Own interiors as instances are also expensive: per an answer in the Unreal forum one starts several server processes for this, one per instance [65]. That is a forum source, not Epic documentation. Cosmetic furniture in the shop is compatible with rule 3. More storage for money would be an economic advantage in a cargo game.
+4. Conclusion: first without own instance, available to all without scarcity, start small.
+
+**Options**
+- **A - Instanced courtyard house in a city (first proposal 4):**
+  Pro: no scarcity.
+  Con: instances (one server process per instance plus orchestration [65]) and free decoration together are L-XL.
+- **B - Kontor in stages:**
+  - B1, Kontor counter: a counter in the trading house of the real city with surfaces for storage, cargo ledger and trophies, no own room. S-M.
+  - B2, Kontor room: later a rented room with fixed layout, fixed trophy places and storage. It needs the same instance technology as A, hence L. It can later be extended to the courtyard house.
+  - Pro: B1 is quickly deliverable.
+  - Con: little freedom of design.
+- **C - Plots in the open world:**
+  Con: scarcity, map spam, XL. Reject.
+
+**Assessment of first proposal 4: keep, with B as first stage.**
+- Trophies arise from the player's real trips in the server log, for all three jobs. Examples: the first delivery to Chang'an, a trip with three repelled raids, the most valuable intercepted cargo. PvP trophies count only against unconnected opponents (cross-cutting: collusion), otherwise friends stage the raids.
+- The choice of city is a logistics decision because the storage lies there.
+- Storage space comes only from playing, not for money.
+- On decision 4: the staging follows not price but the quality goal. Instances and free decoration bring errors in placement, collision and storage that must first run stably. B1 delivers a small, fully tested core on which B2 and A build. If the owner wants to start directly with more design, that is in open question 19.
+
+**Recommendation:** B1 first, B2 and A later, reject C.
+
+**Original or genre-standard?**
+- Genre-standard: housing itself (FFXIV [35], OSRS Construction, where one's own house costs 1,000 coins [42]).
+- Closest predecessor: housing with storage and trophies as FFXIV offers [35].
+- Difference, checkable: every trophy is generated from the server log of a real trip against unconnected opponents, and the storage lies only in the chosen city, so every storing requires a trip there.
+
+**Effort:** B1: S-M · B2: L · A: L-XL · C: XL.
+**Earliest gate:** G09 for the Kontor counter, room and courtyard house after launch.
+
+**Open questions for this topic:** nos. 19-20 at the end.
+
+---
+
+### 5. Guild fortresses
+
+**Starting point: the owner's draft in issue #68.** Fortresses are not a new idea. The repository already has the owner's draft in issue #68 (MMO-G09-05, "Bound expanded alpha content"). The parts that matter here (summary, not re-read on GitHub for this version):
+- **Conquest:** a guild can conquer a fort in a siege window and must then supply storage, repairs and expansions itself.
+- **Supply:** a visible pack-animal caravan brings supplies. Nearby deliveries cover basic needs, longer supply routes require special raw materials. Player and NPC thieves can raid the caravan. The guild defends itself or pays for an escort by players or NPCs (#38).
+- **Three site tiers (draft):** entry fort at Huayin, middle fort toward Huazhou, higher fort toward Chang'an.
+- **Defence:** watchtowers cost raw materials and are manned by NPC archers. Melee defenders hold the expandable main building. A manned inner tower can reveal invisible players locally (#44).
+- **Storage:** raidable storage slots with assigned goods and capacities, key raw materials in the core chamber. From the first alarm the storage can be neither repurposed nor emptied.
+- **Own production:** a lumber service produces local basic materials. The workshop needs a building tier, real stock and an imported component for special goods.
+- **Public trade point:** independent players and guild members can accept caravan orders. NPC Traders run one-time or limited named standing orders. Tested are 1, 2 and 3 order slots per site tier, with one open trip per order.
+- **Later:** after two independent proofs a Hunter can trigger a regional attack on the Thieves' main hideout, at most once per rolling seven days.
+- **First fortress trial:** one fort and one supply chain. Re-estimate before higher tiers.
+- **Noted for later:** guild founding, invitations, member list, shared chest with separate rights and log, an inventory draft and an idea store "king election" without implementation order.
+- **Decision log #101:** holds the open product decisions (raid, recall time, hideouts). On "fort raid and own production": first fortress test with one wood production, one import and capped goods loss per raid. To decide: how much a small guild should risk in absence and what tiers 2 and 3 really need.
+
+This section only supplements #68. Where the first version proposes something different from #68 or regulates something #68 leaves open, it says **proposal for #101**.
+
+**The owner's concern: what do weak guilds get out of it?**
+- **#68 contains a starting point: the entry fort at Huayin (site tiers as draft).** My reading, not explicitly in the #68 summary: a weak guild starts at the entry fort, where nearby deliveries cover basic needs; the longer supply routes with special raw materials belong to the forts toward Huazhou and Chang'an. How much a small guild should risk is still open per #101.
+- **Clamps so the entry fort stays with weak guilds (proposal for #101):**
+  - Eligibility by holdings: eligibility for a tier depends on all places the members held in the last 30 days. Whoever held a higher fort in that time may not attack the entry fort. So a large guild cannot occupy the entry fort with its best 20 as a second guild.
+  - Participation once per week per character and account, across all tiers. Whoever wants to take part must have belonged to the guild for at least 7 days.
+  - Headcount is limited per tier. 5, 10 and 20 are placeholders, the real numbers come from load measurement. Since G07 limits power differences anyway, tiering goes first by headcount. Level barriers only if the simulation requires them.
+  - A lost challenge costs no holding already held.
+- **Risk in absence, the question from #101 (proposal for #101, deviates from #68):** attacks on supply count for the fortress only in an announced siege phase, e.g. 48 h before the combat window. Outside it a raid is normal cargo theft with no effect on the fortress. This prevents a guild from another time zone from wrecking the supply at night. Together with the capped goods loss per raid from #101 and the storage lock from the first alarm from #68, the damage to a small guild stays limited. The #68 summary names no phase for raids; that is the deviation. Not covered are the raidable storage slots from #68. Proposal for #101: either storage raids always count only with the capped goods loss per raid (#101) and the alarm lock (#68), or they too count only in the siege phase (then a second deviation from #68). Also to clarify: whether unregistered thieves have access in the combat window.
+
+**The owner's question: how does Black Desert do it?** In short, there not every guild builds a permanent fortress in the world. Per the official wiki [1]:
+- **Three area tiers with hard participant counts:**
+  - Tier 1: 25-30 players, gear limit 550, AP limit 395. A footnote on the page gives 720 instead; older pages give other numbers.
+  - Tier 2: 40-50 players, 720/680.
+  - Tier 3: 55-75 players without limits.
+  - The limits vary by weekday.
+- **Fixed time windows:** node war daily except Saturday, conquest war on Saturday. Occupation mode lasts 1 h, build mode 2 h.
+- **Two modes:** in occupation mode nothing is built, and whoever holds the existing fort at the end wins. In build mode each guild buys and places a fort for that war and must destroy the others' forts. Siege add-ons cost 10-50 million silver and are destroyed after the war. That the fort also disappears afterwards is not in the research (unverified). So "every guild builds a fortress" there means: a build site for a time, not permanent ownership.
+- **Limits:** each guild may take part once per week. Personal rewards only from 100 guild kills/deaths. Taxes for holders are 4-12 billion silver depending on tier, for castles 30-70 billion [1].
+- **Conquest war:** only whoever holds a tier 2 or 3 node may take part, with at most 100 members. The union system came because small guilds otherwise had to merge. The tiers are meant to ease entry for small guilds, and a lost challenge costs no node already held [7]. Source is the Korean server, undated.
+- **Criticism:** lag and disconnects in large battles. In 2021 there was compensation after an error in node and conquest war [8].
+
+**For comparison**
+- New World: 50 vs 50 by schedule on a protected battlefield without bystanders [9]. Since March 2022 it is 40 vs 40, because defenders won in about 80 % of cases (target ca. 60 %). Justified also by performance [11]. Whether that is still the cap today is unverified.
+- Before a war in New World the territory must be weakened, and the attacker is drawn by lot [10]. A 24 h cooldown appears only in a secondary source (unverified). The criticism that this excludes small groups is unverified [12].
+- New World, collusion: guilds handed territories to friendly guilds without a fight, per Mein-MMO of 19.10.2021 [78]. Lag in wars from area damage was confirmed as a problem in 2021; as a deliberate tactic it is unverified [77].
+- Albion: one HQ hideout per guild that stays invulnerable only with enough power cores. Attackers can cut the core supply (altchar, 11.09.2021). Upkeep of other hideouts rises with their number in the region [21]. An attack window of 20 min is unverified [22].
+- ArcheAge: the siege right is auctioned [28]. There were worries about a land rush [29].
+- GW2 WvW: planned alliance limit of 500 players and matchmaking. Time zones are there only a possible later factor [32].
+
+**Derivation**
+1. Player motive: guilds want a shared goal, fame and territory. Weak guilds need reachable goals (the owner's point).
+2. Source and sink: a fortress brings income, and wealth gathers with the strongest. Sinks are construction and upkeep, in #68 the supply of storage, repairs and expansions.
+3. Fixed limits:
+   - Server: in G02 an encounter with eight players was measured. We fix public capacity only after load measurements (`docs/roadmap.md`, `docs/game.md`). 25 vs 25 is not documented for us today, and the same holds for the road battle over supply.
+   - Map: the map is handbuilt. Freely placed structures lead to spam and land rush.
+   - The Jade Road must stay neutral.
+   - Time zones are unsolved in the genre as well.
+   - Large guilds bypass limits via shadow guilds, guild hopping and collusion.
+   - The owner rejects a separate layer.
+4. Conclusion: fixed sites, small groups, time windows and tiers, limits per character and account rather than per guild. The fortress is part of the road economy. This matches #68: fixed sites, supply as the core, three tiers.
+
+**Options**
+- **A - Fortress trial from #68 with additions (recommended).** The core of #68 (fixed sites, three site tiers as draft, supply by pack-animal caravan, conquest in the siege window) largely matches the improved first proposal 5 of the first version. On a separate layer the #68 summary says nothing; "no separate layer" is the owner's wish and a proposal for #101. The first version's stages (waystation without PvP, watchtower, pass fortress later at Jade Gate) are dropped in favour of the three site tiers from #68. With the waystation also goes the rule to cap supply contributions per head and rate them by quota, because per the summary #68 provides no building race between guilds. The additions below go as proposals into #101.
+  Pro: no spam, the map stays intact, and all three jobs have a role.
+  Con: high load risk and difficult balancing. Full scope is XL.
+- **B - Freely buildable small fortifications outside a protected zone around the Jade Road:**
+  Pro: the owner's original idea.
+  Con: spam, collision with the handbuilt map, structures for harassment, permanent server-side storage and the land-rush pattern from ArcheAge [29]. Hardly testable for a small team. Reject. #68 also relies on fixed sites, so the owner's spam problem is solved.
+- **C - Drop entirely:**
+  Pro: saves XL (per decision 4 no deciding reason).
+  Con: the owner's wish for a real fight over a fortress is lost, and the trial from #68 would lapse.
+
+**Additions to #68 from the first version**
+- **Placement (proposal for #101):** a few handbuilt sites, only at forks of side routes, never on the main road. This matches the owner's wish "not near the Silk Road / Jade Road". #68 names only the direction (at Huayin, toward Huazhou, toward Chang'an).
+- **Clamps for weak guilds (proposal for #101):** see above under the owner's concern.
+- **Supply effective only in the siege phase (proposal for #101, deviation):** see above. Also: decay depends on weekly demand, and unused fortresses fall back by themselves. Such fallback is not in the #68 summary.
+- **Combat time (proposal for #101):** the siege window from #68 should lie in fixed weekly windows. Both sides alternately strike time slots from a short menu of regional times, instead of the defender choosing the one worst for the attacker.
+- **Population (proposal for #101):** the population cap with queue at the loading screen also applies to the side-route regions around the fortress, not only in the combat window.
+- **Rewards (proposal for #101):** only with a minimum participation of the other side and not between guilds that had common members in the last 30 days. So a cartel cannot rotate the fortresses (cf. New World [78]).
+- **Services for all (proposal for #101):** the public trade point from #68 fits. Additionally rest and repair are open to all for a fee. The holder gets only the fee, and rest heals and buffs nothing. No mandatory toll, the roads stay free. Storage stays guild storage as in #68.
+- **Access control instead of a separate layer (proposal for #101):** no extra layer. The map already has regional loading screens and compact zones (`docs/game.md`). A fortress can therefore be a small own region at a fork of the side route: same map, same place. During the combat window the server admits only registered participants up to the cap. Bystanders already inside land at the entrance they came through, and the cargo rules continue to apply. An exclusion is thus no escape teleport. On entry there are a few seconds of protection during which one cannot act, so nobody camps at the crossings. This is access control, not a parallel world, and the route itself stays open.
+- **Lifeskills and jobs at the fort (proposal):** the lumber service from #68 covers local basic materials. The special raw materials for longer supply routes and the workshop's imported component can come from players with lifeskills (topics 1 and 2). A Trader accepts caravan orders at the trade point, a Hunter secures supply via an escort contract (#38), a Thief finds it via a scroll and raids it as in #68. Caltrops and roadblocks in the table are meant against carts; whether they also slow a pack-animal caravan is a proposal for #101. The Cartwright mastery (wheel repair) helps only once supply may also travel by cart (proposal for #101, deviates from the pack-animal caravan in #68). The inner tower from #68 that reveals invisible players (#44) is the counterweight for Thieves at the fort.
+
+**Recommendation:** A: the fortress trial from #68 as planned, i.e. one fort and one supply chain, per #101 with one wood production, one import and capped goods loss per raid. Proposal: the trial takes place at the entry fort at Huayin, because the question of weak guilds is tested there too. The additions above go as proposals into #101. Reject B.
+
+**Original or genre-standard?**
+- Genre-standard: tiers with participant limits (BDO [1]), fights by schedule (BDO [1], New World [9][10]), protection of small guilds (BDO [7], Albion [21]), alliance limits (BDO [7], GW2 [32]). The tiers, the weekly limit and the rule "loss costs no holding" come from BDO.
+- Closest predecessor: Albion's HQ hideouts that stay invulnerable only with delivered power cores and whose supply attackers can cut [21]. "The fortress lives on supply" is therefore not new.
+- Difference, checkable: supply is normal cargo on the same roads as trade. A Trader delivers it via the trade point from #68, a Hunter secures it via an escort contract, a Thief finds it via a scroll, and its effect on the fortress counts under the proposal only in the announced siege phase. The main road stays neutral.
+
+**Effort:** A at full scope with three tiers: XL (several hundred hours for level design, combat rules, load tests and balancing) · B: XL and more · C: none. First fortress trial from #68 (one fort, one supply chain): even the test of a single waystation without PvP was estimated alone at L in the first version because it needs persistent, buildable and decaying structures. The trial with raids, storage and workshop lies above that. #68 itself requires the re-estimate before higher tiers.
+**Earliest gate:** per #68 the first fortress trial belongs to MMO-G09-05 (G09). Per the first version it depends on the load model (MMO-G09-03). Tiers 2 and 3 only after the re-estimate. The first version expected the full build-out after G11 as a live update.
+
+**Open questions for this topic:** nos. 21-26 at the end.
+
+---
+
+### 6. Unstuck (reset character)
+
+**Derivation**
+1. Player motive: whoever is stuck loses time and trust. Nobody can honestly rule it out entirely. But we can make it measurable and fix it fast.
+2. Economy: unstuck is a teleport, and any teleport can be an escape from thieves, a free fast travel or a shortcut for cargo.
+3. Fixed limits:
+   - The server decides position and cargo. Karma and PK flag apply.
+   - CLAUDE.md rule 7: a stuck character returns to a nearby safe point without gaining position, escaping combat or advancing cargo. Map work comes with automatic traversal and collision checks.
+   - A small team cannot run round-the-clock ticket support, so self-help must work alone.
+   - Unreal tests do not run in the Linux CI but on the owner's Windows machine (CLAUDE.md section 3).
+4. Conclusion: self-help only on confirmed stuck, with locks against abuse, plus automatic detection, a log and tests before release.
+
+**Options**
+- **A - Self-help command with channel time and cooldown (first proposal 6).** Genre-standard:
+  - WoW "Character Stuck!" [46], cooldown per forum ca. 4 h (unverified) [47][48].
+  - GW2 /stuck: in the open world the command, per search excerpt, does not move but reports the place to the developers and points to the nearest waypoint. It moves only in instances. The figures for channel (ca. 30 s) and cooldown (2 or 10 min) contradict each other (unverified) [33][34][64].
+  - ESO /stuck, not usable in combat (unverified) [50].
+- **B - Only automatic detection plus ticket:**
+  Pro: no abuse.
+  Con: without a support team the player stays stuck.
+- **C - Teleport home to the city** (hearthstone principle [49]; FFXIV Return, unverified [40][41]; BDO Escape, unverified [51]; ArcheAge pattern [52]):
+  Con: that is fast travel and an escape option for cargo.
+
+**Assessment of first proposal 6: keep, with improvements**
+- **Rest points:** handplaced points (milestones, rest houses) as a graph along every route, in the cities and at gathering places off the routes. Rest points are not PvP safe zones. Map rule: every walkable spot has a rest point within a fixed maximum distance, and the movement bot checks it. A case "without valid rest point", and with it a free teleport to the city, does not exist.
+- **When the command works:** only when the server confirms the stuck state, on the pattern "report first, then move" (GW2, unverified [64]). Confirmed means:
+  - no position progress despite input for N s, or
+  - a position outside the walkable area, or
+  - a position without path connection to the rest-point graph, e.g. in a hollow where one can walk but not get out.
+  Otherwise the server refuses, logs the attempt and adds the spot to the list.
+- **Destination:** always the nearest rest point by path distance. A city is a destination only if it is that nearest point. With cargo only a rest point qualifies that is on the route not closer to the destination and stays in the same interception area of the Thief scrolls. The cart is salvaged along. Cargo without delivery destination (captured cargo, gathered cargo) goes to the nearest rest point toward its origin.
+- **Locks:** the channel lasts ca. 15-20 s and aborts on movement or damage. The command is locked in combat, with PK flag, while an enemy player is within interception radius and while an interception interaction is running, so not only after the first hit. Cooldown 10-15 min. All figures are placeholders for the playtest.
+- **Automatic:** on a fall below the map, on a login at an invalid position (reconnect, G04) and when the server detects that a character has no ground or is stuck in geometry. The same destination rules apply. Enemies in the radius do not lock the automatic, otherwise an opponent could hold a trapped player. Every trigger is logged, from the second per hour the case is flagged for review. Whoever logs out at a known clip spot or in a fortress region lands only at the nearest rest point or at the entrance (topic 5) and gains nothing.
+- **Logout with cargo:** character and cargo stay N s in the world (G04/G05). Logging out is no escape.
+- **Log:** every use and every refused attempt is stored with position, build, map version, region and the last positions, with purpose and deletion period (cross-cutting: data protection). Until G09 a raw list suffices, checked before every build. A heatmap is statistically meaningless with 4-8 testers and comes from G09, aggregated without account ID.
+- **Tests:** a movement bot with real player movement (CharacterMovement, random walk with jumps over edges), plus the server's stuck telemetry. The navmesh only controls which areas the bot covers. A pure navmesh bot is not enough: it walks only where navmesh lies, but players get stuck where they jump, slide or climb. The bot runs as Unreal automation on the owner's Windows machine until a Windows runner is paid for. Gauntlet provides the framework but no ready stuck detector [58]. Corners in the navmesh are a known trap for AI pawns [59]; that concerns not player movement. Navmesh builds with World Partition were partly non-deterministic in forum reports [60]. Mandatory cases:
+  - refused command without being stuck
+  - command with a thief in the radius
+  - automatic twice in one hour (flag)
+  - logout with cargo
+  - command with captured cargo and with gathered cargo
+  - main road, cities, side routes and gathering places, later fortresses
+- **Honest quality goal** with deadlines by severity: "No known stuck spots on the main road and in the cities. A confirmed spot there is fixed in the next build, all other confirmed spots within two builds." Duplicate reports are merged, false ones discarded. This is the gate evidence instead of "no bugs".
+
+**Recommendation:** A with all improvements. B is built in as the automatic, C rejected.
+
+**Original or genre-standard?**
+- Genre-standard: the self-help command and the lock in combat (WoW, GW2, ESO).
+- Closest predecessor: GW2 /stuck, which in the open world reports the place instead of moving (unverified) [64].
+- Difference, checkable: the command works only on server-confirmed stuck, knows the cargo and never moves closer to the delivery destination, never out of the interception area and never into a safe zone. The movement bot is a fixed part of the gate evidence.
+
+**Effort:** command, stuck check, locks and log M · cargo rules M · movement bot with server telemetry L.
+**Earliest gate:** G04 for the basic version, as its own package next to MMO-G04-03 (sessions and reconnect, 9-15 h). The cargo rules come with G05. The movement bot makes sense from the prototype region of G03 and is needed at the latest in G08, also as its own package; MMO-G03-05 (12-21 h) and MMO-G08-04 (9-15 h) do not carry it.
+
+**Open questions for this topic:** nos. 27-29 at the end.
+
+---
+
+### 7. Sound design for gathering
+
+**Derivation**
+1. Player motive: gathering is repetition, a thousand strikes in an evening. Sound decides whether it satisfies or annoys. It also tells whether the vein is nearly empty and where you are: in the valley, the forest or the city.
+2. Information in PvP: whoever mines loudly is audible. That is gameplay, but only fair if the server sends the event only to clients allowed to receive it under the relevance rules (G06). If hearing range exceeds sight range and the server sends the exact position, a manipulated client reads it out (rule 2). Even a visible accessibility signal becomes a radar if it is more precise than stereo hearing. Fortnite has such a setting ("Visualize Sound Effects"); the Epic help page and the debate about a competitive advantage are unverified [71].
+3. Fixed limits:
+   - Every recording and every plugin must have documented provenance (rule 4, `docs/provenance/README.md`, source register `governance/source-policy.json`).
+   - The team has no audio director.
+   - G02 performance targets: P95 22.2 ms or 33.3 ms at 1080p Low (`docs/roadmap.md`).
+   - Accessibility: every sound signal also exists visibly, but not more precisely than hearing.
+4. On New World: the research found no developer source describing the pickaxe echo or reverb when gathering. Amazon's official sound design article covers soundscape, music and mood [18]. The team introduction and the audio diary also name no gathering technique [19][20]. The owner's impression is thus inspiration, not a documented technique (unverified). We must build it ourselves anyway.
+
+**Options**
+- **A - UE5-native tools:**
+  - MetaSounds as sound sources, per Epic more performant than Sound Cues, with audio modulation buses [56].
+  - Concurrency limits. A sound can belong to several groups via a concurrency set and must then satisfy all rules. There are rules like "Stop Farthest Then Oldest" [57].
+  - Reverb per region via Audio Gameplay Volumes. In the UE 5.9 docs they are still beta, Epic advises caution when shipping [53][54]. Fallback: classic Audio Volumes.
+  - Convolution reverb with impulse responses from real rooms. It needs the plugin "Synthesis and DSP Effects" and is per Epic "usually more expensive than traditional algorithmic reverbs" [55]. So only in the High profile; the Low profile gets algorithmic reverb.
+  - Pro: no licence, a single pipeline. Con: risk from beta status.
+- **B - Middleware (Wwise or FMOD):**
+  Pro: proven material switches and random containers [61].
+  Con: licence and cost question (not researched, unverified), a second pipeline, and SDK provenance must be documented.
+- **C - Only library sounds:**
+  Pro: fast.
+  Con: generic, exactly the "slop" sound the owner does not want. Plus licence documentation.
+
+**Assessment of first proposal 7: keep and extend**
+- **Layers per strike:** tool impact x material body x environment reverb. Per cell 4-8 variants, no direct repetition, slight variation in pitch and volume [61][62].
+  - Start: 3 material bodies matching the three start raw materials (ore/stone, wood and plants, i.e. herbs or grain depending on the starting choice, open question 2). 3 x 2 tools x 3 environments x 4-8 variants = 72-144 individual sounds.
+  - Full: 6 material bodies (ore, granite, sandstone, softwood, hardwood, grain or herbs), so 144-288 individual sounds.
+- **Echo from geometry:** a valley echoes, the forest dampens, the city reflects briefly. Reverb alone is not enough, the space must be built [63]. Two ways:
+  - Own ray: in the client a ray measures every few seconds the distance to the nearest rock wall. This gives delay and volume of the echo. M.
+  - Steam Audio: under Apache-2.0, supports Unreal from 4.27 and models how sound reflects off solid objects [66][67]. In a forum thread reflections and reverb were missing outside the editor (standalone, UE 5.4.4). A later user got around it under UE 5.5.4 only by a change in the plugin's source [68]. That is a forum source. Steam Audio enters the project only after an entry in the source register and is accepted in the packaged build. Integrating and testing S-M.
+- **Own impulse responses:** recorded in a quarry, a valley and a forest, with provenance. This creates an own sound instead of library goods. Legal:
+  - Inform companions beforehand and cut conversations from the raw recordings. § 201 StGB punishes unauthorised recording of the non-publicly spoken word [85].
+  - Obtain written permission from the landowner or quarry operator.
+  - If someone else records, he holds as sound recording producer the exclusive right to the recording (§ 85 UrhG) [86]. The rights are transferred in writing and noted in the provenance record.
+- **Quality risk:** field recordings and impulse responses without audio experience endanger exactly the owner's goal "perfect". With budget, a sound designer who builds the gathering matrix is probably cheaper per quality hour. The impulse responses are then recorded together (open question 31). Per decision 4 the sound designer is the preferred variant if budget exists.
+- **Sound as feedback:** the vein sounds brighter and hollower with each strike, the last strike has its own break. The good rhythm is audible (topic 1), always with a visible second signal. The rhythm does not change yield, and the last strike belongs to the active gatherer (topic 1).
+- **Mix:** PvP-critical sounds (steps, drawing a weapon, carts) get their own concurrency group with reserved budget. Gathering sounds have their own limit at full nodes and displace only within their group [57]. So no thief can mask his approach with deliberate chopping. Modulation buses lower the ambience in combat [56].
+- **Gathering sounds of other players** only within the relevance range (G06). Beyond sight range only events with gridded origin go out, e.g. as a 25 m cell without entity ID and throttled. The visible second signal shows only a direction sector, i.e. the same information as stereo. Test: network packet capture in MMO-G06-02 (server relevance) and MMO-G06-06 (visibility edge cases).
+- **Acceptance:** listening test in the packaged build because of the beta status and Steam Audio, plus a 10-minute fatigue test.
+
+**Recommendation:** A. For recordings per decision 4 preferably a commissioned sound designer for the gathering matrix, with jointly recorded impulse responses; without budget own recordings (open question 31). Libraries only as supplement and with licence proof.
+
+**Original or genre-standard?**
+- Genre-standard: material switches with variants [61] and reverb zones. Reflections from geometry exist as middleware (Steam Audio [67]).
+- Closest predecessor: reverb zones with material switches, as Audiokinetic describes for footsteps [61].
+- Difference, checkable: no client receives an exact position or entity ID from a sound beyond sight range, PvP-critical sounds are never displaced by gathering sounds, and the impulse responses are self-recorded and documented in the provenance record.
+
+**Effort:** pipeline (MetaSound template, concurrency groups, reverb per region, variant logic) M. Geometry echo S-M with Steam Audio or M as own ray. Recordings and matrix at start (72-144 sounds) M-L, full (144-288 sounds) L, each plus recording time.
+**Earliest gate:** G03 for pipeline and provenance of the recordings, because the combat encounter there needs sound. Reverb per region and relevance rules for sounds in G06 (regional atmosphere, visibility). Gathering sounds come together with topic 1 (G07).
+
+**Open questions for this topic:** nos. 30-32 at the end.
+
+---
+
+### Overview and order
+
+| Topic | Recommendation | Effort | Earliest gate |
+|---|---|---|---|
+| 1 Lifeskills and gathering | Lifeskill for all with character XP and at most two active masteries (decided); job-neutral uses, every trade good as cargo, XP brakes and emergency switch (proposal) | M (core) / L (full), masteries not yet estimated, bot defence running from G09 | G07 |
+| 2 Processing and crafting | Crafting as lifeskill, no blacksmith as job (decided); workbenches without timers, start with Cartwright, Iron Founder, Papermaker and Inkmaker (proposal) | M (workbenches) / L (crafting with masteries) | G09 |
+| 3 Estates | Lease shares via job rank, pickup as cargo, start of the silk chain | L | G09, realistically after G11 |
+| 4 Housing | Kontor counter, later Kontor room and courtyard house | S-M (counter) / L (room) | G09 |
+| 5 Fortresses | Fortress trial from #68 (one fort, one supply chain), additions as proposals for #101 | trial more than L (even a waystation test was L), full scope XL | trial in G09 (MMO-G09-05), tiers 2 and 3 after re-estimate |
+| 6 Unstuck | Self-help on confirmed stuck, automatic, log, movement bot | M + M (cargo) + L (bot) | G04 (bot from the G03 region) |
+| 7 Sound design | UE5-native, geometry echo, sound designer or own recordings and impulse responses | M + S-M/M (echo) + M-L/L (matrix) | G03 (pipeline), G06 (reverb) |
+
+**Total before G08:** topics 1, 6 and 7 are meant to come before G08. By the figures above they cost together about 170 h (cores only, each lower bound) to about 690 h (full scope, upper bound), excluding art and recording time. G03 to G08 together are budgeted at 380-660 h (`docs/roadmap.md`). The remaining plan would grow by almost half up to about double. Per the roadmap, scope changes need their own estimate. From G09 the running costs of bot defence add to this. The masteries, the diminishing yield at the same spot and the wandering deposits from topic 1 are not yet included and raise the total.
+
+Proposed order: first 6 and 7, because they fit existing gates (G03, G04, G06, G08) and directly support the quality goal. Before G08 only the cores, finished and tested rather than broad and half-done. This follows the quality goal, decision 4 and the "start small" of decision 6, not the price: unstuck complete (rule 7 demands traversal checks and safe return), sound pipeline with echo and start matrix, lifeskills with G07 as the core. The full scope of 1 and 7, then 2 and 4 with G09. The first fortress trial from #68 belongs to G09 (MMO-G09-05). Topic 3 and the silk chain come after launch. Fortress tiers 2 and 3 follow after the re-estimate that #68 requires. The first version expected the full build-out after G11 (proposal for #101).
+
+### Red-team changes not adopted or adopted in modified form
+
+- Point 1, cooldown of the automatic from the second trigger per hour: not adopted, because a player would otherwise stay under the map (rule 7); since the destination is always the nearest rest point, frequent triggering no longer gives an advantage, log and review flag suffice.
+- Point 1, stuck only via "no position progress": extended by "no path connection to the rest-point graph", because a player in a closed hollow can walk without getting out.
+- Point 3, total 100-630 h: replaced by the recalculated total (about 170-690 h), because the adopted changes (movement bot L, geometry echo, larger matrix) raise the estimate itself.
+- Point 3, "144-288 instead of 72-144 sounds": adopted as the full stage, the start stays at 3 material bodies because that matches the three start raw materials.
+- Point 3, Steam Audio: corrected, the error was reported under UE 5.4.4 in standalone, under UE 5.5.4 there is only a workaround by source change [68].
+- Point 3, "by forum consensus": weakened to "per a forum answer", because the thread contains only one relevant answer [65].
+- Point 4, F2 first as C until telemetry from G08/G09 shows the bot rate: not adopted, because G08 with 4-8 invited testers cannot measure a bot rate and C removes the owner's wish for XP without combat; instead a server-side switch, public only with bot detection and trust level.
+- Point 4, limits via regional depletion: adopted, with the addition that bots then compete for the same quantity and detection remains mandatory.
+- Point 5, binding wagon parts to the account: not adopted, because with speed cap and fixed bands a bought part gives no advantage over a self-made one and account binding would abolish the crafting market from topic 2; instead bound on attachment.
+- Point 5, pay-to-skip "fix now": adopted as recommendation and question F21 (now open question 14), because per rule 3 that is the owner's open decision and cannot be decided in the document.
+- Point 2, "limits by value instead of weight": adopted as value limit of the basket and value bands for all cargo; cart capacity stays by weight because it determines speed.
+- Point 17, weekly quota per account: adopted; it does not help against second accounts, for that trust level, regional depletion and the XP switch from point 4 apply.
+- Addendum after the owner's decisions of 10.12.2026: points 4 and 17 are partly obsolete. Character XP from lifeskills is decided (decision 2, F2 thus answered in principle). In the new proposal diminishing yield at the same spot, wandering deposits and regional depletion brake. The weekly quota is only an extra option (open question 7). The switch is only an emergency brake, publicly character XP is on from the start (decision 2, open question 8).
+
+### Sources
+
+1. https://www.naeu.playblackdesert.com/en-us/Wiki?wikiNo=56
+2. https://www.naeu.playblackdesert.com/en-US/Wiki?wikiNo=40
+3. https://www.naeu.playblackdesert.com/en-US/Wiki?wikiNo=85
+4. https://www.blackdesertfoundry.com/contribution-points-guide/
+5. https://www.gamepressure.com/blackdesert/character-development/z58715
+6. https://www.sportskeeda.com/mmo/news-latest-black-desert-online-update-adds-family-based-life-skills-integration
+7. https://www.invenglobal.com/blackdesertonline/articles/4851/pearl-abyss-official-explanation-for-warfare-changes-union-and-character-balance-revealed
+8. https://massivelyop.com/2021/05/20/black-desert-pc-issues-apologies-and-recompense-for-recent-node-war-issues-offers-gifts-to-new-and-returning-players-on-console/
+9. https://www.newworld.com/en-us/news/articles/the-evolution-of-new-worlds-pvp
+10. https://www.newworld.com/en-us/news/articles/fight-the-world-war
+11. https://www.mmobomb.com/news/new-world-explains-reasoning-behind-reducing-number-of-players-wars
+12. https://www.pcgamer.com/new-worlds-huge-pvp-wars-risk-alienating-anyone-not-in-a-big-company (unverified, only headline and excerpt read)
+13. https://newworld.wiki.fextralife.com/Gathering
+14. https://www.icy-veins.com/new-world/trade-skill-guides
+15. https://www.dexerto.com/new-world/new-world-players-catch-farming-bot-red-handed-amid-exploits-drama-1682583/
+16. https://forums.newworld.com/t/how-many-times-do-we-need-to-report-the-same-gathering-bots-with-video-evidence-for-them-to-get-banned/656958
+17. https://forums.newworld.com/t/bots-and-nothing-being-done/768912
+18. https://newworld.com/en-us/news/articles/forged-in-aeternum-sound-design
+19. https://aboutamazon.com/news/entertainment/meet-the-developers-behind-the-amazon-games-hit-new-world
+20. https://www.newworld.com/news/articles/audio-diaries-arenas-edition
+21. https://www.altchar.com/game-news/hq-hideouts-are-albions-newest-feature-to-help-smaller-player-groups-aqSpk0U5XZei
+22. https://www.mmos.com/news/albion-online-shakes-up-guild-warfare-with-the-start-of-guild-season-14
+23. https://wiki.albiononline.com/wiki/Fame
+24. https://wiki.albiononline.com/wiki/Specializations
+25. https://wiki.albiononline.com/wiki/Highstone_Loch
+26. https://www.keengamer.com/articles/guides/albion-online-everything-you-need-to-know/section/17-albion-online-gathering-guide-tools-gear-and-zone-tips/
+27. https://albionfreemarket.com/articles/view/albion-online-guide-to-zones-and-flagging
+28. https://www.firesofheaven.org/threads/archeage.767/page-332
+29. https://massivelyop.com/2015/06/02/archeage-server-merges-will-involve-another-land-rush/
+30. https://www.gameskinny.com/wwr0n/new-archeage-players-learn-to-manage-your-labor-and-time-to-make-gold
+31. https://mein-mmo.de/en/archeage-payment-model-severely-restricts-free2play-players,12643
+32. https://www.guildwars2.com/news/studio-update-world-restructuring-and-the-future-of-world-vs-world
+33. https://en-forum.guildwars2.com/topic/2084-stuck-command-not-working-in-pvp
+34. https://en-forum.guildwars2.com/discussion/65182/is-there-no-stuck-command-yet
+35. https://na.finalfantasyxiv.com/lodestone/playguide/contentsguide/housing_land/
+36. https://www.inverse.com/gaming/final-fantasy-14-housing-updates-lottery-empyreum-patch-6-1
+37. https://www.gamesradar.com/its-been-nine-years-and-everyone-still-hates-final-fantasy-14s-housing-lottery
+38. https://na.finalfantasyxiv.com/lodestone/topics/detail/424658bcd52a5737194a4088eb3e7ccabefa9954
+39. https://na.finalfantasyxiv.com/lodestone/topics/detail/1a87ee5d214eefc90727103fd265106a6642f64e
+40. https://ffxiv.gamerescape.com/wiki/Return
+41. https://consolegameswiki.com/wiki/Return
+42. https://oldschool.runescape.wiki/w/Skills
+43. https://oldschool.runescape.wiki/w/Botting
+44. https://www.notebookcheck.net/Old-School-RuneScape-finally-feels-fair-again-as-Jagex-bans-6-2-Million-bots.1313053.0.html
+45. https://secure.runescape.com/m=news/the-war-against-bots-continues
+46. https://support.blizzard.com/en/article/32275
+47. https://us.forums.blizzard.com/en/wow/t/character-stuck-in-combat/1103880
+48. https://www.engadget.com/tag/autounstuck
+49. https://warcraft.wiki.gg/wiki/hearthstone
+50. https://forums.elderscrollsonline.com/en/discussion/comment/7241003
+51. https://steamcommunity.com/app/582660/discussions/0/3486374957061867196
+52. https://kakaogames.oqupie.com/portals/2565/articles/62647
+53. https://dev.epicgames.com/documentation/en-us/unreal-engine/audio-gameplay-volumes-overview
+54. https://dev.epicgames.com/documentation/en-us/unreal-engine/audio-gameplay-volumes-quick-start
+55. https://dev.epicgames.com/documentation/unreal-engine/convolution-reverb-in-unreal-engine
+56. https://dev.epicgames.com/documentation/unreal-engine/metasounds-the-next-generation-sound-sources-in-unreal-engine
+57. https://dev.epicgames.com/documentation/unreal-engine/sound-concurrency-reference-guide
+58. https://dev.epicgames.com/documentation/en-us/unreal-engine/gauntlet-automation-framework-overview-in-unreal-engine
+59. https://forums.unrealengine.com/t/pawn-getting-stuck-on-corner-of-nav-mesh-despite-accurate-agent-radius/437303
+60. https://forums.unrealengine.com/t/non-deterministic-navigation-build-on-world-partition-map-with-dynamicmodifiersonly/2686692
+61. https://www.audiokinetic.com/en/footsteps-material-management-using-wwise-unreal-engine-4-unity-3d
+62. https://bugnet.io/blog/footstep-sounds-matter-more-than-you-think
+63. https://gamedeveloper.com/audio/creating-ambient-audio-for-la-noire-the-banner-saga
+64. https://wiki.guildwars2.com/wiki/Stuck (unverified, page not loadable, only search excerpt)
+65. https://forums.unrealengine.com/t/server-instances-like-in-gta5-for-buildings/509646 (forum)
+66. https://github.com/ValveSoftware/steam-audio
+67. https://valvesoftware.github.io/steam-audio/doc/unreal/index.html
+68. https://forums.unrealengine.com/t/steam-audio-reflections-not-working-in-standalone/2174343 (forum)
+69. https://oldschool.runescape.wiki/w/Account
+70. https://rs.runescape.com/news/4930-anti-gold-farming-measures
+71. https://www.epicgames.com/help/en-US/fortnite-battle-royale-c-202300000001636/gameplay-c-202300000001721/are-there-any-accessibility-settings-for-fortnite-a202300000015585 (unverified, page not loadable)
+72. https://www.gamepressure.com/archeage/6-trade/z669eb
+73. https://www.engadget.com/2014-08-11-archeage-highlights-its-trade-mission-mechanics.html
+74. https://thunderstore.io/c/valheim/p/Dampfschlaghammer/moreNoise (community source, officially unverified)
+75. https://www.naeu.playblackdesert.com/de-DE/Wiki?wikiNo=85
+76. https://docs.justia.com/cases/federal/district-courts/new-jersey/njdce/3:2009cv06115/235418/61 (full text not loadable, content from summaries, unverified)
+77. https://piunikaweb.com/2021/11/20/new-world-war-lag-issue-acknowledged-fix-underway-but-no-eta/ (unverified, only search excerpt)
+78. https://mein-mmo.de/en/players-in-new-world-are-now-pushing-territories-onto-each-other-instead-of-waging-war,737491
+79. https://mein-mmo.de/en/new-world-disables-coin-transfer-because-players-escalate-with-gold-dupes,743155
+80. https://mein-mmo.de/en/new-world-disables-player-to-player-trading-again-item-duplication-is-to-blame,749114
+81. https://gdpr-info.eu/art-5-gdpr/
+82. https://gdpr-info.eu/art-22-gdpr/
+83. https://pcgamer.com/looks-like-new-world-players-are-getting-each-other-banned-to-win-wars (unverified, only search excerpt)
+84. https://mein-mmo.de/en/in-new-world-players-are-currently-being-banned-to-prevent-them-from-participating-in-wars,732850
+85. https://dejure.org/gesetze/StGB/201.html
+86. https://dejure.org/gesetze/UrhG/85.html
+
+Project documents read (no file changed): `docs/game.md`, `docs/roadmap.md`, `docs/gates.md`, `docs/provenance/README.md`, `governance/gates.json`, `governance/issues.json`, `CLAUDE.md`, `.claude/commands/content.md`. For this version additionally: the owner's decisions of 2026-12-10 from the chat, the proposed job-neutral assignment and a summary of issues #68 and #101. Checked in `docs/game.md`: the passage on reconnaissance scrolls and danger reports.
+
+### Open questions (no pop-ups)
+
+None of these questions comes as a pop-up. The owner answers whenever they like, most simply by number and letter. What the owner's decisions 1 to 6 already answer is no longer listed here: formerly F1 (role of gathering), F4 (form of processing) and the principle from F2 (character XP yes or no).
+
+**Topic 1 - Lifeskills and gathering**
+1. **Name list and starting scope** (new): A) start with Woodcutter, Ore Cutter and Herb Gatherer plus Cartwright, Iron Founder and Papermaker and Inkmaker, all other names on the list in content patches **(recommendation)** · B) other selection from the list · C) change or extend the list
+2. **Third gathering skill at start** (new): A) Herb Gatherer, because it is on the owner's list and supplies Hunter and Thief **(recommendation)** · B) a gathering skill for field crops and grain in Huayin as in the first version, with its own occupation name per decision 6 (e.g. Farmer, proposal), herbs later
+3. **Era** (new): which period of the Silk Road applies to names and crafts? The repository fixes none, the list so far fits the Silk Road in general (unverified). Free answer.
+4. **Job-neutral assignment** (new): A) as in the table, with the guardrails for job tools **(recommendation)** · B) with changes the owner enters · C) job tools staged after the core, but each job keeps at least one own use already in the core (Thief: Thief scrolls from paper and ink; Hunter: traps; Trader: wagon parts), so that decision 3 holds
+5. **Transport** (formerly F3): A) every trade good is cargo, the smallest form is the basket, in the bag only tools, provisions and quest items **(recommendation)** · B) everything in inventory · C) sale to an NPC directly at the find
+6. **Way to the nearest city** (new): A) the basket stays cargo on the short way too; "without risk" means safe purchase at the local price, and the basket's value limit keeps a loss small **(recommendation)** · B) gathered cargo in the basket is protected from raids on the way to the nearest city · C) purchase without transport directly at the find (like 5 C, not recommended)
+7. **Character XP: rate and brake** (remainder of F2; that character XP exists is decided): A) per hour of active work comparable to combat, surcharge in risk areas, braked by diminishing yield at the same spot, wandering deposits and regional depletion **(recommendation)** · B) as A, plus the weekly quota per account from the first version (does not force daily logins and does not reward switching characters) · C) rate below combat XP with weekly quota as in the first version
+8. **XP switch** (remainder of F2): A) character XP public on from start; lifeskills launch publicly only when bot detection and trust level run; the switch serves only as emergency brake in an incident **(recommendation)** · B) no switch
+9. **Switching masteries** (new; the limit of two active is decided): A) switching only in a city, not with cargo on the road and with a cooldown, value from playtest **(recommendation)** · B) freely any time (then the limit loses its effect) · C) switching for in-game currency, never via the shop
+10. **Thief scrolls from paper and ink** (new): A) all scrolls need paper and ink; simple paper can be made by anyone without mastery, the Papermaker mastery gives higher tiers, and which tier a Thief can activate stays bound to his job rank **(recommendation)** · B) only higher tiers need paper and ink · C) paper and ink only for contracts, freight bills and danger reports
+11. **Disguise as merchant** (new): A) affects only the look from a distance; what the server outputs on karma and PK flag stays the same, checked with the visibility tests **(recommendation)** · B) purely cosmetic without gameplay effect · C) full disguise as Trader (not recommended, touches the visibility rules from G06)
+
+**Topic 2 - Processing and crafting**
+12. **Crafting combat gear** (formerly F5): A) no, only repair and cosmetics **(recommendation)** · B) yes, as side-grades within the G07 bands · C) yes, equal to loot
+13. **Wagon parts** (formerly F6): A) side-grades in fixed bands, never above the main road's base speed, checked against G05/G07 **(recommendation)** · B) pure upgrades · C) no wagon parts
+14. **Shop and timers** (formerly F21): A) no shop item shortens a timer whose result is tradable or PvP-relevant, and workbenches work without timers **(recommendation)** · B) pay-to-skip there too · C) pay-to-skip only for cosmetic timers
+15. **Character XP from processing** (new; that processing as lifeskill gives character XP is decided): A) diminishing XP for the same recipe in a row and a rate below gathering in risk areas, values from the G07 simulation (MMO-G07-03) **(recommendation)** · B) as A, plus the weekly quota per account from open question 7 B · C) XP limited only by the material used, no further brake (not recommended: bought material, also bot-gathered, would become character XP)
+
+**Topic 3 - Estates**
+16. **Passive production** (formerly F7): A) lease shares in existing farms, pickup as cargo **(recommendation)** · B) own plots · C) not at all, drop the idea
+17. **Protection of the storage** (formerly F8): A) the storage is safe, only the trip is attackable **(recommendation)** · B) attackable with protection window · C) always attackable
+18. **Limits** (formerly F9): A) lease slots via job rank, costs by own lease count and fixed farm capacity, no renewal via the shop **(recommendation)** · B) only a fixed limit per account · C) unlimited for a fee
+
+**Topic 4 - Housing**
+19. **Form** (formerly F10): A) first the Kontor counter, later Kontor room and courtyard house **(recommendation, for quality reasons, not price)** · B) courtyard house with free decoration at once · C) no housing
+20. **Shop** (formerly F11): A) only cosmetic furniture, storage only through play **(recommendation)** · B) storage expansion also for money (not recommended: storage space is economic power in a cargo game, touches rule 3) · C) nothing from housing in the shop
+
+**Topic 5 - Fortresses** (answers go as proposals into decision log #101)
+21. **Scope** (formerly F12): A) fortress trial from #68 with one fort and one supply chain, at the entry fort at Huayin, tiers 2 and 3 only after re-estimate **(recommendation; scope and re-estimate as in #68, the Huayin location is a proposal for #101)** · B) drop fortresses entirely · C) freely buildable fortifications (not recommended)
+22. **Placement** (new): A) all sites off the main road at forks of side routes, Jade Road neutral, no mandatory toll **(recommendation)** · B) sites also directly on the main road
+23. **Clamps for weak guilds** (new): A) entry fort only for guilds whose members held no higher fort in the last 30 days; participation once per week per character and account; 7 days of guild membership; headcount per tier; loss costs no holding **(recommendation)** · B) only the site tiers from #68 without further clamps · C) first observe in the fortress trial, then decide
+24. **Risk in absence** (new, on the question in #101): A) raids on supply count for the fort only in an announced siege phase (e.g. 48 h before the combat window), plus the capped goods loss per raid from #101 and the storage alarm lock from #68 **(recommendation)** · B) supply attackable at any time with full effect, limited only by goods loss per raid · C) as A, and raids on storage slots too count only in the siege phase (deviation from #68)
+25. **Place of combat** (formerly F13): A) own small region at the fork with access control in the combat window **(recommendation)** · B) open in the world without boundary · C) own instance or layer
+26. **Combat time** (formerly F14): A) fixed weekly windows per tier, both sides alternately strike time slots **(recommendation)** · B) attackable any time · C) the attacker decides
+
+**Topic 6 - Unstuck**
+27. **Unstuck** (formerly F15): A) self-help only on server-confirmed stuck, with channel, cooldown and cargo rule, plus automatic and log **(recommendation)** · B) only automatic plus ticket · C) teleport to the city
+28. **Cooldown** (formerly F16): A) 10-15 min, tuned in playtest **(recommendation)** · B) a few minutes · C) several hours
+29. **Quality evidence** (formerly F17): A) measurable goal in the gate with deadlines by severity (main road and cities in the next build, everything else within two builds) **(recommendation)** · B) "zero bugs" as goal · C) no fixed requirement
+
+**Topic 7 - Sound design**
+30. **Tool** (formerly F18): A) UE5-native with MetaSounds and volumes, convolution reverb only in the High profile, geometry echo as own ray or Steam Audio after register entry **(recommendation)** · B) Wwise or FMOD after licence check · C) decide only after the G03 measurement
+31. **Recordings** (formerly F19): A) own field recordings and impulse responses, libraries with licence proof only as supplement **(fallback without budget)** · B) libraries only · C) commission a sound designer for the gathering matrix, record impulse responses together **(recommendation per decision 4, if budget exists)**
+32. **Sounds of other players** (formerly F20): A) audible within the server's relevance range, beyond sight range only gridded **(recommendation)** · B) only own sounds · C) audible far, independent of visibility
+
+### Addendum to point 2 (gathering and lifeskills), second round of 2026-12-10
+
+The owner works through one point at a time. Estates, housing, fortresses, and quality and unstuck follow later, each on its own.
+
+#### Owner ideas (recorded)
+
+- **Bots:** acceptable as long as they do not get out of hand, but protection is welcome.
+  - Ores deplete.
+  - No fixed spawn points: deposits appear in defined areas at varying positions.
+  - Respawn times are random.
+  - The rarer the ore, the rarer the spawn and the longer the respawn; rarer ores have a lower chance at a given point.
+- **Craftsmanship is welcome,** for example cart parts or fortress parts.
+  - Crafters should be able to research something of their own.
+- **Blueprints:**
+  - Limited unique blueprints ("1 of 10") that only a limited number of players own.
+  - Other blueprints also drop, very rarely.
+  - Blueprints can be sold.
+  - Unique drops come from mobs, with a chance so low that only a handful of players obtain one per year. "Only an idea."
+- **Objection:** who grinds raw goods that only sell at a low local price?
+- **Potions:**
+  - Herbalism makes healing and mana potions, plus Thief-only potions such as speed or invisibility.
+  - Healing and mana potions must also be buyable in towns: every MMO player needs them for levelling, farming and dungeons.
+  - Supply must not depend on players practising a lifeskill.
+- **Solo players** must not be disadvantaged. Assume players may not practise a given lifeskill. A solo Trader without a Woodcutter's camp must still manage.
+- **Rarities before implementation:** quality tiers in crafting, rare ores and herbs, and herbs so rare and strong that they sell at high prices (min-maxing).
+- **Confirmed:**
+  - The lifeskill mapping table is the right base idea.
+  - Papermaker and scrolls are welcome.
+  - XP from gathering is welcome.
+
+#### Responses and proposals
+
+1. **Spawns:** the owner's model is adopted, server-side and data-driven.
+   - Spawn zones with several candidate positions.
+   - Randomised respawn windows.
+   - Rarity lowers the spawn chance and lengthens the respawn.
+   - Deposits deplete.
+2. **Local price:** the NPC buy price is only a floor. Income comes from:
+   - own use
+   - the player market
+   - town orders with a delivery premium
+   - regional scarcity
+   - character XP from gathering
+3. **Principle "NPCs supply the baseline, players supply the peak":**
+   - **Town NPCs** always sell healing and mana potions, provisions and basic repairs at fixed prices.
+   - **Fixed NPC rest stops** on the road (post station, tea house; see F27) are the baseline for rest.
+   - **Player crafters** offer better goods: stronger or faster potions, special potions, on-the-road repairs, the Woodcutter's camp away from stations, and goods with a maker's mark.
+   - **Every character can learn the base tier of every lifeskill;** the two masteries add extras.
+   - **Result for solo players:** they never hit a dead end.
+4. **Thief potions (speed, invisibility)** are PvP-relevant.
+   - Capped, with cooldowns and a Hunter counter.
+   - Aligned with invisibility reveal (#44) and the Yin and Yang draft (#102).
+   - Within the G07 PvP limits.
+5. **Rarities:**
+   - Quality tiers for raw goods and products.
+   - Rare herbs tied to the setting, such as the snow lotus of the Tianshan mountains and wild ginseng.
+   - Raw jade from Khotan as the rarest raw material.
+   - Strong effects are allowed because they are earned, within the G07 PvP caps.
+6. **Research:** crafters experiment with materials to discover recipes. The first discoverer is named server-wide in an "Inventors' Book".
+7. **Limited blueprints:**
+   - **World quota:** at most N copies per server instead of a raw drop chance. A copy can drop only while copies remain, so "a handful per year" holds regardless of population.
+   - **Source:** named unique encounters, following the keepsake rule of #100.
+   - **Trading and learning:** tradeable through the logged player market only. Learning consumes the blueprint, so the number of makers stays bounded.
+   - **Maker's mark** on products.
+   - **Against real-money trading:** no gold-to-premium-currency exchange (F14). Otherwise an earned random drop becomes paid randomness indirectly.
+
+#### Open for point 2
+
+- Which three gathering and three processing lifeskills come first?
+- How many quality tiers are there, and what are their names?
+- How large are the blueprint world quotas, and do blueprints return or expire when their owners are inactive?
+- What values do Thief potions get, and what is the Hunter's counter?
