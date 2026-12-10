@@ -39,7 +39,8 @@ MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
 CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell"}
-SHELL_COMMAND_FLAGS = {"-c", "-command", "-lc", "-ic"}
+SHELL_COMMAND_FLAGS = {"-c", "-command"}
+SHELL_COMMAND_CLUSTER = re.compile(r"-[A-Za-z]*c[A-Za-z]*")  # bash -c, -lc, -ec, -euxc
 CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
 
 REASONS = {
@@ -65,17 +66,23 @@ REASONS = {
 }
 
 
-def strip_heredocs(text):
-    """Drop heredoc bodies so their text is never read as commands."""
+def strip_heredocs(text, bodies=None):
+    """Drop heredoc bodies so their text is never read as commands. With a `bodies` list, collect
+    (the text before the body's <<, the body) in it."""
     kept, pending = [], []
     for line in text.split("\n"):
         if pending:
-            if line.strip() == pending[0]:
-                pending.pop(0)
+            if line.strip() == pending[0][0]:
+                _, prefix, body = pending.pop(0)
+                if bodies is not None:
+                    bodies.append((prefix, "\n".join(body)))
+            else:
+                pending[0][2].append(line)
             continue
         kept.append(line)
         # A shift inside $((...)) is arithmetic, not a heredoc opener.
-        pending.extend(match.group(1) for match in HEREDOC.finditer(ARITHMETIC.sub(" ", line)))
+        masked = ARITHMETIC.sub(" ", line)
+        pending.extend((match.group(1), masked[:match.start()], []) for match in HEREDOC.finditer(masked))
     # An opener without its terminator is no heredoc the guard can trust: check every line instead.
     return text if pending else "\n".join(kept)
 
@@ -137,6 +144,16 @@ def segments(command, shell="bash"):
             current.append(token)
     if current:
         yield separator, current
+
+
+def runs_script(prefix, shell):
+    """Whether the command before a heredoc's << is a shell, which runs the heredoc as its script."""
+    try:
+        words = list(segments(prefix, shell))[-1][1]
+    except (ValueError, IndexError):
+        return False
+    start = command_start(words)
+    return start < len(words) and program(words[start]) in SHELLS
 
 
 def command_start(segment):
@@ -521,6 +538,9 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             reason = verdict(inner, cwd, branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
+    bodies = []
+    strip_heredocs(command.replace("\r\n", "\n"), bodies)
+    scripts = [body for prefix, body in bodies if runs_script(prefix, shell)]
     try:
         parsed = list(segments(command, shell))
     except ValueError:
@@ -590,15 +610,20 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
-            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`) is checked like a top-level command.
+            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `bash <<EOF`) is checked like a top-level
+            # command. It starts where this command has moved to, with the same switches.
+            nested = "powershell" if word in ("pwsh", "powershell") else "bash"
             for index, arg in enumerate(args[:-1]):
-                if arg.lower() in SHELL_COMMAND_FLAGS:
-                    # The nested shell starts where this command has moved to, with the same switches.
-                    nested = "powershell" if word in ("pwsh", "powershell") else "bash"
+                if arg.lower() in SHELL_COMMAND_FLAGS or (nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
                     reason = verdict(args[index + 1], here, branch, config, depth + 1, simulated, nested)
                     if reason:
                         return reason
                     break
+            else:
+                for script in scripts:
+                    reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                    if reason:
+                        return reason
     return None
 
 

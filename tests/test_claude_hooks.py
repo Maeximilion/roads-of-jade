@@ -268,6 +268,16 @@ class CommandGuardTests(unittest.TestCase):
         self.assertIsNone(command_guard.verdict("git push", branch="dev-claude/topic", config=config_of(
             {"push.default": ["upstream", "current"], "branch.dev-claude/topic.merge": ["refs/heads/main"]})))
 
+    def test_combined_shell_flags_and_heredoc_scripts_are_checked(self):
+        self.assert_blocked(["bash -ec 'git fetch -q origin && git push origin HEAD:main'", "sh -xc 'git push origin main'",
+                             "bash -euxc 'git push origin main'", "bash <<'EOF'\nset -e\ngit push origin HEAD:main\nEOF",
+                             "sh -s <<EOF\ngit push origin HEAD:main\nEOF", "cd x && bash << EOF\ngit push origin main\nEOF"],
+                            "main")
+        for command in ("bash ./build.sh && cat <<'EOF'\ngit push origin main\nEOF", "bash --rcfile x -i",
+                        "python - <<'EOF'\nprint('git push origin main')\nEOF"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
+
     def test_powershell_paths_and_unresolved_destinations(self):
         self.assertEqual(list(command_guard.segments("git -C C:\\work\\repo push origin HEAD", "powershell")),
                          [("", ["git", "-C", "C:\\work\\repo", "push", "origin", "HEAD"])])
