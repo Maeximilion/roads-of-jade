@@ -15,7 +15,7 @@ Recorded from the owner's answers in chat on 2026-12-10. Everything else in this
 5. **Lifeskill names** follow the crafts of the Silk Road era, as translated terms rather than Chinese names (for example Cartwright, Papermaker, Jade Carver). The era itself is still open (F4).
 6. **Quality over the cheapest route** in every design choice.
 7. **Quality bar:** the game is not and will not become generic generated content; bugs and map glitches are prevented; a stuck character can return to a nearby safe point; sound design is held to the highest bar (recorded as hard rule 7 in `CLAUDE.md`).
-8. **Working mode:** one topic at a time. The next topics in order are estates, housing, fortresses, then quality and unstuck. No pop-up questions until the owner asks for them again.
+8. **Working mode:** one topic at a time. The next topics in order are estates, housing, fortresses, then quality and unstuck. No pop-up questions until the owner asks for them again. From the evening of 2026-12-10 the owner answers closed questions again.
 
 ## 0. Summary
 
@@ -2099,3 +2099,573 @@ The owner's intent holds (a single villain, clearly stronger than all others, de
 - A14, alternating strikes for the date: without a mayor a party for the defenders is missing; therefore the server strikes for them, each time the time with the lowest measured activity in the realm.
 - A16, per-region cap: adopted with priority for players with job cargo or a contract, so that a crowd around him does not block a trade route.
 - A16, maintenance never over a throne election: with immediate succession there is no fixed election date anymore; maintenance avoids announced attacks, and a succession during maintenance follows on restart.
+
+## Standing and civil courage: karma for help, conduct and rescue
+
+Status 10 December 2026. This is the owner's idea from chat, recorded as a proposal and not as a decision. It activates no package: no package in `governance/issues.json` mentions standing, thanks, a help channel or mentors. "Standing", "signal fire", "Wayfinder" and all tier and title names are working names until a naming round of their own, just as #102 keeps the names of the Yin and Yang paths open until discussion. Numbers marked "test value" are starting points for a playtest and live in a data asset. Mechanics from other games appear here only as observed precedents, never as a template. They come from the external research of this run, which names its sources; the author of this draft did not cross-read them. Whatever was already uncertain there, or is only the author's own estimate, is marked "(unverified)". Two red-team reviews are worked in (abuse; players, law and cost); what was resolved differently is listed at the end.
+
+### The owner's idea (recorded)
+
+**Help in chat**
+- Someone asks a question in chat, another player answers it well. For that the answerer gets "an honor point or so", which could flow into the karma system.
+- Trigger: the asker writes "bla bla bla, thanks" in chat. Or a simple "thanks" suffices, and everyone gets an honor point.
+- The owner's own objection: that everyone gets an honor point would be "maybe silly".
+- Instead of a separate honor value: how one behaves in chat could directly influence karma.
+
+**Where it flows**
+- Into the karma system. Or into a separate, external system that concerns the mayor election or the "player of the light": the Shadow Sovereign (Yin) and the ruler of light (Yang). In the previous section the Yang role has the working name "Light Bearer".
+- The statistics should be listed.
+
+**Conduct and help in the world**
+- A player who is quite friendly to other players or helps them gets positive karma.
+- A player who only watches others die gets minus points.
+- No negative karma as long as the bystander is himself fighting mobs in PvE mob grinding or is in combat in PvP.
+- No negative karma as long as a player nearby is only fighting mobs.
+- Negative karma only, or a lot of negative karma, when that player dies and the other one watched.
+
+**Rescue**
+- If someone has mob aggro, is being attacked and is fighting, the helper gets few karma points.
+- If he rescues the player shortly before death, he gets more karma points.
+- The owner's own objection: this is hard to balance, because players could wait until others almost die. That would be abused.
+
+**Level gap**
+- A certain level difference should steer this: someone who has the end level or a high level and a certain gap to the player who was helped gets correspondingly fewer positive or negative karma points. Or no negative ones at all.
+
+**The owner's position**
+- How the karma system should be built is still unclear to the owner. The owner asks for ideas that we can implement.
+
+### The owner's karma idea from a second message (recorded as an idea, not decided)
+
+Later the same evening the owner described karma in more detail and, asked how to record it, chose to keep it as an idea rather than a decision.
+- A PvP crime is an attack on a player outside the jobs. Job PvP (a Thief against a Trader on a run, a Hunter against a Thief) costs no karma, because the job is the consent; a player doing their job need not worry about karma.
+- Forced PvP, for example against a player who levels in the same area and annoys someone, works only with a modifier key and a click (Alt or Ctrl and mouse click).
+- The attacker is flagged only from the first damage the victim takes. The flag expires after a set time as long as the attacker attacks no further players.
+- If the attacker kills the victim, the flag stays active longer.
+- From a certain karma the flag becomes permanent, perhaps for everything below 0.
+
+Suggested additions: self-defence and attacks on flagged players set no flag and cost no karma, otherwise baiting pays. Characters under level 30 cannot be force-attacked, or only at a very high karma cost. Killing much lower levels costs more karma. The way back from negative karma leads through time, PvE and quests, never through standing. Open: the threshold for the permanent flag, 0 as in the owner's idea or a small buffer below it.
+
+How it fits the rule set below: rule 1 lowers deed karma only through deeds against non-consenting players, so job PvP is already free, and the karma table flags every value below 0. New would be the modifier-key attack, the flag from the first damage with its expiry, and the extension after a kill; they belong in the decision matrix of #40.
+
+### Derivation from first principles
+
+**Step 1: What karma is for in this game**
+- `docs/game.md`: PK flag, EXP loss and possible item loss below a karma threshold are design goals; rules and values need playtests.
+- #40 (MMO-G05-05) demands a decision matrix of attacker, victim and legitimate job opponent with verifiable safe areas, flag changes and EXP consequences for both sides, a threshold with permissible item losses for strongly negative karma, and a single settlement of cargo and item loss per death.
+- In the Shadow Sovereign section karma additionally decides who is attackable by everyone (negative means flagged, the owner's idea), who can become Shadow Sovereign (lowest tier) and who can become Light Bearer (highest tier, plus a karma floor without an active job).
+- So karma has teeth. Whoever moves it co-decides who may be attacked, who loses items and who gets an apex role. It is a server-side consequence axis for PvP deeds against players who have not consented.
+- Information not found: a formula for karma gain, decay and recovery. #40 (estimate 12 to 21 hours) needs from this only the matrix, flag rules, threshold and item loss. Recovery, tiers above 0, the Light claim and the bridge belong in a package of their own after the decision on #102 (Rule 1).
+
+**Step 2: What social standing is for**
+1. *Reward cooperation,* above all among strangers. A newcomer who is helped is more likely to stay (estimate, unverified).
+2. *A living world:* titles show who someone is, and NPCs recognize helpful players.
+3. *A threshold for the Light Bearer:* whoever wants the Yang apex role should demonstrably have helped strangers in combat, not just fought. Whether standing also counts for mayor or king is decided by the design round on #68 (Rule 11).
+
+- Standing needs no teeth; its reward is recognition. The external research supports this: according to a meta-analysis of 128 experiments, expected tangible rewards reduce voluntary engagement with a task (d -0.28 to -0.40), praise increases it (d +0.33). Paying for help with coins or power turns helpfulness into a job.
+- Observed precedent: Overwatch introduced post-match endorsements. The publisher cites 40% fewer matches with disruptive behavior, measured as reports per match; group finding arrived at the same time, so the effect is not cleanly separated.
+- Standing is not the faction reputation from `docs/content-research.md` (Grain Office, Market Guild, Court Merchants, Hunters' Lodge, Underworld). That comes from tasks; standing comes from other players.
+
+**Step 3: What the server sees reliably and what it does not**
+
+Reliably observable:
+- Combat actions with encounter, source, target and actual effect: damage, effective healing, consumed shields, buff effect, cleanse, resurrection, interrupt, intercept. #25 (MMO-G03-04) demands exactly these events for the world boss in #54.
+- Enemy aggro and threat lists (#25: the server controls spawn, aggro, attack, death and return). With this it also sees who pulled an enemy first.
+- Health over time, deaths and their cause, level, job, flag, karma.
+- Positions, distances and areas (city, gate and guard belt per #40), plus inputs. Inputs prove presence, not attention.
+- Party, guild, friend list, contracts, cargo.
+- Explicit UI actions such as a click on "Thank", "Accept answer" or "Signal fire".
+- Metadata of chat messages: sender, channel, time, reply-to message.
+
+Not observable:
+- Whether a bystander saw the fight: camera, another window, open chat, pause.
+- Whether he could have helped: cooldowns, potions, equipment, skill, own cargo.
+- Intent: whether someone deliberately does not help or deliberately dies.
+- Whether a chat answer was good, correct or friendly. "Thanks for nothing" contains "thanks".
+- Whether a thanks between friends or alt accounts is sincere.
+
+Consequence: rules may attach only to what is observable. Where a judgment is needed (was the answer good, was that friendly), a human judges: the asker with a click, or moderation after a report.
+
+**Step 4: Why help and chat must not simply flow into PvP karma**
+1. *Laundering.* A Thief kills uninvolved players, his karma falls, and twenty thanks from friends or alt accounts lift it again. The penalty from #40 would become a price paid with clicks. Observed precedents: in Lineage II karma from player kills is worked off by killing monsters. In EVE Online negative security status can be repaired with tradable tags; that the tags can be financed with real money is only claimed by players (unverified). Both make guilt payable.
+   - Time can launder too: if a Thief sits out the recovery from the negative with a macro in a safe place, he pays the penalty in macro time. Observed precedent: in Ultima Online players sat out murder counts online (unverified). That is why recovery counts only while attackable (Rule 1).
+2. *Prepayment.* If help raises karma above zero, positive karma becomes a cushion. Whoever helps his way to 500 points can kill several times without turning negative and thereby flagged. Help would prefinance deeds.
+3. *Race for the Light Bearer.* The Light Bearer needs the top karma tier. If karma comes from thanks, thanks rings decide the claim.
+4. *Shortcut to Shadow Sovereign.* If bad chat behavior lowers karma, insulting becomes a step on the Yin path to the karma floor. That rewards exactly the behavior the owner wants to prevent.
+5. *Vigilantism by text.* Negative karma makes a player attackable by everyone. If chat behavior lowers karma, an insult releases the player for PvP. That would be an automatic sanction from a text evaluation (Step 8).
+6. *Treadmill on the Yin path.* If all karma recovers over time, a Shadow Sovereign candidate drops out of the lowest tier after about 30 active hours (from -1,000 at +10 per hour, Rule 1). He would have to keep topping up, with repeated path deeds or by killing uninvolved players. The second contradicts #102 ("progress must also be achievable without raids on uninvolved players") and the Shadow Sovereign section (Rule 12, no compulsion to grief). That is why only deed karma recovers, not path karma (Rule 1).
+
+Three designs:
+
+| Design | How | Strength | Weakness |
+|---|---|---|---|
+| A) One axis with caps | Help and chat move karma, capped per week | one number, easy to explain | laundering and cushion remain, only slower; chat behavior moves flags |
+| B) Two separate axes | Karma only from PvP deeds and the deeds of #102; standing only from help and thanks | clean, no cross-abuse | the owner's idea "help gives positive karma" is dropped |
+| C) Two axes with a narrow bridge | like B; in addition measured combat help (never thanks, never chat) raises karma as a separate bridge share: only from 0, only for help to experienced accounts, with weekly cap and probation period; every deed against non-consenting players erases the share first | help also counts for karma, without laundering and without a cushion | one more rule; comes only after the first version |
+
+Recommendation: C, but not in the first version, rather in the karma package after #40 and #102. Two things work together against the cushion: the bridge share never pays for a deed, and a proposal for #40 flags every deed against non-consenting players immediately, regardless of karma standing (Rule 8).
+
+**Step 5: Why a penalty for watching is risky**
+
+The owner's exceptions (the bystander is fighting himself; the other is only fighting) are right but not enough. The server would additionally have to distinguish:
+1. *Absent or distracted:* it does not see this (Step 3).
+2. *Level too low:* a level 12 player does not turn a level 50 fight and dies with him.
+3. *Duty:* a Trader with cargo or a Hunter in an escort contract should not stop. A stop can cost cargo (#37 to #41).
+4. *Enmity:* a Thief next to a dying Hunter, a flagged player who dies.
+5. *Weapon:* players can deliberately die next to someone to give him minus points. Observed precedent: in Black Desert victims are deliberately killed again and again to push the opponent into negative karma ("karma bombing").
+6. *Brief:* `docs/game.md` wants a PvE player to see a caravan and keep playing independently. A duty to help contradicts that.
+7. *Appeals:* a very small team cannot review appeals against such deductions often.
+8. *Surveillance:* a minus would have to record inputs and positions of bystanders just to punish them. That contradicts data minimization, and PvE players feel watched.
+
+What replaces the penalty: a *signal fire* that the player in distress lights himself and that only players nearby see who may see him anyway (Rule 4). Helping earns standing, ignoring costs nothing. Added to that are the thanks of the rescued and the life-saver statistic. Social pressure arises because help becomes visible, not because non-help is punished. If the owner wants some feedback anyway, Rule 4 names a private counter without point loss (open question 5, B). The owner's karma minus remains as option C for decision.
+
+**Step 6: Why a rescue bonus rewards waiting and how to prevent it**
+
+Worked example with a naive rule: help below 25% health gives 5 points, other help gives 1 point.
+- You help early at 80% health, the other never falls below 25%: 1 point.
+- You wait until 20% and then help: 5 points, if it works.
+
+Waiting yields five times as much. Every rule that hangs on the health level at entry has this flaw, wherever the threshold lies. The same holds for a window that begins only with the first helper: whoever comes last has the largest share in it. Observed precedent for a reward loop: Warzone 2.0 gave XP for reviving; players knocked enemies down, revived them and shot them again (December 2022).
+
+The way out has four parts:
+1. *Danger measures the encounter, not the health level.* The danger window begins with the start of the distressed player's combat, not with the first helper. The server rates the enemies of the first 10 seconds: enemy type from the seven encounter types of #24 and level gap. If the encounter is threatening and he survives, there is a fixed rescue pot. Waiting does not change the pot but raises the risk that he dies, and then there is no pot.
+2. *The pot is divided by contribution over the whole window,* not by last hit or last heal. Because the window begins with the start of combat, every second waited is missed contribution. This is the principle of the contribution meter for the world boss (#54, #100): effective help counts, overheal and the last hit establish no claim.
+3. *Watching despite free hands costs.* The server remembers from when an unconnected player was nearby, not in combat and with inputs. Whoever watches like this for longer than 10 seconds gets only half the pot share. Whoever watches for longer than 20 seconds and intervenes only below 25% health gets only assistance.
+4. *The rescue shortly before death stays visible but without an automatic bonus.* The server detects a heal, a shield or an intercept without which the next hit would have been lethal, and reports it as a life save separately, just as #100 wants to report "real life save" separately. The bonus is awarded by the rescued: he receives a one-click prompt "Thank?". This applies only to those who rushed to help; whoever stood idly by for a long time gets neither life save nor prompt.
+
+With these rules the example looks like this: whoever helps early alone gets assistance and the whole pot, so 5 SP. Whoever watches for longer than 20 seconds and intervenes at 20% gets 1 SP and no thank prompt. Waiting is strictly worse. That is the owner's "more for rescuing": whoever rushes over and rescues keeps getting more.
+
+In addition: whoever pulled the enemies onto the distressed player himself gets nothing for this window. Whoever pulls them onto a stranger so that another rescues him makes the pot worthless and is logged (foreign pull, Rule 2). The threat lists show both.
+
+**Step 7: How to stop farming**
+
+Every brake closes a different gap; none suffices alone.
+
+| Brake | Closes |
+|---|---|
+| Level gap (the owner's idea); beyond 10 levels only after a signal fire | high-level players who effortlessly "rescue" newcomers |
+| Connectedness from the game: guild, alliance and friend list in 90 days, party in 24 hours, Companion pair, running escort contract, shared presence | friends, shadow guilds, escorts with double pay, poorly disguised alt accounts |
+| "Persons" are connectedness clusters, not accounts | many alt accounts of one player |
+| Provisional hold until a new account is 30 days old, has 20 active hours and level 20; combat help to accounts under 50 hours only in the newcomer track | fresh alt accounts |
+| Diminishing return per pair, reciprocity, dense network | two strangers who collude; thanks rings |
+| Daily and weekly caps per helper, giver and recipient | mass thanks, bots, constant collecting |
+| At most half of a tier from thanks and answers | pure thanks rings |
+| Reversal after a ban | bought "standing boosting", bot accounts |
+| Decay over the last 90 play days | farmed once, on top forever |
+| Only PvE and conversation contexts, no PvP rescues; world boss and fortress excluded | staged raids by friendly Thieves; mere presence at the boss |
+
+- Example without device matching (test values): a ring for the highest standing tier (200 SP from 40 persons) needs at least 20 persons from combat help, each an own, inconspicuous account with 50 active hours, and up to 20 persons from thanks, each at least 30 days old, with 20 active hours and level 20. That is about 1,400 played alt-account hours. The weekly caps (30 SP from combat help, 15 SP from thanks, 45 SP together) stretch it to at least 5 weeks. If an account is exposed as an alt account after human review, the server books everything back. The gain is a title and a cosmetic, no power and no coins.
+- Observed precedents: Final Fantasy XIV lets only players outside one's own fixed group be commended after a dungeon. Stack Overflow reverses serial votes with a daily script; voting rings exist there anyway, and the best detection in one study reaches F1 0.80.
+- Public leaderboards make this worse: according to a study from 2013 users change their behavior shortly before a badge threshold; a later study finds that only 5 to 30% react at all. Hence tiers and random selection instead of rank (Rule 10).
+
+**Step 8: Chat: no text evaluation, but protection and moderation**
+1. *Text evaluation is unreliable, especially in our three languages.* According to the external research the Perspective API systematically rates German texts as more toxic, independent of content. In the Polish competition PolEval 2019 the best F1 for harmful tweets was 58.6. Player jargon needs its own training data. Irony such as "thanks for nothing" is not recognized by a keyword filter (estimate, unverified).
+2. *Legally difficult.*
+   - GDPR Art. 22 prohibits exclusively automated decisions with legal or similarly significant effect; after the CJEU ruling C-634/21 even an automatic score on which the later decision decisively rests counts. Whether a karma deduction that triggers PvP release and item loss is "similarly significant" is unverified.
+   - DSA: Art. 19(1) exempts online platforms that are small or micro enterprises from the whole of Section 3, except Art. 24(3) (verified). Section 3 contains, among others, the complaint route of Art. 20 and the protection against misuse of Art. 23; that it extends to Art. 28 is unverified. Art. 16 (notice route for any person or entity, including non-players) and Art. 17 (statement of reasons including whether automated means were involved) apply, by contrast, to every hosting service regardless of size (unverified).
+   - Whether a game chat makes the service a hosting service or an online platform is disputed. Art. 3(i) exempts only "minor and purely ancillary features" from platform status; that decides whether it is a platform, not whether it is a hosting service (classification unverified). Information not found: the operating company and its size. The owner decides this as a legal question (open question 23).
+3. *Data-minimizing.* Standing needs only events, no text. Text is stored only by a short moderation buffer as evidence for reports, never for standing (Rule 13).
+4. *Contact with minors.* `docs/content-research.md` recommends USK/PEGI 16 as the target rating (F20); minors are therefore to be expected. Section 10b(3) JuSchG expressly counts "risks from communication and contact functions" among the criteria of age rating (verified). The legal overview in `docs/content-research.md` (Section 7, point 2) so far names only purchase, gambling and excess mechanics; this should be added on adoption. The current version of Section 24a JuSchG (since 14 May 2024) implements Art. 28(1) DSA and names as precaution, for example, defaults that limit communication to a self-chosen circle (para. 2 no. 6, verified). That is why the help channel, whispers from strangers and the public display are off by default here (Rules 6 and 10).
+
+What carries instead:
+- an explicit thank action to exactly one person, like accepting an answer on Stack Overflow;
+- a help channel with "Question" and "Accept answer";
+- a voluntary Wayfinder role for experienced players, approved by humans.
+- A typed "thanks" may at most offer a one-click prompt in the own client. The server learns only the click.
+- Observed precedent: in 2024 Riot found that players honored good play rather than good behavior in Honor. That is why our thanks carries a tag: "helped" or "friendly".
+
+**Step 9: Conclusion**
+
+The owner's intent holds (help and good conduct should count, watching should not be indifferent) if six boundaries hold:
+1. *Two axes.* Karma stays the PvP consequence axis; standing is the social axis without combat effect. Only measured combat help may raise karma, only in a narrow band, and this band never pays for a deed.
+2. *Only the observable counts.* Combat events and clicks, never chat text, never presumed intent.
+3. *Reward instead of punish.* Signal fire and thanks instead of a bystander penalty; sanctions for chat behavior are imposed only by humans.
+4. *Contribution instead of timing.* A rescue is measured by the encounter from the start of combat and by contribution over the whole window.
+5. *Recognition instead of goods.* Titles, tiers, cosmetics and NPC reactions; never coins, XP or combat values.
+6. *Protected by default.* Help channel, whispers from strangers to new accounts and the public display are off until one switches them on oneself.
+
+### Proposal: buildable rule set
+
+Which rules belong in the first version and which come later is stated under "Earliest gate". The rules describe the target picture so that the abuse limits are already fixed when a building block is added.
+
+**1. Two axes: karma and standing**
+- *Karma* stays the axis from #40. Sketch, all ranges test values; the limits apply to the value in hundredths, so every value below 0 is flagged. Of this, #40 includes only the matrix, flag rules, threshold and item loss; the penalty per deed is decided by #40. Tiers above 0, the Light claim, the shares and the bridge belong in a package of their own after the decision on #102.
+
+| Karma tier (working name) | Range | Effect |
+|---|---|---|
+| Notorious | -1,000 to -700 | PK-flagged, warning, item-loss threshold per #40, Shadow Sovereign claim |
+| Outlawed | -699 to -1 | PK-flagged, attackable by everyone (the owner's idea) |
+| Blameless | 0 to 299 | start at 0 |
+| Righteous | 300 to 799 | display only |
+| Light | 800 to 1,000 | Light Bearer claim |
+
+  - *Three shares* (proposal for #102 and the karma package). Displayed karma, flag, tiers and claims read the sum, limited to -1,000 to 1,000. Only the player himself sees the shares, in the standing book.
+    - *Deed karma:* falls through deeds against non-consenting players per the matrix from #40 and through NPC kills up to their daily cap (Shadow Sovereign section, Rule 12). It recovers with time, but never above 0.
+    - *Path karma:* comes from the staged deeds of the Yin and Yang paths (#102), including the atonement deeds. It does not recover with time and changes only through path deeds; a deed against non-consenting players does not hit it, it hits the deed share and the bridge share (open question 10). That way a Yin candidate stays in the lowest tier without topping up (Step 4, point 6).
+    - *Bridge share:* comes only from combat help (Rule 8), is never negative and breaks at every deed.
+  - *Recovery:* +10 deed karma per recovery hour (test value), until deed karma reaches 0. A recovery hour counts only:
+    - in the open world outside city, gate, guard belt and hideout;
+    - with visible flag and attackable;
+    - as an active hour per Rule 7;
+    - at most 4 recovery hours (+40) per calendar day (test value).
+    So whoever launders is hunted the whole time, and from -700 it takes at least 18 days. If the sum is not negative despite negative deed karma, for example through positive path karma, the flag is missing; then the recovery hour counts without the flag condition, otherwise deed karma would stay in the minus forever. Never do thanks, chat, help or money raise deed karma. Observed precedent: in Ultima Online a murder count decays every 40 hours of play time.
+  - From 0, karma rises through good deeds and protective deeds of the Yang path (#102, path karma) and through the bridge (Rule 8).
+- *Standing* is new: standing points (SP), only from help and thanks (Rules 2 to 6). Booked in hundredths (1 SP = 100 units), rounded down per booking and displayed as an integer; karma likewise. It applies per account in the realm, because the limits against collusion are computed per account. It is displayed at most on one character that the player chooses (Rule 10).
+- *Two tracks:*
+  - The *SP track* counts for tiers, titles and thresholds.
+  - The *newcomer track* counts help to accounts under 50 active hours (test value): without level-gap reduction, at most 1 event per helper per day and 1 per newcomer per day. It leads only to a title of its own (working name "Trailblazer", after 20 events to 20 different persons, test values) and opens no threshold. Help to such accounts does not count in the SP track and not for the bridge. So newcomer help counts in full but is worthless for farmers.
+- *Tiers* over the last 90 play days, that is calendar days with at least one active hour (test values). A break freezes the standing; staying away costs no status:
+
+| Standing tier (working name) | Condition in 90 play days | Opens |
+|---|---|---|
+| I Helpful | at least 20 SP from at least 5 different persons | title, first cosmetic |
+| II Reliable | 80 SP from 15 persons | title, application for the Wayfinder role, honor board; reached from combat help alone, threshold for the Light Bearer (Rule 11) |
+| III Exemplar | 200 SP from 40 persons | title, cosmetic, special NPC reactions |
+
+  - *Persons* are connectedness clusters (Rule 7), not accounts. Accounts connected with each other count together as one person. What is counted is from whom a thanks came or whom one helped in combat.
+  - At most half of the SP and persons of a tier comes from thanks and accepted answers.
+  - A *lifetime* counter sums all SP for the own standing book. Unlocked cosmetics stay permanently, just as reputation in `docs/content-research.md` is permanent; the only exception is reversal after a ban (Rule 7). Displayed tier and titles with a tier reference apply only as long as the tier is currently reached. The server checks thresholds at fixed points in time (Rule 11).
+  - Standing never becomes negative. It falls only because old points drop out of the window or are reversed after a ban (Rule 7); after a confirmed chat sanction it is dormant (Rule 9).
+  - Reason for play days instead of calendar days: according to `docs/content-research.md` PEGI has since June 2026 rated games in which staying away costs reward or status as PEGI 12; the USK lists penalties for not playing under "pressure to play a lot".
+- *Server events:* `KarmaChanged` (with share and reason code: deed, NPC kill, path deed, recovery, bridge, bridge break), `StandingPending` (provisional hold), `StandingGranted`, `StandingTierChanged` (working names), `StandingReversed`, each booked with a booking key; as input for recovery `ActiveHourCredited` with zone and flag state (Rule 7).
+
+**2. Danger window: assistance and rescue in PvE**
+- *Applies to* fights against monsters and NPC bandits, not to PvP (Rule 12).
+- *Does not apply to* encounters with their own contribution meter (world boss per #54, Unique) and to fortress battles. Their reward comes from the contribution meter. At most one window per encounter counts per helper.
+- *Opening:* for each fight the server remembers only the start of the distressed player's combat (first entry on a threat list) and the danger value of the enemies from the first 10 seconds. A danger window arises only if this value is threatening or the distressed player lights a signal fire (Rule 4). It always begins with the start of combat, independent of helpers. Routine fights open no window.
+- *Closing:* no enemy has him on its list for 8 seconds, he dies, or 180 seconds are over (test values). If he takes PvP damage in the window, it closes immediately without a rescue pot; assistance is given only for the contribution up to then. Otherwise healing against the damage of a friendly Thief would count as PvE help (Rule 12).
+- *Contribution* is measured by the same principle as the contribution meter for the world boss (#54, #100), on the events from #25:
+  - damage to enemies that attack him;
+  - effective healing without overheal and consumed shields on him;
+  - intercepted damage and threat drawn onto oneself;
+  - interrupts and control of these enemies;
+  - cleanse. A resurrection is no contribution in the window, because death closes the window; it counts separately (below).
+  - Evaluation happens at closing. For this the server uses the contribution record per enemy that #25 needs anyway for loot eligibility, and a counter for healing and shields per distressed player. There is no event stream of its own per player pair.
+- *Eligible* is a helper with at least 10% of the total effective contribution in the window, that of the distressed player included (test value).
+- *Danger value,* determined from the enemies of the first 10 seconds: the sum over all attacking enemies of base weight times level factor.
+  - Base weights (test values): Normal 1, Party 2, Champion 3, Giant 5, Party Champion 6, Party Giant 10, Unique 10 (only for a Unique without its own contribution meter).
+  - Level factor: 1 + 0.1 x (enemy level - level of the distressed player), limited to 0.5 to 2.0.
+  - Enemies added later raise the value only if the distressed player pulled them himself. It never falls. From 3.0 the encounter is *threatening* (test value).
+  - *Foreign pull:* an attacking enemy on whose threat list another player than the distressed one stood in the 60 seconds before its attack counts as 0.
+- *Availability:* as long as a window is open, the server remembers for every unconnected player within 40 meters from when he was there, not in combat and with inputs. Measured from the opening of the window, for a signal fire from the lighting.
+  - If he was available for longer than 10 seconds before his first contribution, he gets half of his pot share.
+  - If he was available for longer than 20 seconds and contributed only when the distressed player was below 25% health, he gets only assistance (test values).
+  - This distance query runs only for open windows, so rarely.
+- *Reward* (before level gap and limits):
+  - *Assistance:* every eligible player gets 1 SP, even if the distressed player dies. The attempt counts.
+  - *Rescue:* if the encounter was threatening (in the first version: every signal-fire window) and the distressed player survives, a pot of 4 SP is added (test value), divided by contribution share of the eligible and reduced by availability. A single rescuer thus gets 5 SP, two equally strong helpers 3 each. That is the owner's "little for helping, more for rescuing" without waiting paying off.
+  - No pot, only assistance, is given if at least half of the danger value before zeroing comes from foreign pull (in the first version: at least half of the attacking enemies), or if the strongest eligible helper at closing stands more than 10 levels above all attacking enemies.
+  - *Life save:* a heal, a shield, an intercept or a control without which a hit within the next 3 seconds would have killed him (counter-calculation on the damage log) is reported by the server as a life save. This applies only if the rescuer was available for at most 10 seconds before the distressed player fell below 50% health; so he came running or was busy himself. Then it appears in the statistics of both players, and the rescued gets the prompt "Thank?". Otherwise it stands as assistance in the statistics, without prompt. There is no automatic extra point; the thanks counts per Rule 5. With a foreign pull there is no life save.
+- *Reviving strangers:* if an unconnected player revives another within 5 minutes after his death in PvE (test value), he gets assistance (1 SP), with level gap, limits, provisional hold and exclusions as in a window; Dragger and Perpetrator refer to the fight in which the other died. One revive counts per death. It is at the same time context for the thanks (Rule 5).
+- *Provisional hold after the window:* SP, bridge karma and thanks from a window stay provisionally held for 30 minutes (test value). If the helper or an account connected to him damages the distressed player, his pack animal or his caravan in this time, they lapse, as a counter-booking with the same key.
+- *Exclusions,* each no reward in this window:
+  - *Dragger:* an attacking enemy had the helper on its threat list in the 30 seconds before its attack on the distressed player or had been hit by him before.
+  - *Perpetrator:* the helper or an account connected to him damaged the distressed player, his pack animal or his caravan in the last 30 minutes.
+  - *Connected* per Rule 7, also via a running escort contract.
+  - *Shadow Sovereign in mode* (Rule 12).
+- *Pull originator:* whoever triggered a foreign pull first is logged. Three pulls in 24 hours in which an unconnected player dies go to human review; nothing happens automatically.
+- *Loot:* help never takes experience, loot or quest progress from the distressed player for enemies he attacked first. This is a requirement on #25 and #142.
+- *Server events:* as inputs in memory only `CombatAction` with encounter, source, target and effect (#25), `ThreatListChanged`, `HealthChanged`, `Death`, `EncounterReset`, `FlareFired`; as booking `HelpWindowClosed` with window ID, contribution shares, danger value, outcome, availability of the eligible helpers only, and life saves, only if there is an eligible helper; `ReviveCredited` for reviving strangers; in addition `PullerLogged`. The availability of players who do not intervene never leaves memory.
+
+**3. Level gap**
+
+Δ is the level of the helper minus the level of the helped (test values):
+
+| Δ | Standing (SP track) | Karma via the bridge |
+|---|---|---|
+| up to 5, also negative | 100% | 100% |
+| 6 to 10 | 75% | 50% |
+| 11 to 20 | 50%, only after a signal fire | 0% |
+| over 20 | 25%, only after a signal fire | 0% |
+
+- With a gap over 10 there is standing only if the distressed player lit a signal fire, that is asked for help. From such help at most 3 SP per day come (test value). This applies in the newcomer track too: there is no reduction there, but without a signal fire help with Δ over 10 does not count. That way high-level players do not take enemies from newcomers, and requested help for newcomers keeps counting.
+- Standing keeps a floor of 25%, because help for newcomers is exactly what we want. Abuse by high-level players with alt accounts is slowed by Rule 7, the provisional hold and the newcomer track.
+- Karma falls to zero at a large gap, because an effortless rescue should not move a PvP consequence axis.
+- For thanks and answers no level gap applies: knowledge does not depend on level.
+- The owner's variant "no negative karma at all for high-level players" is moot as long as there is no minus (open question 5). If the owner chooses option C, it applies there: more than 10 levels above the victim, no minus.
+- *Server events:* the levels of helper and helped, recorded at closing in `HelpWindowClosed` and in `ReviveCredited`; `FlareFired` for the condition over 10 levels; the daily cap for it is counted by the server via `StandingGranted` with its own reason code.
+
+**4. Signal fire instead of bystander penalty**
+- *Lighting:* whoever is in PvE combat (an enemy has him on its threat list, no PvP damage for 30 seconds) can light a signal fire if his encounter is threatening or his health is below 40%; in the first version without danger value only below 40% health. Cooldown 5 minutes (test values). Not in city, gate and guard belt.
+- *Suggestion in the client:* the server itself tells the distressed player when his encounter is threatening; only then does the client suggest the fire with a key. In the first version without danger value there is no suggestion, only the key and a note in the tutorial. That way no permanent fire burns in Huayin.
+- *Recipients:* players within 60 meters who are not in combat and who see the lighter at that moment anyway after the relevance check from #44.
+  - Never active Thieves, as long as the lighter carries job cargo or is in an escort contract. For these cases the call for help from #38 replaces the fire; it goes only to Hunters. That way the fire reveals to no Thief a position and weakness that his scroll does not show (`CLAUDE.md`, Rule 2).
+  - Never the Shadow Sovereign in mode. He cannot help anyway (Rule 12), and the fire would show him weakened victims.
+  - Every recipient gets sign and sound at most once per 60 seconds.
+  - Recipients can mute the signal fires of a player, and sign and sound can be switched off entirely in the options (Rule 10).
+- *Effect:* the recipients see for 60 seconds a sign at the lighting spot and hear a short call (test values). The sign stays in place, does not follow the player and appears on no map. That way #44 (no live tracking) stays untouched, and the sign is equally readable on Low and High. The server shows flag and alias as always.
+- *Reward:* the signal fire opens the danger window (Rule 2). "Signal fire answered" counts in the statistics.
+- *Ignoring* costs nothing (recommendation, open question 5, A).
+- *Variant B, if the owner wants feedback:* a private counter "signal fire seen, not answered" that only the bystander himself sees. It counts only fires whose lighter died afterwards, and comes solely from the recipient list of the fire. No point loss, never public, no input signs of life and no position probes. Because nothing is lost, it is useless as a weapon.
+- *Option C* (the owner's karma minus) remains for decision; the reasons against are in Step 5.
+- *Server events:* `FlareFired`, `FlareShown` only as a counter per recipient, `FlareAnswered`.
+- *Test case:* an active Thief 60 meters from a lighter with job cargo receives no `FlareShown`.
+
+**5. Thank action**
+- *Who to whom:* every player to every other with whom he had a verifiable contact in the last 15 minutes (test value). Not to oneself, not to the Shadow Sovereign in mode. To connected accounts (Rule 7) the thanks arrives but does not count; that way no rejection reveals that the server recognized a hidden connection.
+- *Verifiable contact* is only:
+  - a message with a reply reference to a message of the other;
+  - a whisper exchange with at least two messages per side;
+  - the same danger window or a revive;
+  - trade or a fulfilled contract.
+  - Mere order in the channel does not count. Message IDs and times are checked, no text.
+- *Where:* right click on a name in chat or world, the combat overview after a danger window, after trade, escort, contract or revive, the prompt after a life save. On request the character plays a short thank gesture from the emote catalog (#146).
+- *Tag:* "helped" or "friendly". The thanks with "friendly" is the only way in which chat behavior counts positively.
+- *Value:* 1 SP times pair weight (Rule 7). Thanks from new accounts stays provisionally held (Rule 7).
+- *Reciprocity:* if B counting-ly thanked A or accepted an answer from A in the last 30 days, a thanks or acceptance from A to B does not count. The thanks arrives, only without points. Real thanks mostly goes in one direction.
+- *Dense network:* if more than half of the thankers of an account also thanked each other in 90 days, their thanks counts at 0.25 (test values). This is a counting rule published in advance, not a sanction; anything further only after human review.
+- *Limits:* per giver 5 counting thanks per day; per recipient at most 15 SP per week from thanks and answers (test values). Beyond that the thanks keeps arriving, only without points.
+- This resolves the owner's objection: a "thanks" to the room brings no one a point, because a thanks goes to exactly one person and is limited.
+- *What the recipient sees:* "<name> thanks you (helped)". If the giver currently shows a job alias (active Thief, Sovereign in mode), the alias appears there. The giver can thank anonymously; then it reads "Someone thanks you". No score appears with the thanks: the recognition is the thanks itself; the points work in the background for the tiers.
+- *Typed "thanks":* if an own chat message contains a thanks word from a localized list (English, German, Polish, for example "thanks", "thx", "danke", "dzięki"), the own client shows a one-click prompt with up to three players from the context. The server gets only the click. Irony does no harm, because nobody gets points unasked. At most one thanks prompt per 10 minutes, can be switched off (Rule 10).
+- *Server events:* `ThankSubmitted` (giver, recipient, context ID, tag, anonymous), `ChatMessageMeta` (message ID, channel, sender, time, reply-to; memory only), as further contexts `HelpWindowClosed`, `ReviveCredited`, `TradeCompleted` and `ContractCompleted`.
+
+**6. Help channel and Wayfinder**
+- *Help channel:* realm-wide across all channels (#80), selectable per language (English, German, Polish).
+  - Never automatic: at first login a tab with "Join" by click appears, without preselection.
+  - A language channel exists only once a moderator is named for that language. The Polish interface exists even without a Polish channel.
+  - Slow mode with one message per 10 seconds, no links, a report button on every message. Observed precedent: World of Warcraft has a newcomer chat with guides; newcomers leave it from a certain level or play time.
+- *Whispering:* whispers from non-friends to accounts in the first 50 active hours are off by default and can be switched on by oneself (test value).
+- *Question and answer:* an own message can be marked as a question, at most 5 open questions per day. Within 30 minutes the asker can accept exactly one answer that was written as a reply to his question (test values). The accepted answer gives 2 SP and counts for limits, pair weight, reciprocity and provisional hold like a thanks. That is the owner's "question answered well": the asker judges, not the server. Observed precedent: Stack Overflow awards 15 points for accepting an answer, outside the daily limit from votes.
+- *Wayfinder* (working name of the mentor role), voluntary:
+  - The role is obtained only on application and after approval by a human of moderation, at most 20 per language (test value). Prerequisite: standing tier II, level 30, 100 active hours and no confirmed chat sanction in the last 90 play days (test values).
+  - Visible only in the help channel as a small text tag; never in whispers, no crown, no world symbol. Observed precedent: in Final Fantasy XIV players describe the mentor crown as a status symbol and complain about cliques (forum voices, unverified).
+  - No duties, no shifts, no quotas, no pay. Observed precedent: AOL let about 14,000 volunteers work with training and shift sheets; a class action for wages ended in 2010 with a settlement (according to Wikipedia, partly without citation, unverified).
+  - During absence the role is dormant and hidden and does not count against the maximum. On return it revives without new qualification as soon as a slot is free. It ends only through resignation or a decision of moderation (Rule 9).
+- *Companion:* only after the lawyer review "age verification, parental consent and GDPR" (`docs/content-research.md`, Section 7, checklist point 3).
+  - A newcomer can choose a Wayfinder as a pair for 20 active hours; both must be unconnected beforehand. This is the mentor pair from `docs/content-research.md`, also for the pair bonus in the summit run.
+  - The pair opens no private channel and no tracking. The newcomer can end it at any time without reason and report while doing so.
+  - Within the pair help gives no standing, because both count as connected.
+  - The Companion mark exists only if the newcomer reaches level 30, not when the time expires. Both must have spent at least 5 hours within 50 meters, and the newcomer's account must be booked per the provisional hold rule.
+  - One pair at a time per Wayfinder and at most one completed pair per 14 days (test values).
+- *Server events:* `ChatMessageMeta`, `HelpChannelJoined`, `WhisperPreferenceChanged`, `QuestionMarked`, `AnswerAccepted`, `MentorRoleChanged`, `MentorPairOpened`, `MentorPairClosed`, `LevelChanged` (level 30 of the newcomer), the pair counter of shared presence (Rule 7), `ReportFiled`.
+
+**7. Limits against farming (for all rules)**
+- *One function:* the server answers "connected?" with exactly one function `IsConnected(a, b, context)`. Contexts are, for example, "standing", "PvP reward" (cross-cutting rule from `docs/content-research.md`) and "throne" (Shadow Sovereign section). Per context, features and decay table stand in the data asset. The Shadow Sovereign section should refer to the same function.
+- *Connected in the standing context* (test values):
+  - shared guild, shared alliance (#143) or friend list in the last 90 days; leaving dissolves the connection only after 90 days;
+  - shared party in the last 24 hours;
+  - a Companion pair;
+  - a running escort contract between the parties, only for danger windows and only until contract end; thanks after a fulfilled contract stays allowed;
+  - shared presence: in 14 days more than 5 hours simultaneously within 50 meters outside cities, or logged in and out at least three times within 60 seconds.
+  - Standing uses only data from the game. It does not match device, payment method or IP address (open question 14); that stays reserved for the throne and an election, where the stakes justify it.
+  - The 90 days deliberately deviate from the 30 days of the cross-cutting rule, because otherwise a shadow guild counts again after 30 days. A false connection, for example between regulars of a grind spot, costs only SP, never a sanction.
+- *Person:* a connectedness cluster. Accounts connected with each other count as one person (Rule 1).
+- *Active hour:* only time with server-verified activity, that is at least 300 meters of movement or a combat, gathering or delivery action per 10 minutes (test value). From G09 bot detection is added, which according to `docs/content-research.md` is permanent work. The same check applies to provisional hold, newcomer track, Wayfinder and karma recovery.
+- *Provisional hold:* an account with fewer than 20 active hours or younger than 30 days can trigger, as thanker, accepter or helped, SP, person credit and newcomer-track events. These stay provisionally held. They are booked only when the account within 60 days is at least 30 days old, has reached 20 active hours and level 20 and is not banned; otherwise they lapse (test values). Real newcomers usually keep playing, so their thanks counts later (estimate, unverified). Alt accounts must actually be played for this.
+- *Pair weight:* per pair (helper and helped, giver and recipient, counted together) at most one event per 24 hours counts. Within 7 days they count at 1.0, then 0.5, then 0.25, afterwards 0 (test values).
+- *Reciprocity and dense network:* Rule 5.
+- *Caps* (test values):
+  - per helper at most 8 SP per day and 30 SP per week from combat help;
+  - at most 3 SP per day from help with Δ over 10 (Rule 3);
+  - per recipient 15 SP per week from thanks and answers;
+  - per giver 5 counting thanks per day.
+  - Rounding is done per booking in hundredths; tests check rounding at the caps.
+- *Diversity:* tiers demand different persons, at most half from thanks (Rule 1).
+- *Decay:* tiers apply over the last 90 play days.
+- *Reversal:* if an account is banned after human review for bots, multi-accounts or account trading, the server cancels all SP, person credits and all bridge karma that it received or procured for others in the last 90 days. This runs via the booking keys as an idempotent counter-booking. Tiers are recomputed; cosmetics from cancelled tiers expire. Whoever buys boosting loses his gain.
+- *Review:* a suspicion of collusion leads to human review, never to automatic removal. Reports never trigger anything automatically (`docs/content-research.md`).
+- *Server events:* as inputs `GuildMembershipChanged`, `AllianceMembershipChanged` (#143), `FriendListChanged`, `PartyMembershipChanged`, `EscortContractChanged` (#38), `MentorPairOpened` and `MentorPairClosed`, `SessionStarted` and `SessionEnded` (login and logout), `CoPresenceSampled` (pair counter of shared presence), `ActiveHourCredited` (activity check) and `AccountSanctioned` (ban after human review, trigger of the reversal); as bookings `StandingPending`, `StandingGranted` (release of a provisional hold with the same key) and `StandingReversed`.
+
+**8. Karma bridge** (in the karma package after #40 and #102, not in the first version)
+- Only combat help from Rule 2 raises karma, never thanks, answer or chat.
+- Only if the helper's karma is at least 0. The bridge does not lead out of the minus.
+- Only for help to accounts with at least 50 active hours, and per helped cluster at most one bridge event in 30 days (test values).
+- *Probation period:* for 7 days after every karma loss through a deed against non-consenting players the bridge is closed (test value). A deed thus cannot be helped away immediately.
+- *Value:* assistance +2, a rescue +5 karma in total (test values), times level gap (Rule 3) and pair weight. At most +30 karma per week via the bridge. From 0 to the Light tier (800) help alone would thus need at least 27 weeks; the main way up stays the Yang deeds from #102.
+- *Fragile:* bridge karma is kept as a bridge share of its own (Rule 1). Every deed against non-consenting players first sets the entire bridge share to 0; afterwards the penalty from #40 acts on the remaining karma. Help keeps raising toward Light, as the owner wants, but never pays for a deed. Path karma is not hit by a deed per Rule 1; whether #102 wants this differently for the Yang path, the owner decides with open question 10.
+- *Proposal for #40, so that karma does not become a cushion:* every deed against non-consenting players flags immediately for a fixed time, regardless of karma standing. Positive karma thus does not protect from the flag.
+- Bridge karma stays provisionally held for 30 minutes per Rule 2.
+- With frozen karma (Shadow Sovereign in office) the bridge is closed.
+- *Server events:* `HelpWindowClosed`, `KarmaChanged` with reason code `help_bridge` and share, the deed event from #40.
+
+**9. Chat behavior and moderation**
+- *No karma from chat,* neither plus nor minus (Step 4).
+- *Positive:* conduct counts only through the thanks with the tag "friendly" (Rule 5).
+- *Negative:* it counts only through a moderation decision confirmed by humans after a report. #82 (MMO-G11-05) demands clear responsibilities for report, review, decision and appeal.
+  - Consequence for standing: it is *dormant* for 30 days, on repetition 90 days (test values). Tier and title are not displayed, thresholds count as not met, and no SP are added. Existing SP are not deleted.
+  - The dormancy begins only after the appeal period has expired or after the appeal decision. Only chat measures (warning, mute, chat ban) take effect immediately.
+  - A dormancy that ends the Wayfinder role requires at least a mute of 24 hours or more, no mere warning. If it withdraws a checked threshold (Light Bearer, or an office if #68 introduces a standing threshold), it needs a second human confirmation.
+- *Report reasons* only for chat and conduct: insult, harassment, hate, spam, disclosure of personal data, fraud. There is no category "PvP" or "griefing" for actions within the rules; moderation closes such reports with a standard reason. Bot and cheat reports run separately via bot defense. The terms of use should contain the sentence that rule-conforming Thief and Yin play is not sanctioned; Art. 14 DSA requires clear moderation rules in the terms of use, if the DSA applies (unverified).
+- *Bundling reports* (test values):
+  - The server bundles reports per target and day into one case. The number of reports alone changes neither result nor order.
+  - Reports from accounts under 10 active hours, or about a message that the reporter by channel and time in the moderation buffer cannot have received, open no case of their own as long as no other account reports along; they go into a low-priority collective review. Whether this satisfies the duties from Art. 16 DSA is unverified.
+  - At most 5 reports per account and day.
+  - If at least 10 accounts report the same target within an hour and at least 3 of them are connected with each other, the server marks the case as a possible campaign. Moderation then also checks the reporters.
+  - The case shows the last 10 messages of both sides from the moderation buffer (Rule 13); provocation by the reporter is evaluated too.
+- *Reasons and appeal:* every decision names reason and rule and states that no automatic text evaluation decided (precedent Art. 17 DSA). An appeal is possible, with its own deadline, proposal 14 days (test value, the owner's legal decision, open question 23); Art. 20 DSA may not bind a small enterprise per Art. 19 (Step 8).
+- *Reporting route also for non-players* (web form or e-mail), because Art. 16 DSA provides it for any person or entity, if it applies (unverified).
+- *No automation:* reports never trigger anything automatically, not even many (`docs/content-research.md`, mass reports). A voluntary word filter in the client only hides for the reader, sends nothing to the server and is never evidence. An automatic text evaluation does not exist even for pre-sorting, because it is unreliable in our three languages and rates German texts in a biased way (Step 8); the order of review follows report reason and receipt.
+- *Abuse of reporting:* whoever after a warning repeatedly reports in an obviously unfounded way can be unable to report for a time. The report ban applies to the whole connectedness cluster. Precedent is Art. 23 DSA.
+- *Player juries* not in the first version. If later, only advisory, and their reward does not depend on whether they vote with the majority. Observed precedents: the League of Legends Tribunal rewarded only votes with the majority, which rewards going along (assessment of the research, unverified). A cheater ring used the player review "Overwatch" in CS:GO against rivals for years.
+- *Capacity:* a language channel opens only with a named moderator for that language (Rule 6). Phase 3 comes only with a moderation budget in hours per month, as with bot defense in `docs/content-research.md`. Information not found: moderation hours and a Polish-speaking moderation.
+- *Server events:* `ReportFiled` with message ID, `ReportCampaignFlagged`, `ModerationDecision` (case ID, result, reason code), `AppealDecided`, `StandingSuspended`.
+
+**10. Statistics and visibility**
+- *Standing book (private):* SP of the last 90 play days, lifetime, newcomer track, different persons, assistances, rescues, life saves, accepted answers, answered signal fires, Companion mark and the own karma shares; with variant B also the private counter. No list of who thanked; only the latest thanks notices, as they arrived.
+- *Public only on the player's own wish:*
+  - The display is off by default. On first reaching a tier the game asks once "Show tier publicly?", without preselection. This follows Art. 25(2) GDPR: personal data must by default not be made accessible to an indefinite number of persons without the person's intervention (verified). #53 also says: "Personal visibility is voluntary."
+  - "Hidden" and "no tier" look the same to others. That way nobody reads "never helps" into newcomers and quiet players.
+  - Titles appear only if the player actively chooses them.
+  - Tier and title appear on at most one character per account, which the player chooses, and never while that character shows a job alias (active Thief, Sovereign in mode). That way standing links neither alias and character nor alt characters; this keeps the promise in the Shadow Sovereign section (Rule 1) and the separation of alias and ownership attribution in #40.
+  - No numbers public. The server checks thresholds independent of the display.
+- *Honor board* in every city: weekly up to 10 randomly drawn players from tier II up from the region who have agreed, with character name and chosen title, never with a job alias (test values). Chance instead of rank, so no race arises. Observed precedent: randomly awarded Wikipedia awards raised the output of very active authors by 60%, over 90 days.
+- *No leaderboard by standing* and no list of kills or thefts. `docs/content-research.md` recommends cooperative metrics.
+- *Prompts can be switched off:* the prompt "Thank?" after a life save, the typing prompt at "thanks" and sign and sound of the signal fire can be switched off individually in the options. At most one thanks prompt per 10 minutes (test value).
+- *Server events:* `StandingTierChanged`, `HonorBoardDrawn`, `VisibilityPreferenceChanged`.
+
+**11. What standing counts for and what never**
+- *Light Bearer:* the claim additionally requires standing tier II from measured combat help alone, so 80 SP from 15 persons from assistance and rescue in the SP track, not dormant. Thanks, answers and the newcomer track do not count for it, so that thanks rings open no combat role.
+  - Checked once when the claim is registered. The threshold applies as long as the registration stands, and for a following term of office. It can be withdrawn only by a sanction that two humans confirmed (Rule 9).
+  - Standing does not flow into Light renown, otherwise thanks rings decide the order.
+  - In the Shadow Sovereign section (Rule 10) this threshold is not yet stated. On adoption add it there or strike it here (open question 13).
+- *Mayor and king:* no standing threshold until the design round on #68 decides; #68 expressly reserves candidate selection and ranking criteria to itself. Until then at most a display of the tier on the candidate list if the candidate shows it publicly. No vote weighting by standing.
+  - If #68 later wants a threshold: check once at registration deadline, valid for election and term of office, withdrawable only by a sanction that two humans confirmed.
+  - *For the design round on #68, voting right:* #68 provides the election per playable origin. Entitled to vote for the election of his origin is an account with a character of that origin from level 30, at least 50 active hours in the last 90 days and a registration 14 days before the election. One vote per connectedness cluster, here also via device and payment method, because office and taxes (#68: for example 1% of taxes) are at stake. Counting after a review period of 48 hours; votes from accounts that by then were banned after human review for bots or multi-accounts drop out (test values). The matching processes personal data; the owner decides this as a legal question.
+  - Information not found: a mayor or a city treasury in the repository. Until then the NPC city bailiff from the Shadow Sovereign section stands.
+- *Titles:* one per standing tier; "Trailblazer" from the newcomer track; "Lifesaver" after 10 life saves to 10 different persons, at most one per pair in 30 days; "Companion" after 5 completed pairs (working names, test values). Player text runs through Unreal localization; the server sends only IDs.
+- *Cosmetics:* for example a lantern as a back item or a pennant for the pack animal. It never changes silhouette, hit zone, detection or the readability of the job role (`CLAUDE.md`, Rule 3). Like a title it appears only if the player equips it, and not while the character shows a job alias (Rule 10). Type and sound only with provenance.
+- *NPC reactions:* greetings, calls, a guard salute. Pure atmosphere: no prices, no access to content with value. Others see and hear them only if the player shows his tier publicly on this character; otherwise they run only in his own client, and never while he shows a job alias. That way no NPC reveals a hidden tier (Rule 10). Calls need voice recordings with provenance in three languages.
+- *Never:* coins, XP, drop chance, discounts, less karma or item loss, combat values, speed, carrying capacity. None of this is purchasable, SP and tiers included.
+- *Server events:* `StandingThresholdChecked` at registration of the Light Bearer claim (registration per the Shadow Sovereign section); `TitleUnlocked` and `CosmeticUnlocked` from `StandingTierChanged` and the counters from Rule 10; NPC reactions read `StandingTierChanged` and `VisibilityPreferenceChanged`; a withdrawal runs via `ModerationDecision` and `StandingSuspended` (Rule 9).
+
+**12. Thieves, Yin path and Shadow Sovereign**
+- The axes are independent. A Thief on the Yin path with notorious karma can be "Exemplar" in standing: a villain in PvP may be helpful in chat. The tier is displayed only as long as he shows no job alias (Rule 10).
+- *Who reads what:*
+  - The Shadow Sovereign reads karma (lowest tier, frozen in office) and Shadow renown. Standing plays no role for him.
+  - The Light Bearer reads karma (Light tier and karma floor), Light renown and the combat-help threshold from Rule 11.
+  - Offices read nothing from standing for now (Rule 11).
+- *Sovereign in mode:* healing and buffs do not act in mode between him and others (Shadow Sovereign section, Rule 3). His standing is dormant in mode: thanks to him is not possible (Rule 5), he gets no SP and receives no signal fires (Rule 4). Afterwards it continues.
+- *An action books either to standing or to path and renown, never to both.* Yin and Yang deeds (#102) therefore neither give nor cost standing; Yang deeds raise path karma and Light renown, as the Shadow Sovereign section provides. This is a rule of its own: #102 expressly excludes doubling only for the oath restart.
+- *PvP rescues* give no standing, for example when a player helps a Trader against a Thief. That is Hunter work with pay, Light renown and the flag consequences from #40. That way staged raids by friendly Thieves do not pay off.
+- *Escort:* a Hunter in an escort contract is connected with the contract parties for the duration of the contract (Rule 7). If he defends his caravan against NPC bandits, he gets the pay from #38, but no standing and no bridge karma. Thanks after a fulfilled contract stays allowed. #38 checks staged sham escorts anyway.
+- A Thief who defends a foreign caravan against NPC bandits that he did not attack himself gets assistance and rescue like anyone else. SP, bridge karma and thanks stay provisionally held for 30 minutes; if he or a connected account attacks the caravan in this time, they lapse (Rule 2). The signal fire of a cargo carrier never reaches him (Rule 4); he finds the caravan only via his scroll (#39) or by sight.
+- Rule-conforming Thief and Yin play is no reason for a report (Rule 9).
+- *Server events:* the mode state of the Sovereign from its section (`SovereignModeChanged`), the job alias as character state (`JobAliasChanged`, #40), `CombatAction` with PvP source for the exclusion of PvP rescues, `EscortContractChanged` (#38) for the escort.
+
+**13. Data and booking**
+- *Inputs and bookings separate:* inputs (combat actions, threat lists, health, availability, chat metadata) live only in memory and are never persisted. Only bookings, settings and moderation cases are persisted:
+  - `StandingPending`, `StandingGranted`, `StandingReversed`, `StandingTierChanged`, `StandingSuspended`, `StandingThresholdChecked`, `TitleUnlocked`, `CosmeticUnlocked`, `KarmaChanged`;
+  - `HelpWindowClosed` and `ReviveCredited`, only if there is an eligible helper;
+  - `ThankSubmitted`, `AnswerAccepted`, `MentorRoleChanged`, `MentorPairOpened`, `MentorPairClosed`, `HonorBoardDrawn`;
+  - `ReportFiled`, `ReportCampaignFlagged`, `ModerationDecision`, `AppealDecided`;
+  - settings from `VisibilityPreferenceChanged` and `WhisperPreferenceChanged`;
+  - `FlareShown` only as a counter per recipient;
+  - active hours as a counter per account and day, shared presence as a pair counter over 14 days and the log of pull originators over 30 days (test values).
+- *Chat metadata* for the context check (message ID, channel, sender, time, reply-to) the server keeps only 15 minutes in memory, for messages marked as questions and the answers to them 30 minutes (Rule 6).
+- *Moderation buffer:* a separate buffer stores the text of public channels, of the help channel and of whisper messages for 72 hours (test value, the owner's legal decision). It is read only via a report with message ID, never by standing. Afterwards the server deletes it automatically; in an open case it stays until the end of the appeal period. Whisper messages enter the case only on report by a participant, as a server copy. That way a client cannot forge evidence. Whether the buffer may store private messages is a legal question (unverified, open question 21).
+- *Retention periods:* pair-related records at most 90 days, afterwards only daily aggregates without pair reference. This deviates from the roughly 30 days for raw data in the cross-cutting rule of `docs/content-research.md`; the documented reason is diversity of different persons, reciprocity, dense network and reversal. Provisional holds stay at most 60 days.
+- *Booking keys:* window ID and helper; giver, recipient and context ID. Every booking is idempotent as in MMO-G04-02 (#30). Reconnect and duplicate reports create no second booking. Lapse of a provisional hold and reversal are counter-bookings with the same key.
+- *Units:* SP and karma in hundredths as an integer, rounded down per booking.
+- The client sends only actions (click with target and context ID). It computes no SP, no danger value and no tier.
+- *Tests* with rejected client commands and abuse cases:
+  - thanks without context, thanks to a connected account (arrives, books nothing), a second thanks in the same pair on the same day, forged context ID, thanks back to someone who thanked within 30 days;
+  - signal fire without combat or without danger, accepting an answer to someone else's question;
+  - report with forged message ID is rejected; report after the buffer expired yields "not verifiable";
+  - no `FlareShown` to an active Thief next to a lighter with job cargo and none to the Shadow Sovereign in mode;
+  - PvP damage in the window closes it without pot;
+  - counter-booking if the helper attacks the caravan within 30 minutes;
+  - thanks from a new account stays provisionally held and lapses after 60 days;
+  - reversal, executed twice, gives the same result;
+  - rounding at daily and weekly caps.
+- Standing events are personal data: right of access, deletion with the account, note in the privacy policy. Tests use only synthetic data; tester data stays out of the repository.
+
+### Dependencies, earliest gate, effort
+
+| Building block | Source | Gate |
+|---|---|---|
+| Combat events with encounter, source, target and effect; aggro; death; loot eligibility | #25 (MMO-G03-04) | G03 |
+| Seven encounter types for the danger value | #24 (MMO-G03-03) | G03 |
+| Path deeds, path karma, names | #102 (decision log with label "gate: G03", no package) | open |
+| Persistence, idempotent booking, reconnect | #29, #30, #31 (MMO-G04) | G04 |
+| Party, level gap and loot distribution; help takes no loot | #142 (draft) | G04 |
+| Thank gesture | #146 (draft, labels "gate: G04" and "status: locked") | G04, locked |
+| Karma scale, flags, victim rules, threshold, item loss | #40 (MMO-G05-05) | G05 |
+| Tiers above 0, recovery, shares, bridge | package of its own after #40 and #102 | open |
+| Call for help to Hunters, replaces the fire for cargo and escort | #38 (MMO-G05-03) | G05 |
+| Relevance check, no live tracking, same information on Low and High | #44 (MMO-G06-02) | G06 |
+| Reward simulation | #52 (MMO-G07-03) | G07 |
+| Endgame goals, voluntary visibility | #53 (MMO-G07-04) | G07 |
+| Contribution meter, real life save | #54 (MMO-G07-05), #100 | G07 |
+| Bot detection as permanent task | `docs/content-research.md` (cross-cutting) | from G09 |
+| Guild rights, alliances and guild chat | #143 (draft) | G09 |
+| King election, voting right | #68 (MMO-G09-05, idea store) | G09 |
+| Light Bearer | Shadow Sovereign section | after G08 |
+| Public chat, help channel, friend list, whisper protection, moderation buffer | Information not found: no package | new |
+| Age verification, parental consent, GDPR (lawyer review) | `docs/content-research.md`, Section 7, checklist point 3 | at the latest before MMO-G10-04 |
+| Realm-wide channels | #80 (MMO-G11-03) | G11 |
+| Report, review, decision, appeal | #82 (MMO-G11-05) | G11 |
+| Mayor, city treasury | Information not found | open |
+
+**Earliest gate**
+- *Phase 0, measuring:*
+  - On the basis of the simulator from #52 (G07), as a test assignment of its own and not as an extension of #52, calculate danger windows and contributions on synthetic combat logs, for correctness and abuse. The abuse cases become test cases: waiting, dragging, foreign pull, ring of alt accounts, thanks ring, dying before bystanders, karma laundering via recovery and bridge, mass reports.
+  - The closed playtest (G08) is only a technical log test without reward. Four to eight testers presumably know each other (unverified), so it runs with a test configuration without friend and party exclusion or with bot clients; it says nothing about help between strangers.
+  - The baseline "how often do strangers help each other" comes only from alpha logs (G09), without reward and without visible interface. After that the owner decides on reward.
+- *Phase 1, first version:*
+  - Thank action in world contexts: trade, contract, signal-fire window, revive;
+  - signal fire with the recipient rules from Rule 4, without suggestion in the client;
+  - danger window only after a signal fire, plus reviving strangers; assistance and rescue on survival, with availability, provisional hold after the window and simple foreign pull, without danger value formula;
+  - private standing book, tiers I and II, newcomer track, one title and one cosmetic per tier, visibility choice;
+  - caps, pair weight, reciprocity, provisional hold, connectedness only from the game, reversal;
+  - idempotent booking in hundredths, tests with rejected client commands.
+  - Earliest as a package of its own after G05-05 and with the contribution meter from G07; realistically with the alpha (G09), because only there do strangers play together. No moderation hours needed, because there is no chat reference.
+- *Phase 2, expansion:* danger value formula with the seven encounter types, window at a threatening encounter also without fire, suggestion in the client, foreign pull with danger value, life save and title "Lifesaver", tier III, honor board, NPC reactions, further cosmetics. The karma bridge with the shares comes with the karma package after #40 and #102.
+- *Phase 3, chat:* help channel, question and answer, thanks prompt in the client with word lists, whisper protection, Wayfinder, moderation buffer, reporting route per #82 with bundling and appeal, reporting route for non-players, moderation section in the terms of use, dormancy after sanction. Earliest G09, and only with a named moderator per language and a moderation budget in hours per month. #82 lies in G11; before a public channel its core would have to be moved forward. This is a governance decision (open question 16); the legal questions on it are in open question 23. The Companion comes only after the lawyer review on minors.
+- *Phase 4, thresholds:* Light Bearer threshold from combat help with the Light Bearer (after G08); offices only after the design round on #68.
+- A new package arises only through the owner's governance decision (`docs/gates.md`).
+
+**Effort** (classes as in the Shadow Sovereign section: S up to about 20 h, M about 20 to 60 h, L about 60 to 150 h, XL over 150 h; without art and sound). The effort-per-content-type table in Part 1 uses other ranges (M 40 to 120 h, L 160 to 480 h); this should be unified before adoption. All classes are estimates (unverified).
+- Phase 0, measurement and simulation: **S**
+- Phase 1, first version: **M** if the contribution meter from #54 exists, otherwise **L**
+- Phase 2, expansion without bridge: **M**; karma shares and bridge in the karma package: **S** to **M**
+- Phase 3, chat: **L**; presupposes a chat package that does not exist yet, plus ongoing moderation hours
+- Phase 4, thresholds: **S**
+- Total: **L** without chat (Phases 0 to 2), **XL** with chat. In addition art and sound with provenance (signal fire, lantern, pennant, thank gesture, NPC calls in three languages). Unreal automation tests run on the owner's Windows machine.
+
+**What first:** Phase 0. It costs little, needs no new system beyond the event log from #25 and checks the rules against the abuse cases before anyone receives anything. The baseline of how often strangers help each other comes only from the alpha; that way no reward displaces voluntary help before we have measured it.
+
+### Open questions (no pop-ups)
+
+1. **Adoption:** A) as a section in Part 3 of `docs/content-research.md`; measure first (G07 simulation, alpha baseline), reward later, first version as a package of its own at the earliest with the alpha **(recommendation)** · B) only as an idea store in #102 · C) discard
+2. **Axes:** A) karma and standing separate, with a narrow, fragile bridge only from measured combat help, only in the karma package after the first version **(recommendation)** · B) strictly separate, help never raises karma · C) one axis: help and chat behavior move karma, capped
+3. **Name:** A) "Standing" as working name until a naming round of its own, as #102 provides for the paths **(recommendation)** · B) "Honor", after the owner's honor · C) fix now
+4. **Trigger for thanks:** A) explicit thank action to exactly one person; a typed "thanks" only offers a one-click prompt in the own client **(recommendation)** · B) only the action, without prompt · C) the server evaluates "thanks" in chat
+5. **Bystanders:** A) no minus; signal fire with only positive reward **(recommendation)** · B) private counter "signal fire seen, not answered", visible only to the bystander, without point loss · C) karma minus as in the owner's idea; an automatic minus with consequences for flag and item loss would possibly be a decision under Art. 22 GDPR (Step 8, unverified)
+6. **Rescue:** A) window from start of combat, fixed pot by contribution over the whole window, reduction for watching despite free hands; life save only for those who rushed to help, as statistic with thanks prompt **(recommendation)** · B) bonus for help below 25% health · C) no rescue pot, only assistance
+7. **Level gap:** A) table from Rule 3: over 10 levels standing only after signal fire and at most 3 SP per day, bridge karma zero from 11 levels; newcomer track without reduction **(recommendation)** · B) standing also zero from 11 levels · C) no reduction
+8. **Bridge:** A) own bridge share, only from karma 0, only for help to accounts from 50 active hours, 7 days probation, at most +30 per week, every deed sets it to 0 **(recommendation)** · B) without probation and without erasing · C) like A, but probation 30 days
+9. **Cushion (proposal for #40):** A) every deed against non-consenting players flags immediately, regardless of karma standing **(recommendation)** · B) flag only at negative karma
+10. **Recovery from the minus (for #102 and the karma package):** A) karma split into deed, path and bridge share; only deed karma recovers with time, only attackable in the open world (without flag condition only if the sum is not negative) and at most 4 recovery hours per day; a deed against non-consenting players never hits path karma; never help, thanks or money **(recommendation)** · B) one number, recovery everywhere with time · C) no time recovery, only atonement deeds from #102
+11. **Chat behavior:** A) moderation separate; only a sanction confirmed by humans makes standing dormant for 30 days after the appeal period; never karma **(recommendation)** · B) a confirmed sanction also lowers karma · C) no connection to standing
+12. **Statistics:** A) private by default; tier and title only on own choice on one character and never next to a job alias; honor board randomly from consenting players **(recommendation)** · B) tier and title public by default and can be opted out · C) public leaderboard by standing
+13. **Offices:** A) Light Bearer threshold tier II from combat help only, added in the Shadow Sovereign section (Rule 10); mayor and king no threshold until the design round on #68 decides, at most a display on the candidate list **(recommendation)** · B) standing tier II as threshold for Light Bearer, mayor and king · C) no connection
+14. **Connectedness:** A) for standing only data from the game (guild, alliance and friend list in 90 days, party in 24 hours, pair, escort contract, shared presence), plus provisional hold, diversity, pair decay and caps; device and payment matching only for throne and election **(recommendation)** · B) additionally device, payment and IP matching also for standing; the owner decides data protection · C) no connectedness rule
+15. **Help in party and guild:** A) does not count for standing, parties have their own reward (#142) **(recommendation)** · B) counts half · C) counts fully
+16. **Help channel:** A) realm-wide per language, joining only by click, a language channel only with a named moderator, slow mode, question and answer acceptance; whispers from strangers to new accounts off by default; beforehand the core of #82 (report, review, decision, appeal) moved forward by governance decision **(recommendation)** · B) only the normal regional chat · C) no help channel
+17. **Wayfinder:** A) on application with human approval, at most 20 per language, without duties and pay, visible only in the help channel, dormant on absence; Companion only after the lawyer review on minors **(recommendation)** · B) no mentor role · C) visible badge across the whole world
+18. **Reward type:** A) only titles, cosmetics, NPC reactions and honor board **(recommendation)** · B) additionally small coin amounts per tier · C) additionally an XP bonus
+19. **Thieves and Yin:** A) standing independent of the path, but never displayed next to a job alias; for the Shadow Sovereign it is dormant in mode; PvP rescues give no standing **(recommendation)** · B) the Yin path collects no standing
+20. **First step:** A) Phase 0: G07 simulation, G08 only as a technical log test, baseline from alpha logs without reward; then the first version **(recommendation)** · B) test with visible reward right away
+21. **Moderation buffer:** A) 72 hours for public channels, help channel and whispers, readable only via a report, whispers only on report by a participant **(recommendation, legal question)** · B) only public channels and help channel, whispers never · C) no buffer; reports are then not verifiable
+22. **Voting right (for the design round on #68):** A) take the proposal from Rule 11 along: minimum level, minimum hours, registration period, one vote per cluster, review period before counting **(recommendation, legal question)** · B) one vote per account · C) decide only in the design round
+23. **Legal framework for chat:** A) have a lawyer clarify before Phase 3 whether the game chat makes the service a hosting service or an online platform and whether Art. 19 DSA applies; until then voluntarily comply with the reporting route (Art. 16), reasons (Art. 17) and appeal with a 14-day deadline (precedent Art. 20) **(recommendation, legal question)** · B) fulfill only the duties that surely apply after clarification · C) build Phase 3 without clarification
+
+### Red-team points that were resolved differently
+
+M stands for the abuse review, R for the review on players, law and cost; the number is the point there.
+
+- M7, from tier II at least 5 persons as newcomers under level 30: not adopted, because newcomer help now counts in a track of its own without threshold (R14) and the duty would pull high-level players into the starting region, which M5 wants to protect; thanks rings are slowed by the contact rule, reciprocity, dense network and the half rule.
+- M3, connectedness via simultaneous use of the same IP address: not adopted for standing, because per R9 it uses only data from the game; open as option B in question 14.
+- M2, one vote per cluster via device and payment method, against R9, no matching: both separated by stakes; standing without matching, voting right as a proposal for the design round on #68, because office and taxes are at stake there.
+- M2 and M9, thresholds for mayor and king with check time and second confirmation before the election: adopted only as a requirement in case #68 introduces a threshold, because per R8 offices have no standing threshold for now; for the Light Bearer both apply.
+- M6, assistance also "if the distressed player fell below 50% health": replaced by R7 (window only after signal fire or at a threatening encounter), because otherwise the server would have to keep a window for every routine fight; whoever falls below 40% can light the fire.
+- M5, no pot if the strongest helper stands more than 10 levels above all enemies: adopted, but checked at closing, because the danger value is fixed before the first helper.
+- M10, conditions for a minus from variant B (50 active hours, one minus per cluster and week): moot, because per R15 variant B is only a private counter without point loss.
+- R2, suggestion of the fire only at danger value from 3, against M10, lighting at danger or below 40% health: both adopted and separated; one may light at a threatening encounter or below 40% health, the client suggests only at a threatening encounter, and the first version without danger value has only the key.
+- R4, window over the last 150 active hours: adopted in principle, but counted as 90 play days, because 150 hours is under four weeks for heavy players and the weekly caps would then make tier III unreachable.
+- R1, note on the exemption under Section 24a(3) JuSchG below one million users: not adopted; this exemption was in the version valid until 14 May 2024, the current version implements Art. 28(1) DSA and names defaults such as communication only in a self-chosen circle (verified on lexetius.com).
+- R7, evaluation solely on the contribution record per enemy from #25: supplemented by a counter for healing and shields per distressed player, because a record per enemy does not capture healing.
+- R16, 15 minutes provisional hold after the window, against M1, 30 minutes: 30 minutes adopted, symmetric to the Perpetrator rule, which looks back 30 minutes.
+- R24, striking bridge, danger value, life save, help channel, Wayfinder, honor board, NPC calls and office thresholds: not struck, but moved to Phases 2 to 4, with the abuse limits attached; the first version stays as small as proposed, and the decision on the expansion stays with the owner. In addition the first version keeps availability and the newcomer track, because they carry the owner's own objection on waiting and the owner's intent for newcomers.
+- R9 and M3, account weight by active hours: replaced by provisional hold (M3) and newcomer track (R14), because the account weight took thanks away from real newcomers and still let alt accounts count cheaply.
+- M9, reports without verifiable contact "open no case": softened to a low-priority collective review, because Art. 16 DSA may require handling every report (unverified, R13).
