@@ -438,8 +438,21 @@ class CommandGuardTests(unittest.TestCase):
                              "curl -X PATCH https://api.github.com/repos/o/r/git/refs/heads/main -d '{\"sha\": \"abc\"}'",
                              "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=main -f message=x -f content=eA==",
                              "gh api -X PUT repos/o/r/contents/docs/x.md -f message=x -f content=eA==",
-                             "gh api -X DELETE repos/o/r/contents/docs/x.md -f message=x -f sha=abc"], "main")
+                             "gh api -X DELETE repos/o/r/contents/docs/x.md -f message=x -f sha=abc",
+                             # A branch=<name> text outside gh's own fields names no branch.
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f message='bump branch=dev' -f content=eA==",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f message=x -f content=eA== # branch=dev",
+                             "cat <<EOF\n{\"branch\": \"dev\"}\nEOF\ngh api -X PUT repos/o/r/contents/docs/x.md -f message=x",
+                             "curl -X PUT https://api.github.com/repos/o/r/contents/x.md -d '{\"message\": \"'branch': dev\"}'",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev -f branch=main -f message=x",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -F branch=@name.txt -f message=x",
+                             "gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev --input - <<EOF\n{\"message\": \"x\"}\nEOF"],
+                            "main")
         for command in ("gh api -X PUT repos/o/r/contents/docs/x.md -f branch=dev-claude/topic -f message=x -f content=eA==",
+                        "gh api -X PUT repos/o/r/contents/docs/x.md --raw-field=branch=dev-claude/topic -f message=x",
+                        "gh api -X PUT repos/o/r/contents/docs/x.md --input - <<EOF\n"
+                        "{\"branch\": \"dev-claude/topic\", \"message\": \"x\"}\nEOF",
+                        "curl -X PUT https://api.github.com/repos/o/r/contents/x.md -d '{\"branch\": \"dev-claude/topic\"}'",
                         "gh api repos/o/r/git/refs/heads/main", "gh api repos/o/r/contents/docs/x.md",
                         "gh api -X PATCH repos/o/r/git/refs/heads/dev-claude/topic -f sha=abc"):
             with self.subTest(command=command):
@@ -507,6 +520,11 @@ class CommandGuardTests(unittest.TestCase):
                              "git branch dev-claude/fix\ngit switch -c dev-claude/fix\ngit push -u origin HEAD",
                              "git switch -c dev-claude/x || git push origin HEAD",
                              "git switch -c dev-claude/x && git status; git push origin HEAD"], "main", branch="main")
+        # A switch that succeeded earlier in the && chain stays a candidate when a later one fails.
+        self.assert_blocked(["git switch main && git switch -c dev-claude/new; git push -q origin HEAD",
+                             "git switch main && git switch dev-claude/nonexistent; git push origin HEAD",
+                             "git switch main && git switch dev-claude/a && git switch dev-claude/b\ngit push origin HEAD"],
+                            "main")
         self.assert_blocked(["git switch -c dev-claude/x\ngit push --force-with-lease origin HEAD"], "lease",
                             branch="dev-codex/other")
         for command, branch in (("git switch -c dev-claude/x && git push -u origin HEAD", "main"),

@@ -50,7 +50,6 @@ MERGE_TOOL = re.compile(r"merge", re.IGNORECASE)
 MCP_WRITE_TOOL = re.compile(r"push_files|create_or_update_file|delete_file|create_branch", re.IGNORECASE)
 REF_MAIN = re.compile(r"(?:^|/)git/refs/heads/main/?$")
 CONTENTS = re.compile(r"(?:^|/)repos/[^/\s]+/[^/\s]+/contents(?:/|$)")
-BRANCH_FIELD = re.compile(r"""(?:(?:(?<![\w-])|(?<=-[fF]))branch=|["']branch["']\s*:\s*)["']?([^\s"',}]+)""")
 HTTP_CLIENTS = {"curl", "wget", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
 CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd"}
@@ -457,7 +456,7 @@ def check_gh(args, command, appended=False):
     args = gh_words(args)
     if not args or args[0] != "api":
         return None
-    method, endpoint, has_fields, index = None, None, False, 1
+    method, endpoint, fields, index = None, None, [], 1
     while index < len(args):
         arg = args[index]
         name, _, inline = arg.partition("=")
@@ -465,25 +464,25 @@ def check_gh(args, command, appended=False):
             method, index = arg[2:].upper(), index + 1
             continue
         if arg[:2] in ("-f", "-F") and len(arg) > 2 and not arg.startswith("--"):  # compact form: -fkey=value
-            has_fields, index = True, index + 1
+            fields, index = fields + [arg[2:]], index + 1
             continue
         if arg.startswith("-") and (name in GH_API_OPTIONS_WITH_VALUE or arg in GH_API_OPTIONS_WITH_VALUE):
             value = inline if inline and arg.startswith("--") else (args[index + 1] if index + 1 < len(args) else "")
             if name in ("-X", "--method"):
                 method = value.upper()
             if name in ("-f", "--raw-field", "-F", "--field", "--input"):
-                has_fields = True
+                fields.append(value)
             index += 1 if inline and arg.startswith("--") else 2
             continue
         if not arg.startswith("-") and endpoint is None:
             endpoint = arg.split("api.github.com/", 1)[-1].lstrip("/")
         index += 1
-    method = method or ("POST" if has_fields else "GET")
-    return merge_request(method, [endpoint or ""], command)
+    method = method or ("POST" if fields else "GET")
+    return merge_request(method, [endpoint or ""], command, fields)
 
 
 def check_http(args, client, command):
-    method, has_body, upload, urls = None, False, False, []
+    method, bodies, upload, urls = None, [], False, []
     for index, arg in enumerate(args):
         lowered = arg.lower()
         following = args[index + 1] if index + 1 < len(args) else ""
@@ -494,7 +493,7 @@ def check_http(args, client, command):
         elif lowered.startswith("--request=") or lowered.startswith("--method="):
             method = arg.split("=", 1)[1].upper()
         elif lowered in ("-d", "--data", "--data-raw", "--data-binary", "--json", "-body", "--post-data"):
-            has_body = True
+            bodies.append(following)
         elif arg == "--upload-file":
             upload = True
         elif client == "curl" and arg.startswith("-") and not arg.startswith("--"):
@@ -503,16 +502,38 @@ def check_http(args, client, command):
                 if letter in CURL_SHORT_OPTIONS_WITH_VALUE:
                     if letter == "X":
                         method = (arg[position + 1:] or following).upper()
-                    upload, has_body = upload or letter == "T", has_body or letter in "dF"
+                    upload = upload or letter == "T"
+                    bodies += [arg[position + 1:] or following] if letter in "dF" else []
                     break
         elif "://" in arg or arg.startswith("api.github.com"):
             urls.append(arg.split("api.github.com/", 1)[-1])
-    method = method or ("PUT" if upload else "POST" if has_body else "GET")
-    return merge_request(method, urls, command)
+    method = method or ("PUT" if upload else "POST" if bodies else "GET")
+    return merge_request(method, urls, command, bodies)
 
 
-def merge_request(method, endpoints, command):
-    """`command` is the whole command with its heredoc bodies: a GraphQL query may come from stdin or a heredoc."""
+def named_branch(fields, command):
+    """The branch a contents write names: a gh field branch=<name> or the "branch" key of a JSON body.
+    A body read from stdin (`-`, `@-`) may be a heredoc of the command and is then the whole body
+    (gh sends its fields as query parameters); other files are not read."""
+    if "-" in fields or "@-" in fields:
+        heredocs = []
+        strip_heredocs(command.replace("\r\n", "\n"), heredocs)
+        fields = [body for _, body in heredocs]
+    for text in reversed(fields):  # the last of repeated fields wins
+        if text.startswith("branch="):
+            return text.removeprefix("branch=")
+        try:
+            body = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(body, dict) and isinstance(body.get("branch"), str):
+            return body["branch"]
+    return None
+
+
+def merge_request(method, endpoints, command, fields):
+    """`command` is the whole command with its heredoc bodies: a GraphQL query may come from stdin or a heredoc.
+    `fields` are the request's own field and body arguments."""
     for endpoint in endpoints:
         path = endpoint.split("?", 1)[0]
         if PR_MERGE.search(path) and method in ("PUT", "POST"):
@@ -525,8 +546,9 @@ def merge_request(method, endpoints, command):
             return REASONS["main"]
         if CONTENTS.search(path) and method in ("PUT", "DELETE"):
             # A contents write without a branch field goes to the default branch, main.
-            named = BRANCH_FIELD.search(command)
-            if not named or named.group(1).removeprefix("refs/heads/") == "main":
+            named = named_branch(fields, command)
+            # gh -F branch=@file reads the name from a file the guard does not read.
+            if not named or named.startswith("@") or named.removeprefix("refs/heads/") == "main":
                 return REASONS["main"]
     return None
 
@@ -607,11 +629,13 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
     here, subshells, pushed = cwd, [], []
     # checkout -> the branches it may be on: None stands for its branch before the command, "" for an unknown one.
     simulated = dict(simulated or {})
-    before = {}  # checkout -> its candidates before the switches since the last separator other than &&
+    before = {}  # checkout -> every branch it was on during the switches since the last separator other than &&
 
     def move(where, target):
         key = checkout_of(where)
-        before.setdefault(key, simulated.get(key, [None]))
+        # A later switch in an && chain may fail: the branch each earlier one reached stays a candidate.
+        earlier = before.setdefault(key, [])
+        earlier += [name for name in simulated.get(key, [None]) if name not in earlier]
         simulated[key] = [target]
 
     for separator, segment in parsed:
