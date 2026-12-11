@@ -311,6 +311,7 @@ Thief tasks have a karma-sparing variant (NPC targets only), worth the same. XP 
 ### Character editor and appearance change
 
 - Foundation for all skins: face, hair, hair and skin colors from curated palettes, body build within the silhouette family.
+- Body type presets (owner decision, 2026-12-11): the two base models become the body types Adam and Eve; presets derived from them come later, five female shapes and a matching male set. Details in `docs/design/character-body-types.md`.
 - Repo state: CharacterProfile.h knows only Origin, Job, Weapon, Armor and Progress. docs/character-model-probe.md separates origin, job, progress and equipment, but not appearance.
 - Hook-in: appearance fields go into the record from MMO-G03-02 (Issue #23) or PROPOSED-G03-a. The editor has no package (own estimate, after G08).
 - Later changes: a barber in each city for coins. A shop variant would be convenience only. Never in combat or with PK flag (fairness rule 7).
