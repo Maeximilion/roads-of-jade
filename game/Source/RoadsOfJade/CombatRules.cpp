@@ -79,12 +79,12 @@ int32 FCombatEncounter::AddNonPlayer(const FNonPlayerSetup& Setup)
 
 const FCombatant* FCombatEncounter::Find(const int32 Id) const
 {
-    return Combatants.IsValidIndex(Id - 1) ? &Combatants[Id - 1] : nullptr;
+    return Id > 0 && Combatants.IsValidIndex(Id - 1) ? &Combatants[Id - 1] : nullptr;
 }
 
 FCombatant* FCombatEncounter::FindMutable(const int32 Id)
 {
-    return Combatants.IsValidIndex(Id - 1) ? &Combatants[Id - 1] : nullptr;
+    return Id > 0 && Combatants.IsValidIndex(Id - 1) ? &Combatants[Id - 1] : nullptr;
 }
 
 FCombatant* FCombatEncounter::FindCommandablePlayer(const int32 Id)

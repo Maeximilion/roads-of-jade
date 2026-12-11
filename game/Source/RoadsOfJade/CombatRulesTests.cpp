@@ -151,6 +151,10 @@ bool FCombatRejectedCommandsTest::RunTest(const FString& Parameters)
     Rejects(TEXT("No selection"), Player, BowShot, ECombatResult::NoTarget);
     Same(*this, TEXT("Unknown target ID"), Fight.SelectTarget(Player, 99, 0), ECombatResult::UnknownTarget);
     Rejects(TEXT("Unknown caster"), 99, BowShot, ECombatResult::UnknownCaster);
+    Rejects(TEXT("Negative caster ID"), -1, BowShot, ECombatResult::UnknownCaster);
+    Rejects(TEXT("Lowest caster ID"), MIN_int32, BowShot, ECombatResult::UnknownCaster);
+    Same(*this, TEXT("Negative target ID"), Fight.SelectTarget(Player, -1, 0), ECombatResult::UnknownTarget);
+    Same(*this, TEXT("Lowest target ID"), Fight.SelectTarget(Player, MIN_int32, 0), ECombatResult::UnknownTarget);
     Rejects(TEXT("A client cannot command an enemy"), Target, BowShot, ECombatResult::UnknownCaster);
 
     Fight.SelectTarget(Player, Trader, 0);
