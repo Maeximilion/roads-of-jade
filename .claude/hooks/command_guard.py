@@ -38,6 +38,17 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env",
                           "--super-prefix"}
 REBASE_OPTIONS_WITH_VALUE = {"--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec"}
+CREATE_OPTIONS = {"-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan"}
+# Options of git switch and checkout that take no value and create no branch; any other option (-qB, -Bmain,
+# --create=main, --trac, --conflict merge, --pathspec-from-file) may name or switch the branch, so the guard
+# cannot tell where the checkout goes.
+SWITCH_FLAGS = {"-q", "--quiet", "-f", "--force", "-m", "--merge", "--detach", "-d", "-t", "--track", "--track=direct",
+                "--track=inherit", "--no-track", "--guess", "--no-guess", "--progress", "--no-progress",
+                "--ignore-other-worktrees", "--overwrite-ignore", "--no-overwrite-ignore", "--recurse-submodules",
+                "--no-recurse-submodules", "--discard-changes", "--overlay", "--no-overlay",
+                "--ignore-skip-worktree-bits", "-p", "--patch", "--ours", "--theirs", "-2", "-3", "-"}
+# PowerShell aliases of the location cmdlets, read like cd, pushd and popd.
+POWERSHELL_LOCATION = {"sl": "set-location", "chdir": "set-location", "push-location": "pushd", "pop-location": "popd"}
 # popd with an empty stack and `cd -` lead to a directory the guard does not know; git cannot run there.
 UNKNOWN_DIRECTORY = os.path.normpath("/?unknown-directory")
 PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "--push-option", "--recurse-submodules"}
@@ -57,7 +68,7 @@ CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd"}
 SHELL_COMMAND_FLAGS = {"-c", "-command"}
 SHELL_COMMAND_CLUSTER = re.compile(r"-[A-Za-z]*c[A-Za-z]*")  # bash -c, -lc, -ec, -euxc
-CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
+CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | set(POWERSHELL_LOCATION) | HTTP_CLIENTS | SHELLS
 
 REASONS = {
     "merge": "Blocked: Claude merges only as `gh pr merge <number> --merge --match-head-commit <full 40-character "
@@ -279,10 +290,14 @@ def switched_branch(subcommand, args, where):
     while index < len(args):
         if args[index] in REBASE_OPTIONS_WITH_VALUE and subcommand == "rebase":
             index += 1
-        elif args[index] in ("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan") and subcommand != "rebase":
+        elif args[index] in CREATE_OPTIONS and subcommand != "rebase":
             return args[index + 1] if index + 1 < len(args) else None
         elif args[index] == "--":
-            return None  # `git checkout <tree-ish> -- <paths>` restores files and stays on the branch
+            # `git checkout [<tree-ish>] -- <paths>` restores files and stays on the branch; without paths, and in
+            # `git switch -- <branch>`, the word before or after it is the branch.
+            return None if subcommand == "checkout" and index + 1 < len(args) else ""
+        elif args[index].startswith("-") and subcommand != "rebase" and args[index] not in SWITCH_FLAGS:
+            return ""
         elif not args[index].startswith("-"):
             words.append(args[index])
         index += 1
@@ -294,18 +309,21 @@ def switched_branch(subcommand, args, where):
         return ""
     if not words:
         return None
-    if "-t" in args or any(arg.startswith("--track") for arg in args):
+    if any(arg in ("-t", "--track") or arg.startswith("--track=") for arg in args):
         # --track without a new name creates the branch named after the remote one: origin/main gives main,
         # even when a path of that name exists.
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
-    if any(arg.startswith("--pathspec-from-file") for arg in args):
-        return ""  # an empty file switches the branch after all, and the guard does not read files
+    if subcommand == "checkout" and len(words) == 1:
+        if words[0] in ("HEAD", "@"):
+            return None  # checks out the current branch again
+        if git_output(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + words[0]):
+            return words[0]  # a local branch wins over a path of the same name, as in git
     if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))
                                      or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
         return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
-    if subcommand == "checkout" and deleted_path(words[0], where):
-        # Git 2.50 restores the path; older versions, or other checkout.guess settings, may create the branch
-        # from a remote one of that name (origin/main). The guard cannot tell which.
+    if subcommand == "checkout" and git_output(where, "ls-files", "--", words[0]):
+        # A tracked file deleted from the work tree: git 2.50 restores it; older versions, or other checkout.guess
+        # settings, may create the branch from a remote one of that name (origin/main). The guard cannot tell which.
         return ""
     return words[0]
 
@@ -320,17 +338,13 @@ def git_output(directory, *args):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def deleted_path(word, where):
-    """Whether <word>, no file on disk, names a tracked file deleted from the work tree and no local branch
-    (a local branch of that name wins, as in git)."""
-    return (not git_output(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + word)
-            and bool(git_output(where, "ls-files", "--", word)))
-
-
 def checkout_of(directory):
     """The top folder of the checkout that holds `directory`, so a switch counts in all of its folders."""
+    existing = directory
+    while existing and not os.path.isdir(existing) and os.path.dirname(existing) != existing:
+        existing = os.path.dirname(existing)  # a folder an earlier command makes (mkdir t && git -C t ...)
     try:
-        result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory or None, capture_output=True,
+        result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=existing or None, capture_output=True,
                                 text=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return directory
@@ -742,6 +756,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         if start >= len(segment):
             continue
         word, args = program(segment[start]), segment[start + 1:]
+        if shell == "powershell":
+            word = POWERSHELL_LOCATION.get(word, word)
         # When the wrapper runs no command the guard checks (env -S 'cmd'), read the wrapper's own options.
         moved_to, split = wrapper_options(segment if word in WRAPPERS else segment[:start])
         # xargs adds arguments that are only known when it runs.
@@ -790,6 +806,9 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 moved = "" if via_xargs else switched_branch(subcommand, rest, where)
                 if moved is not None:
                     move(where, moved)
+            elif subcommand == "branch" and any(arg in ("-m", "-M") or (len(arg) > 3 and "--move".startswith(arg))
+                                                or re.fullmatch(r"-[a-zA-Z]*[mM][a-zA-Z]*", arg) for arg in rest):
+                move(where, "")  # a rename may move the current branch onto another name (git branch -M main)
             elif subcommand == "push":
                 for candidate in [""] if other_git_dir else simulated.get(checkout_of(where), [None]):
                     def current(candidate=candidate, where=where):

@@ -705,6 +705,49 @@ class CommandGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
 
+    def test_checkout_options_paths_and_locations(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo, other = os.path.join(folder, "repo"), os.path.join(folder, "other")
+            git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, capture_output=True)
+            os.makedirs(os.path.join(repo, "src", "main"))
+            Path(repo, "src", "main", "A.java").write_text("a", encoding="utf-8")
+            Path(repo, "empty.lst").write_text("", encoding="utf-8")
+            subprocess.run(git + ["add", "."], check=True, capture_output=True)
+            subprocess.run(git + ["commit", "-q", "-m", "c"], check=True, capture_output=True)
+            subprocess.run(git + ["update-ref", "refs/remotes/origin/main", "HEAD"], check=True, capture_output=True)
+            subprocess.run(git + ["worktree", "add", "-q", "-b", "dev-claude/topic", other], check=True,
+                           capture_output=True)
+
+            def check(command, reason, cwd=other, shell="bash"):
+                with self.subTest(command=command, cwd=cwd):
+                    self.assertEqual(command_guard.verdict(command, cwd=cwd, config=no_config, shell=shell),
+                                     reason and command_guard.REASONS[reason])
+
+            # Options that take a value or name the branch: the guard cannot tell where the checkout goes.
+            for command in ("git checkout --conflict merge main", "git switch --conflict merge main",
+                            "git checkout -Bmain origin/main", "git switch --create=main",
+                            "git checkout -qB main origin/main", "git checkout --trac origin/main",
+                            "git checkout --pathspec-from empty.lst main", "git checkout main --",
+                            "git switch -- main", "git branch -M main", "git branch --move dev-claude/topic main"):
+                check(command + " && git push origin HEAD", "unresolved")
+            # A local branch wins over a path of the same name; HEAD and @ stay on the branch.
+            check("git checkout main && git push origin HEAD", "main", cwd=os.path.join(other, "src"))
+            check("git -C src checkout main && git push origin HEAD", "main")
+            check("mkdir t && git -C t checkout main && git push origin HEAD", "main")
+            for command in ("git checkout HEAD && git push origin HEAD", "git checkout @ && git push origin HEAD"):
+                check(command, "main", cwd=repo)
+            # PowerShell location aliases move like cd, pushd and popd.
+            for command in (f"Push-Location '{repo}'; git push origin HEAD", f"sl '{repo}'; git push origin HEAD",
+                            f"chdir '{repo}'; git push origin HEAD"):
+                check(command, "main", shell="powershell")
+            check(f"Push-Location '{repo}'; Pop-Location; git push origin HEAD", None, shell="powershell")
+            # Ordinary topic work stays allowed.
+            for command in ("git switch -c dev-claude/new origin/main && git push -u origin HEAD",
+                            "git checkout -q dev-claude/topic && git push origin HEAD",
+                            "git checkout -- empty.lst && git push origin HEAD"):
+                check(command, None)
+
     def test_blocks_force_pushes(self):
         self.assert_blocked([
             "git push -f origin topic", "git push --force origin topic", "git push origin +topic",
