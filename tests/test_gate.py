@@ -267,7 +267,9 @@ class GateTests(unittest.TestCase):
         # Art that only references a Blueprint class (a notify, a post-process AnimBlueprint) defines no logic;
         # a Blueprint defines its own <name>_C class (GATE-DESIGN-03).
         walk = "game/Content/RoadsOfJade/Characters/A_Guard_Walk.uasset"
-        for asset, blob in ((walk, b"\x00AN_Footstep_C\x00\x00BlueprintGeneratedClass\x00"),
+        for asset, blob in ((walk, b"\x00AN_Footstep_C\x00\x00BlueprintGeneratedClass\x00Default__AN_Footstep_C\x00"),
+                            ("game/Content/RoadsOfJade/Characters/Guard.uasset",
+                             b"\x00BlueprintGeneratedClass\x00Default__Guard_Cart_C\x00"),
                             ("game/Content/RoadsOfJade/Characters/SK_Guard.uasset", b"\x00ABP_GuardFace_C\x00\x00AnimBlueprintGeneratedClass\x00"),
                             ("game/Content/RoadsOfJade/Characters/Walk.uasset",
                              b"\x00A_Guard_Walk_C\x00\x00BlueprintGeneratedClass\x00"),
@@ -282,6 +284,9 @@ class GateTests(unittest.TestCase):
             check((renamed,), records=(f"`{renamed}`",), blobs={renamed: b"\x00Guard_C\x00BlueprintGeneratedClass\x00"})
         # Windows checkouts ignore case, so the name and suffix checks do as well (GATE-DESIGN-07).
         for asset, blob in (("game/Content/RoadsOfJade/Characters/Guard.UASSET", b"\x00Guard_C\x00BlueprintGeneratedClass\x00"),
+                            # The class default object Default__<name>_C defines the class too (GATE-DESIGN-07 input).
+                            ("game/Content/RoadsOfJade/Characters/Guard.UASSET",
+                             b"\x00Blueprint\x00BlueprintGeneratedClass\x00Default__Guard_C"),
                             ("game/Content/RoadsOfJade/Characters/bp_Guard.uasset", None)):
             with self.subTest(asset=asset), self.assertRaisesRegex(ValueError, "gameplay logic"):
                 check((asset,), records=(f"`{asset}`",), blobs={asset: blob} if blob else None)
@@ -320,6 +325,11 @@ class GateTests(unittest.TestCase):
         self.assertEqual(check(world[1:2], records=(f"`{world[0]}`",), blobs=placed), list(world[1:2]))
         with self.assertRaisesRegex(ValueError, "provenance"):
             check(world[1:2], records=("`game/Content/RoadsOfJade/Maps/L_Hua.umap`",))
+        # Only the data scan is skipped there: a Blueprint saved into a map's folder still defines its own class.
+        saved = "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/0/AB/Guard.uasset"
+        for blob in (b"\x08\x00\x00\x00Guard_C\x00ab\x00BlueprintGeneratedClass\x00", pointer):
+            with self.subTest(blob=blob), self.assertRaises(ValueError):
+                check((saved,), records=(f"`{world[0]}`",), blobs={saved: blob})
         for outside in ("game/Content/__ExternalActors__/RoadsOfJade/Data/L_Huayin/7/QK/0Z1A.uasset",
                         "game/Content/__ExternalActors__/RoadsOfJade/Maps/L_Huayin/7/QK/BP_Caravan.uasset"):
             with self.subTest(outside=outside), self.assertRaises(ValueError):
@@ -333,13 +343,19 @@ class GateTests(unittest.TestCase):
         for link in (vendor, "art-source/props/case.blend"):
             with self.subTest(link=link), self.assertRaisesRegex(ValueError, "submodule"):
                 check((link,), records=(f"`{link}`",), links=(link,))
+        # Links stay refused in the owner exception lane too, and the message names them, not gameplay logic.
+        with self.assertRaisesRegex(ValueError, "is a symlink or submodule") as caught:
+            check((".claude/skills",), records=(), links=(".claude/skills",), comment="Exception base head")
+        self.assertNotIn("gameplay logic", str(caught.exception))
         # Every PR needs provenance for its assets, packaged work and Blueprint drops included (GATE-PROV-01).
         running = dict(paused, project_state="running", active_gate="G03", resume_target=None,
                        eligible_issues=["MMO-G03-01"])
         cart = ("game/Source/RoadsOfJade/Cargo.cpp", "game/Content/RoadsOfJade/Art/SM_CargoCart.uasset")
         self.assertEqual(check(cart, records=(f"`{cart[1]}`",), policy=running), list(cart))
         self.assertEqual(check((vendor,), records=(f"`{vendor}`",), links=(vendor,), policy=running), [vendor])
-        for paths in (cart, (blueprint, skeleton), ("game/Content/RoadsOfJade/Data/DT_Prices.uasset",)):
+        # The Windows checkout ignores case, so a case variant of an asset folder needs a record too.
+        for paths in (cart, (blueprint, skeleton), ("game/Content/RoadsOfJade/Data/DT_Prices.uasset",),
+                      (cart[0], "game/content/RoadsOfJade/Art/SM_X.uasset"), (cart[0], "Art-Source/props/x.blend")):
             with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "provenance"):
                 check(paths, records=(), policy=running)
         # The owner registers external material through the exception lane, also while paused (GATE-DESIGN-05).
