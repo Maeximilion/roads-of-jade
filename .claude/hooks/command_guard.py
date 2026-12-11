@@ -110,26 +110,34 @@ def strip_heredocs(text, bodies=None):
 
 
 def code_of(line, quote=None):
-    """`line` with quoted text, escaped characters and a comment blanked to spaces, and the quote still open at its
-    end; `quote` is the one open at its start. Blanking more than the shell would only checks more lines."""
-    code, index = [], 0
+    """`line` with quoted text, escaped characters and a comment blanked to spaces, and the quotes and `$(` still open
+    at its end; `quote` holds those open at its start. A `$(` inside double quotes is code up to its `)`, as in bash
+    (`-m "$(cat <<'EOF' ...`). Blanking more than the shell would only checks more lines."""
+    code, index, stack = [], 0, quote or ""
     while index < len(line):
-        char = line[index]
-        if char == "\\" and quote != "'":
+        char, top = line[index], stack[-1:]
+        if char == "\\" and top != "'":
             code.append(" " * len(line[index:index + 2]))
             index += 2
             continue
-        if quote:
-            quote = None if char == quote else quote
+        if top == '"' and line.startswith("$(", index):
+            stack += "("
+            code.append("$(")
+            index += 2
+            continue
+        if top in ("'", '"'):
+            stack = stack[:-1] if char == top else stack
             char = " "
         elif char in "'\"":
-            quote, char = char, " "
+            stack, char = stack + char, " "
         elif char == "#" and (index == 0 or line[index - 1] in " \t;&|()"):
             code.append(" " * (len(line) - index))
             break
+        elif top == "(" and char in "()":
+            stack = stack + "(" if char == "(" else stack[:-1]
         code.append(char)
         index += 1
-    return "".join(code), quote
+    return "".join(code), stack
 
 
 def strip_comments(text, shell="bash"):
@@ -164,6 +172,8 @@ def segments(command, shell="bash"):
         text = strip_comments(text.replace("`\n", " "), shell).replace("\\", "\\\\")
     else:
         text = strip_comments(text.replace("\\\n", " "), shell)
+    # A line that ends in |, || or && continues on the next one; after & the next line is the next command either way.
+    text = re.sub(r"([|&])[ \t]*\n", r"\1 ", text)
     lexer = shlex.shlex(text.replace("\n", " ; "), posix=True, punctuation_chars=";&|()<>")
     # Comments are gone already; shlex would also start one at a '#' inside a word (step#1, ${#x}).
     lexer.commenters = ""
@@ -675,6 +685,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         simulated[key] = [target]
 
     element = listed = (here, [])  # where the current pipeline element and and-or list started
+    compounds = []  # (element, listed) where each open { }, if, for, while, until, select or case started
     for separator, segment in parsed:
         plain = separator.replace("(", "").replace(")", "")
         piped = plain in ("|", "|&")
@@ -696,6 +707,14 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             for key, earlier in before.items():
                 simulated[key] = simulated[key] + [name for name in earlier if name not in simulated[key]]
             before.clear()
+        for token in segment:
+            # A compound command piped or put in the background runs in one subshell: a cd in it ends with it.
+            if token in ("{", "if", "for", "while", "until", "select", "case"):
+                compounds.append((element, listed))
+            elif token in ("}", "fi", "done", "esac"):
+                element, listed = compounds.pop() if compounds else (element, listed)
+            elif token not in PREFIX_WORDS:
+                break
         start = command_start(segment)
         if start >= len(segment):
             continue

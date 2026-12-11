@@ -608,11 +608,22 @@ class CommandGuardTests(unittest.TestCase):
         with mock.patch.object(command_guard, "current_branch", side_effect=branches.get):
             for command in ("cd /main && cd /wt | true; git push -u origin HEAD", "cd /main; cd /wt & git push origin HEAD",
                             "cd /main; cd /wt && git status & git push origin HEAD",
-                            "cd /main; (cd /wt | true) && git push origin HEAD"):
+                            "cd /main; (cd /wt | true) && git push origin HEAD",
+                            # A compound command in a pipeline or before & runs in a subshell; a newline after | or
+                            # && continues the line.
+                            "cd /main; { cd /wt; true; } | cat; git push -q origin HEAD",
+                            "cd /main; { cd /wt; } & git push origin HEAD",
+                            "cd /main; if cd /wt; then true; fi | cat; git push origin HEAD",
+                            "cd /main; for d in a; do cd /wt; done 2>&1 | tee log; git push origin HEAD",
+                            "cd /main; cd /wt |\ngit push origin HEAD", "cd /main; cd /wt | # note\n git push origin HEAD"):
                 with self.subTest(command=command):
                     self.assertEqual(command_guard.verdict(command, config=no_config), command_guard.REASONS["main"])
             for command in ("cd /main; cd /wt && git status | cat && git push origin HEAD",
-                            "cd /main; true | cd /wt; git push origin HEAD"):  # zsh runs the last element in place
+                            "cd /main; true | cd /wt; git push origin HEAD",  # zsh runs the last element in place
+                            "cd /main; { cd /wt; true; }; git push origin HEAD",
+                            "cd /main; { true; } | cat; cd /wt; git push origin HEAD",
+                            "cd /main; if true; then cd /wt; fi && git push origin HEAD",
+                            "cd /main &&\ncd /wt && git push origin HEAD"):
                 with self.subTest(command=command):
                     self.assertIsNone(command_guard.verdict(command, config=no_config))
             # PowerShell runs a pipeline in place: Set-Location stays in force.
@@ -756,6 +767,13 @@ class CommandGuardTests(unittest.TestCase):
         self.assert_blocked(["# usage: cat <<EOF\ngit push -q origin main\nEOF", "cat <<<EOF\ngit push origin HEAD:main\nEOF",
                              "echo \"<<EOF\"\ngit push origin HEAD:main\nEOF", "echo '<<EOF'\ngit push origin HEAD:main\nEOF",
                              "echo \"a\n<<EOF\"\ngit push origin HEAD:main\nEOF"], "main")
+        # A heredoc in $(...) inside double quotes is a heredoc: bash reads the substitution as code.
+        self.assert_blocked(["echo \"$(echo \"<<EOF\")\"\ngit push origin HEAD:main\nEOF",
+                             "git commit -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\"\ngit push origin HEAD:main"], "main")
+        for command in ("git commit -m \"$(cat <<'EOF'\nfix: 27\" monitor layout\nEOF\n)\" && git push -u origin HEAD",
+                        "git commit -m \"$(cat <<'EOF'\nfix: (a) it's \"x\nEOF\n)\" && git push -u origin HEAD"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_guard.verdict(command, branch="dev-claude/topic", config=no_config))
         self.assert_blocked(["# hand over\ngh pr merge 150 --squash"], "merge")
         self.assert_blocked(["git fetch origin # update refs\ngit push --force origin ccr-topic"], "force")
         self.assertEqual(command_guard.verdict("# push\ngit push origin main", config=no_config, shell="powershell"),
