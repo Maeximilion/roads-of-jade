@@ -36,3 +36,14 @@ jobs:
         with:
           persist-credentials: false
       - run: python -m unittest discover -s tests -p 'test_*.py'
+  windows-tests:
+    # Not a required check yet: the owner's clone and the Claude Code hooks run on Windows.
+    name: automation-tests-windows
+    if: github.event.action != 'closed' && github.event.action != 'converted_to_draft'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s tests -p 'test_*.py'
