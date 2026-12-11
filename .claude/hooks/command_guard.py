@@ -294,12 +294,30 @@ def switched_branch(subcommand, args, where):
         return ""
     if not words:
         return None
-    if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))):
+    if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))
+                                     or any(arg.startswith("--pathspec-from-file") for arg in args)
+                                     or restores_paths(words[0], where)):
         return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
     if "-t" in args or any(arg.startswith("--track") for arg in args):
         # --track without a new name creates the branch named after the remote one: origin/main gives main.
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
     return words[0]
+
+
+def git_succeeds(directory, *args):
+    try:
+        return subprocess.run(["git", *args], cwd=directory or None, capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def restores_paths(word, where):
+    """Whether `git checkout <word>` restores files although <word> is no file on disk: a glob, which no branch
+    name may contain, or a tracked file deleted from the work tree. A local branch of that name wins, as in git."""
+    if any(char in word for char in "*?["):
+        return True
+    return (not git_succeeds(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + word)
+            and git_succeeds(where, "ls-files", "--error-unmatch", "--", word))
 
 
 def checkout_of(directory):
