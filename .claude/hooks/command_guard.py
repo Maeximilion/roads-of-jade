@@ -16,9 +16,7 @@ commands or queries (`bash script.sh`, `echo ... | bash` unless a heredoc feeds 
 `gh api graphql -F query=@merge.graphql`), programs started with their arguments in a list
 (`Start-Process git -ArgumentList ...`), gh aliases (`gh alias set m 'pr merge --admin'`), or environment
 variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`). A cd in the last element of
-a bash pipeline stays in force, as zsh runs it. It does not single out PR #150, which CLAUDE.md leaves to the
-owner's bypass: the ruleset on main requires policy-check, which fails on #150, gh refuses a blocked merge without
---admin, and the guard refuses --admin.
+a bash pipeline stays in force, as zsh runs it.
 """
 
 import json
