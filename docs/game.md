@@ -20,7 +20,7 @@ The fourth planned city is a transfer hub at the Jade Gate (Yumen Pass), near Du
 
 ## Builds and caravans
 
-Each playable origin has its own weapon pool, researched for the region and era. Any combat class can choose heavy, intermediate or light protection. A heavily armoured mage trades spell efficiency for survival. China combines weapon mastery with a limited selection of elements. Test a shared mastery budget and mutually exclusive buffs, including swaps and reconnects. Three ranks per regular level is a candidate for testing. [China combat builds](https://github.com/Maeximilion/roads-of-jade/issues/23)
+Each playable origin has its own weapon pool, researched for the region and era. Any combat class can choose heavy, intermediate or light protection. A heavily armoured mage trades spell efficiency for survival. China combines weapon mastery with a limited selection of elements. The [China combat rules probe](china-combat-probe.md) exercises the trial budget of three ranks per regular level and one self buff at a time, including swaps and reconnects. The [in-game comparison](https://github.com/Maeximilion/roads-of-jade/issues/23) remains open.
 
 Players and guilds can contract Hunters to escort a delivery. Scheduled NPC departures have gaps, and a Hunter can request a run to a chosen destination. NPC raiders can interrupt a run at irregular intervals. The encounter budget takes job experience and cargo risk into account. [Escort contracts](https://github.com/Maeximilion/roads-of-jade/issues/38) · [Full trade run](https://github.com/Maeximilion/roads-of-jade/issues/41)
 

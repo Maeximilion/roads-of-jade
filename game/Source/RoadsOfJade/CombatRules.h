@@ -9,7 +9,20 @@
 
 namespace RoadsOfJade
 {
-// One row of the base kit. Values are prototype numbers; tuning belongs to playtests.
+struct FCombatBuffEffect
+{
+    int32 DurationMs = 0;
+    int32 WeaponDamagePercent = 100;
+    int32 IncomingDamagePercent = 100;
+};
+
+struct FCombatArmorModifiers
+{
+    int32 IncomingDamagePercent = 100;
+    int32 SpellDamagePercent = 100;
+};
+
+// Prototype values; tuning belongs to playtests.
 struct FCombatAbility
 {
     FName Id;
@@ -20,6 +33,11 @@ struct FCombatAbility
     int32 CooldownMs;
     int32 FocusCost;
     int32 Damage;
+    FName Element = NAME_None;
+    bool bRequiresWeaponMastery = false;
+    FCombatBuffEffect SelfBuff{};
+
+    bool IsSelfBuff() const { return SelfBuff.DurationMs > 0; }
 };
 
 struct FCombatRules
@@ -31,6 +49,7 @@ struct FCombatRules
     int32 FocusRegenIntervalMs;
     int32 PlayerMaxHealth;
     int32 TargetCycleRangeCm;
+    TMap<EArmorProtection, FCombatArmorModifiers> ChinaArmor;
 
     const FCombatAbility* FindAbility(FName Id) const;
 };
@@ -67,6 +86,7 @@ enum class ECombatResult : uint8
     // Reasons an accepted cast ends without a hit.
     CasterMoved,
     CastCancelled,
+    LoadoutChanged,
 };
 
 enum class ECombatEventType : uint8
@@ -74,6 +94,7 @@ enum class ECombatEventType : uint8
     Hit,
     Defeated,
     CastInterrupted,
+    BuffApplied,
 };
 
 struct FCombatEvent
@@ -105,6 +126,12 @@ struct FNonPlayerSetup
     int32 AttackIntervalMs = 0;
 };
 
+struct FActiveCombatBuff
+{
+    FName AbilityId;
+    int64 EndsMs;
+};
+
 struct FCombatant
 {
     int32 Id = 0;
@@ -115,7 +142,12 @@ struct FCombatant
     bool bGone = false;
 
     // Players
+    FName Origin;
     FName Weapon;
+    FName TrainedWeapon;
+    TArray<FName> TrainedElements;
+    FCombatArmorModifiers Armor;
+    TOptional<FActiveCombatBuff> ActiveBuff;
     int32 Focus = 0;
     int64 FocusUpdatedMs = 0;
     TOptional<int32> TargetId;
@@ -150,6 +182,9 @@ public:
     void MoveCombatant(int32 Id, FIntPoint PositionCm, int64 NowMs);
     void SetHidden(int32 Id, bool bHidden, int64 NowMs);
     void RemoveFromZone(int32 Id, int64 NowMs);
+    // The server supplies the profile of the same authenticated character.
+    bool UpdatePlayerProfile(int32 Id, const FCharacterProfile& Profile, int64 NowMs);
+    bool ReconnectPlayer(int32 Id, const FCharacterProfile& Profile, int64 NowMs);
     void AdvanceTo(int64 NowMs);
 
     // Client commands.
@@ -169,6 +204,9 @@ public:
 private:
     FCombatant* FindMutable(int32 Id);
     FCombatant* FindCommandablePlayer(int32 Id);
+    void ApplyProfile(FCombatant& Player, const FCharacterProfile& Profile);
+    static bool CanUseAbility(const FCombatant& Player, const FCombatAbility& Ability);
+    const FCombatBuffEffect* FindActiveBuff(const FCombatant& Player) const;
     ECombatResult CheckTarget(const FCombatant& Caster, int32 TargetId, int32 RangeCm, bool bRequireHostile) const;
     void SyncFocus(FCombatant& Player, int64 AtMs) const;
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
