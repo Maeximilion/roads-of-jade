@@ -169,6 +169,7 @@ Hand over before context compression: at a clean point late in a long session, p
 - Rewriting history is allowed only on your own session branch (`dev-claude/`, `claude/`, `ccr-`) with `--force-with-lease`; never on `main`, a Codex branch or another session's branch.
 - Conventional Commits as in the history (`feat(...)`, `test(network): ...`, `chore(governance): ...`, `docs: ...`).
 - One PR covers one package's acceptance criteria. Governance decisions travel in their own PR.
+- Every PR Claude opens carries its metadata (owner, 2026-12-11): assignee `Maeximilion`, the labels and milestone of its issue, the project "Roads of Jade", and the issue under Development through its `Closes #<n>` line. A PR without an issue gets `type: chore` (or `type: docs`) and the matching `area:` label, the active gate's `gate:` label and milestone. Check it after opening with `gh pr view <n> --json assignees,labels,milestone,projectItems,closingIssuesReferences`.
 - Nothing is edited on `main`; nothing is left uncommitted at session end. Leftovers found (uncommitted files, a stash) are reported, never stashed, reset or deleted without the owner's word.
 - No AI attribution unless the owner asks for it in that work (owner rule carried over from Maex-Voice-Agent, 2026-11-09): no `Co-Authored-By` or `Generated with` line in a commit, PR body or repository file. Check `git log -1 --format=%B` before every push.
 
