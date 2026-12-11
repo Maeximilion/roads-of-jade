@@ -1,0 +1,11 @@
+{
+  "session-start-sync": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ../automation/session_start_sync.py",
+        "timeout": 30
+      }
+    ]
+  }
+}
