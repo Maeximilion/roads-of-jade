@@ -88,8 +88,9 @@ class GateTests(unittest.TestCase):
                         suspended_gate=suspended, resume_target=target)
 
         def check(before, after, *, paths=("governance/gates.json", "governance/decision.json"),
-                  approved=True, decision=None):
-            target = before["suspended_gate"] or before["resume_target"]
+                  approved=True, decision=None, comment=None, commenter="owner"):
+            target = (before["suspended_gate"] or before["resume_target"]
+                      or after["active_gate"] or after["resume_target"] or before["active_gate"])
             repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
             pr = {"user": {"login": "owner"}, "body": "Closes #1", "number": 7,
                   "base": {"sha": "base", "repo": repo}, "head": {"sha": "head", "repo": repo}}
@@ -109,7 +110,8 @@ class GateTests(unittest.TestCase):
                 if args[1] == "show":
                     return json.dumps(files[args[-1]]).encode()
                 return ("\0".join(paths) + "\0").encode()
-            comments = [{"user": {"login": "owner"}, "body": f"Activate {target} base head"}] if approved else []
+            body = comment or f"Activate {target} base head"
+            comments = [{"user": {"login": commenter}, "body": body}] if approved else []
             with patch.object(gate.subprocess, "check_output", side_effect=git), \
                     patch.object(gate, "owner_comments", return_value=comments):
                 return gate.check_pull_request({"pull_request": pr})
@@ -133,6 +135,29 @@ class GateTests(unittest.TestCase):
         for kwargs in ({"approved": False}, {"paths": ("governance/gates.json", "Source/game.cpp")}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 check(accepted, running(9), **kwargs)
+        # A running gate changes only on the owner's one comment for this exact head (owner, 2026-12-11).
+        for kwargs in ({"approved": False}, {"commenter": "someone"}, {"comment": "Activate G09 base other"},
+                       {"comment": "Activate G08 base head"}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "Activate G09 base head"):
+                check(g08, running(9), **kwargs)
+        with self.assertRaisesRegex(ValueError, "Activate G04 base head"):
+            check(g04, paused, approved=False)
+        with self.assertRaisesRegex(ValueError, "Activate G09 base head"):
+            check(g08, accepted, approved=False)  # accept and pause: the comment names the next gate
+        # The registry and the decision record need the same comment; package acceptance records do not.
+        for paths in (("governance/issues.json",), ("governance/decision.json",)):
+            check(g08, g08, paths=paths)
+            with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "Activate G08 base head"):
+                check(g08, g08, paths=paths, approved=False)
+        check(g08, g08, paths=("governance/project.json",), approved=False)
+        # The acceptance records its exit package on the board in the same change and under the same comment.
+        with_board = ("governance/gates.json", "governance/decision.json", "governance/project.json")
+        check(g08, running(9), paths=with_board)
+        check(running(11), inactive(running(11), "completed", accepted=True), paths=with_board)
+        with self.assertRaisesRegex(ValueError, "Activate G09 base head"):
+            check(g08, running(9), paths=with_board, approved=False)
+        with self.assertRaises(ValueError):
+            check(g08, running(9), paths=with_board + ("docs/gates.md",))
         with self.assertRaises(ValueError):
             check(g08, accepted, decision={})
         package_decision = {"owner": "owner", "date": "2026-12-02", "decision": "package_authorized",
@@ -179,8 +204,15 @@ class GateTests(unittest.TestCase):
                        {"commenter": "visitor"}, {"author": "visitor"}, {"fork": True}):
             with self.subTest(**kwargs), self.assertRaisesRegex(ValueError, "Exception base head"):
                 check(tooling, **kwargs)
-        for extra in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "governance/gates.json", "automation/gate.py",
-                      "docs/game.md", ".github/workflows/pr-validation.yml", "tests/test_gate.py"):
+        # Everything outside game/ and governance/ joins the lane, so no change needs a bypass (owner, 2026-12-11).
+        others = ("automation/gate.py", "tests/test_gate.py", "docs/gates.md", "docs/game.md", "AGENTS.md",
+                  "CONTRIBUTING.md", "README.md", ".github/workflows/pr-validation.yml", ".gitattributes")
+        self.assertEqual(check(tooling + others), list(tooling + others))
+        with self.assertRaisesRegex(ValueError, "Exception base head"):
+            check(others, comment=None)
+        for extra in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "Game/Source/RoadsOfJade/ZoneProbe.cpp",
+                      "game/Config/DefaultGame.ini", "governance/gates.json", "Governance/issues.json",
+                      "governance/project.json"):
             with self.subTest(extra=extra), self.assertRaises(ValueError) as caught:
                 check(tooling + (extra,))
             self.assertNotIn("can pass with the owner's comment", str(caught.exception))

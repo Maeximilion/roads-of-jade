@@ -11,6 +11,8 @@ from urllib.request import Request, urlopen
 
 GATES = tuple(f"G{number:02d}" for number in range(12))
 RESUME_FILES = {"governance/gates.json", "governance/issues.json", "governance/decision.json"}
+# A gate decision may also record its exit package on the board, so the owner's one comment covers both.
+DECISION_FILES = RESUME_FILES | {"governance/project.json"}
 SETUP_FILES = {"README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", ".gitignore", ".gitattributes"}
 SETUP_DIRS = {".github", ".githooks", "automation", "tests", "docs", "governance"}
 # Design lane (owner, 2026-12-10): ideas, plans, design documents, art, sound, models and maps are never
@@ -39,6 +41,10 @@ LOGIC_MARKERS = (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData"
 # The source register is in it so the owner can approve external art, sound and fonts in any project state.
 EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py", "governance/source-policy.json"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
+# Everything outside the game project and the governance files is repository tooling and docs: it passes the
+# owner exception lane, so no change ever needs a ruleset bypass (owner, 2026-12-11). Matched in lower case,
+# because the owner's Windows checkout ignores case.
+GATED_PREFIXES = ("game/", "governance/")
 GAME_EXTENSIONS = {".uasset", ".umap", ".uproject", ".cpp", ".h", ".fbx", ".wav", ".ogg"}
 POLICY_FIELDS = {"schema_version", "project_state", "active_gate", "completed_gates", "suspended_gate",
                  "resume_target", "eligible_issues", "bootstrap_exception"}
@@ -123,7 +129,7 @@ def authorize(policy, registry, *, issue_number, paths, owner_resume=False):
     validate_registry(policy, registry)
     if not paths:
         raise ValueError("No changed paths.")
-    if policy["project_state"] == "paused" and owner_resume and set(paths) <= RESUME_FILES and "governance/gates.json" in paths:
+    if policy["project_state"] == "paused" and owner_resume and set(paths) <= DECISION_FILES and "governance/gates.json" in paths:
         return
     if policy["project_state"] != "running":
         raise ValueError("No active gate permits this change.")
@@ -163,7 +169,8 @@ def owner_resume_authorized(pr, policy, proposal, comments):
 
 
 def exception_paths(paths):
-    return bool(paths) and all(path in EXCEPTION_FILES or path.startswith(EXCEPTION_DIRS) for path in paths)
+    return bool(paths) and all(path in EXCEPTION_FILES or path.startswith(EXCEPTION_DIRS)
+                               or not path.lower().startswith(GATED_PREFIXES) for path in paths)
 
 
 def design_paths(paths):
@@ -331,14 +338,25 @@ def _check_gated_change(pr, paths, policy, registry, read_candidate, comments, p
         authorize(policy, registry, issue_number=None, paths=paths, owner_resume=authorized)
     else:
         authorize(policy, registry, issue_number=linked_issue(pr["body"]), paths=paths)
-        if proposal != policy:
+        # The policy, the registry and the decision record are the owner's: any change to them needs the owner's
+        # PR and one comment for its exact revisions (owner, 2026-12-11). Package acceptance records in
+        # governance/project.json are not among them and pass without a comment.
+        if proposal != policy or set(paths) & RESUME_FILES:
             repo = pr["base"]["repo"]
             head_repo = pr["head"].get("repo") or {}
             if pr["user"]["login"] != repo["owner"]["login"] or head_repo.get("full_name") != repo["full_name"]:
                 raise ValueError("An owner decision is required to change gate authority.")
-            if not set(paths) <= RESUME_FILES or "governance/decision.json" not in paths:
-                raise ValueError("Gate decisions require a separate evidenced governance change.")
-            validate_running_change(policy, proposal, read_candidate("governance/decision.json"), repo["owner"]["login"])
+            if proposal != policy:
+                if not set(paths) <= DECISION_FILES or "governance/decision.json" not in paths:
+                    raise ValueError("Gate decisions require a separate evidenced governance change.")
+                validate_running_change(policy, proposal, read_candidate("governance/decision.json"),
+                                        repo["owner"]["login"])
+            # The gate that runs after the change, else the one an acceptance pauses before, else the decided gate.
+            target = proposal["active_gate"] or proposal["resume_target"] or policy["active_gate"]
+            command = f"Activate {target} {pr['base']['sha']} {pr['head']['sha']}"
+            owner = repo["owner"]["login"]
+            if not any(c["user"]["login"] == owner and c["body"].strip() == command for c in comments()):
+                raise ValueError(f"A governance change needs the owner's comment '{command}' on this pull request.")
     if proposal != policy or "governance/issues.json" in paths:
         candidate = read_candidate("governance/issues.json") if "governance/issues.json" in paths else registry
         validate_registry(proposal, candidate)
