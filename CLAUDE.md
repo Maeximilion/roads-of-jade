@@ -123,7 +123,7 @@ Plan, build, execute, assess, iterate. Closing the loop belongs to the task: an 
   3. Every review thread is resolved.
   4. `mergeable_state` is `clean`: the branch is up to date with `main` and no rule blocks it. A stack merges the lowest prerequisite first (`CONTRIBUTING.md`).
   5. A governance PR (one that changes `governance/`) only after the owner's `Activate` comment names that exact head.
-  6. Never with a ruleset bypass (`--admin`) or auto-merge. PR #150 is never merged by Claude: it lands through the owner's one-time bypass.
+  6. Never with a ruleset bypass (`--admin`) or auto-merge.
 
   Then the only merge command is `gh pr merge <n> --merge --match-head-commit <full 40-character head SHA>`, run in the repository's folder; gh refuses it if the head moved after the checks, and Claude starts over on the new head. After the merge: fetch with pruning and fast-forward the local `main` (`AGENTS.md`). If a condition fails or is unclear, hand over the PR with its head SHA and check state instead. The command guard hook (`.claude/hooks/command_guard.py`) checks only that command's shape, not the conditions: it blocks every other PR or branch merge through `gh` (another strategy, a missing or abbreviated `--match-head-commit`, `--admin`, `--auto`), the REST and GraphQL APIs, HTTP clients and merge tools of MCP connectors, pushes to `main` (also REST ref and contents writes and file or branch writes of MCP connectors), `--force`, `-f` and `+refspec` pushes, bulk or deleting pushes, and lease pushes to any branch but your own session branch checked out where the push runs. It is a guard against mistakes, not a security boundary.
 

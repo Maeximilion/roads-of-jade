@@ -61,13 +61,15 @@ const lens = l => agent(`Gate ${GATE} review, lens "${l.key}". ${l.prompt} Repor
     if (!r) return null
     // The positional id wins over any id the lens adds: the blocker list below indexes findings by it.
     const serious = r.findings.filter(f => f.severity !== 'P2').map((f, id) => ({ ...f, id }))
-    if (!serious.length) return { lens: l.key, ...r, verdicts: [] }
+    // The verdict agent gets the findings under the same ids as their verdicts; P2 findings carry none.
+    const findings = serious.concat(r.findings.filter(f => f.severity === 'P2').map(({ id, ...f }) => f))
+    if (!serious.length) return { lens: l.key, ...r, findings, verdicts: [] }
     return agent(`Try to refute each of these gate ${GATE} findings against the code, docs and GitHub records. One verdict per finding, with its id. Refuted only with evidence that the scenario cannot happen; real when confirmed; unverified when you could not check it. ${READ_ONLY}
 
 FINDINGS:
 ${JSON.stringify(serious)}`, { label: `verify:${l.key}`, phase: 'Verify', schema: VERDICTS })
       // A finding the skeptic skipped stays a blocker marked unverified; matched by id.
-      .then(v => ({ lens: l.key, ...r, verdicts: serious.map(f => (v && Array.isArray(v.verdicts) && v.verdicts.find(x => x.id === f.id))
+      .then(v => ({ lens: l.key, ...r, findings, verdicts: serious.map(f => (v && Array.isArray(v.verdicts) && v.verdicts.find(x => x.id === f.id))
         || { id: f.id, title: f.title, status: 'unverified', reason: v ? 'no verdict given' : 'the skeptic returned no result' }) }))
   })
 
@@ -79,7 +81,7 @@ if (missing.length) return `Gate ${GATE} review incomplete, no verdict: no compl
 phase('Verdict')
 // Blockers are listed by code, not by the verdict model, so none can be left out of the result.
 const blockers = lenses.filter(Boolean).flatMap(l => l.verdicts.filter(v => v.status !== 'refuted').map(v => {
-  const f = l.findings.filter(x => x.severity !== 'P2')[v.id] || {}
+  const f = l.findings[v.id] || {}
   return `- ${f.severity || 'P?'} ${v.status} [${l.lens}] ${f.title || v.title} (${f.where || 'unknown'})`
 }))
 const header = blockers.length
