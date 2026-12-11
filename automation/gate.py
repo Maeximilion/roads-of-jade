@@ -23,11 +23,13 @@ MAP_PACKAGE_DIRS = tuple(f"game/Content/{kind}/RoadsOfJade/Maps/"
 DESIGN_DIRS = ("docs/design/", "docs/provenance/", "art-source/") + tuple(
     f"game/Content/RoadsOfJade/{folder}/" for folder in ("Art", "Audio", "Characters", "Environment", "Maps", "VFX")
 ) + MAP_PACKAGE_DIRS
-ASSET_DIRS = ("art-source/", "game/Content/")
+# Lower case: matched against the lower-cased path, because the owner's Windows checkout ignores case.
+ASSET_DIRS = ("art-source/", "game/content/")
 # Gameplay logic and data inside engine assets stay gated even in design folders: Blueprint-family, data,
-# AI and input names by Unreal convention, and any non-map asset whose bytes define a Blueprint class or
-# name an engine gameplay class. Art imports C++ classes of the game module too (a notify, asset user data),
-# so the module name is no marker: a data asset of a game class is caught by its DA_ name or the Data/ folder.
+# AI and input names by Unreal convention, and any non-map asset whose bytes define its own Blueprint class
+# or (outside World Partition map packages) name an engine gameplay class. Art imports C++ classes of the game
+# module too (a notify, asset user data), so the module name is no marker: a data asset of a game class is
+# caught by its DA_ name or the Data/ folder.
 LOGIC_PREFIXES = ("BP_", "BPI_", "BPF_", "BPML_", "WBP_", "ABP_", "GA_", "GE_", "EUW_", "EUB_",
                   "DT_", "DA_", "CT_", "BT_", "BB_", "ST_", "IA_", "IMC_")
 BLUEPRINT_MARKER = b"BlueprintGeneratedClass"
@@ -181,22 +183,26 @@ def gameplay_assets(paths, read_blob):
         # Case-insensitive like the owner's Windows checkout and the engine.
         if name.upper().startswith(LOGIC_PREFIXES):
             found.append(path)
-        # A map's actor packages are level design like the .umap: a placed Blueprint actor names its class.
-        elif path.lower().endswith(".uasset") and not path.startswith(MAP_PACKAGE_DIRS) and defines_logic(name, read_blob(path)):
+        # A map's actor packages are level design like the .umap: a placed actor may name a Blueprint class or
+        # data assets, so only the own-class and LFS checks apply to them.
+        elif path.lower().endswith(".uasset") and defines_logic(name, read_blob(path), not path.startswith(MAP_PACKAGE_DIRS)):
             found.append(path)
     return found
 
 
-def defines_logic(name, blob):
+def defines_logic(name, blob, markers=True):
     """Art that only references a Blueprint class (an anim notify, a post-process AnimBlueprint) imports the
-    marker too; a Blueprint defines its own <name>_C class, a length-prefixed, null-terminated name."""
+    marker too; a Blueprint defines its own <name>_C class, a length-prefixed, null-terminated name, and its
+    class default object Default__<name>_C."""
     # A Git LFS pointer hides the asset's bytes from the scan, so it fails closed.
-    if b"version https://git-lfs.github.com/spec/" in blob or any(marker in blob for marker in LOGIC_MARKERS):
+    if b"version https://git-lfs.github.com/spec/" in blob or (markers and any(marker in blob for marker in LOGIC_MARKERS)):
         return True
     stem = name.rsplit(".", 1)[0].lower()
+    low = blob.lower()
     # Non-ASCII names are stored as UTF-16, so the marker alone decides for them (fail closed).
     own_class = b"\x00" + stem.encode() + b"_c\x00" if stem.isascii() else b""
-    return BLUEPRINT_MARKER in blob and own_class in blob.lower()
+    default = re.search(rb"default__" + re.escape(stem.encode()) + rb"_c(?!\w)", low)
+    return BLUEPRINT_MARKER in blob and (own_class in low or default is not None)
 
 
 def map_of(path):
@@ -207,7 +213,7 @@ def map_of(path):
 def unrecorded_assets(changed, provenance_text):
     """Added or modified asset files that no docs/provenance record names as a whole `path` token."""
     named = set(re.findall(r"`([^`\n]+)`", provenance_text))
-    return [path for path in changed if path.startswith(ASSET_DIRS) and path not in named
+    return [path for path in changed if path.lower().startswith(ASSET_DIRS) and path not in named
             and not (path.startswith(MAP_PACKAGE_DIRS) and map_of(path) in named)]
 
 
@@ -291,7 +297,7 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
     logic = ([path for path in paths if path in links] + gameplay_assets(paths, read_blob)) if allow_exception else []
     if allow_exception:
         # Provenance before import holds for every PR, packaged work included, not only for the lanes.
-        assets = [path for path in (paths if changed is None else changed) if path.startswith(ASSET_DIRS)]
+        assets = [path for path in (paths if changed is None else changed) if path.lower().startswith(ASSET_DIRS)]
         missing = unrecorded_assets(assets, provenance()) if assets else []
         if missing:
             raise ValueError(f"No provenance record in docs/provenance/ names {missing[0]} "
@@ -309,8 +315,12 @@ def check_change(pr, paths, policy, registry, read_candidate, comments, allow_ex
         try:
             return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
         except ValueError as error:
+            if logic[0] in links:
+                raise ValueError(f"{error} {logic[0]} is a symlink or submodule, whose content the check cannot "
+                                 "read, so it needs a gate package in every lane, the owner exception lane "
+                                 "included.") from error
             raise ValueError(f"{error} {logic[0]} carries gameplay logic or data (a Blueprint, data, AI "
-                             "or input asset) or hides its content in a Git LFS pointer, a symlink or a submodule, which "
+                             "or input asset) or hides its content in a Git LFS pointer, which "
                              "needs a gate package even inside a design folder.") from error
     return _check_gated_change(pr, paths, policy, registry, read_candidate, comments, proposal)
 
