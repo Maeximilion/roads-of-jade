@@ -20,6 +20,7 @@ The owner accepted the scope of the closed multiplayer prototype on 2 December 2
 | Location | Contents |
 |---|---|
 | `docs/` and `governance/` | Game brief, roadmap, development decisions, source approvals and gate policy. |
+| `docs/design/` | Design documents for systems, lore, sound and maps; open in every project state through the design lane (`docs/gates.md`). |
 | `automation/` and `tests/` | Repository tooling and synthetic tests. |
 | `game/Source/RoadsOfJade/` | Unreal C++ runtime module, currently containing the zone probe. |
 | `game/Source/RoadsOfJadeServer/` | Planned server-only C++ module for authoritative game rules and persistence. |
