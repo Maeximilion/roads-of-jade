@@ -19,6 +19,13 @@ int64 DistanceSquared(const FIntPoint A, const FIntPoint B)
     const int64 Dy = int64{A.Y} - B.Y;
     return Dx * Dx + Dy * Dy;
 }
+
+int32 ScaleDamage(const int32 Damage, const int32 Percent)
+{
+    return Damage > 0
+        ? static_cast<int32>(FMath::Clamp<int64>(int64{Damage} * Percent / 100, 1, MAX_int32))
+        : 0;
+}
 }
 
 const FCombatAbility* FCombatRules::FindAbility(const FName Id) const
@@ -37,12 +44,22 @@ const FCombatRules& GetBaseCombatRules()
             { FName(TEXT("PinningArrow")), Bow, 3000, 0, 8000, 25, 10 },
             { FName(TEXT("HengdaoCut")), Hengdao, 300, 0, 0, 8, 12 },
             { FName(TEXT("RisingSlash")), Hengdao, 300, 500, 6000, 20, 22 },
+            { FName(TEXT("SteadyAim")), Bow, 0, 0, 12000, 12, 0, NAME_None, true, { 6000, 125, 100 } },
+            { FName(TEXT("HengdaoGuard")), Hengdao, 0, 0, 12000, 12, 0, NAME_None, true, { 6000, 100, 70 } },
+            { FName(TEXT("FireBolt")), NAME_None, 2000, 1000, 0, 10, 24, FName(TEXT("Fire")) },
+            { FName(TEXT("FrostGuard")), NAME_None, 0, 0, 12000, 15, 0, FName(TEXT("Ice")), false, { 6000, 100, 50 } },
+            { FName(TEXT("Spark")), NAME_None, 1200, 0, 5000, 16, 16, FName(TEXT("Lightning")) },
         },
         1000,
         100,
         100,
         100,
         4000,
+        {
+            { EArmorProtection::Light, { 100, 100 } },
+            { EArmorProtection::Medium, { 85, 90 } },
+            { EArmorProtection::Heavy, { 65, 75 } },
+        },
     };
     return Rules;
 }
@@ -54,7 +71,8 @@ int32 FCombatEncounter::AddPlayer(const FCharacterProfile& Profile, const FIntPo
     Player.Kind = ECombatantKind::Player;
     Player.PositionCm = PositionCm;
     Player.Health = Rules.PlayerMaxHealth;
-    Player.Weapon = Profile.GetWeapon();
+    Player.Origin = Profile.GetOrigin();
+    ApplyProfile(Player, Profile);
     Player.Focus = Rules.MaxFocus;
     Player.FocusUpdatedMs = NowMs;
     return Player.Id;
@@ -91,6 +109,77 @@ FCombatant* FCombatEncounter::FindCommandablePlayer(const int32 Id)
 {
     FCombatant* Caster = FindMutable(Id);
     return Caster && Caster->Kind == ECombatantKind::Player && !Caster->bGone ? Caster : nullptr;
+}
+
+bool FCombatEncounter::CanUseAbility(const FCombatant& Player, const FCombatAbility& Ability)
+{
+    if (!Ability.Element.IsNone())
+    {
+        return Player.TrainedElements.Contains(Ability.Element);
+    }
+    return !Ability.Weapon.IsNone() && Ability.Weapon == Player.Weapon
+        && (!Ability.bRequiresWeaponMastery || Ability.Weapon == Player.TrainedWeapon);
+}
+
+void FCombatEncounter::ApplyProfile(FCombatant& Player, const FCharacterProfile& Profile)
+{
+    static const FName China(TEXT("China"));
+    Player.Weapon = Profile.GetWeapon();
+    Player.Armor = Profile.GetOrigin() == China && Profile.GetArmor().IsSet()
+        ? Rules.ChinaArmor.FindRef(Profile.GetArmor().GetValue())
+        : FCombatArmorModifiers{};
+    Player.TrainedWeapon = NAME_None;
+    Player.TrainedElements.Reset();
+    // Validate stored data as well as respecs. An invalid allocation grants no mastery actions.
+    if (Profile.HasValidChinaMasteries())
+    {
+        for (const auto& Entry : Profile.Progress.WeaponMastery)
+        {
+            Player.TrainedWeapon = Entry.Key;
+        }
+        Profile.Progress.Elements.GenerateKeyArray(Player.TrainedElements);
+    }
+
+    if (Player.bCasting && !CanUseAbility(Player, *Rules.FindAbility(Player.CastAbility)))
+    {
+        Interrupt(Player, ECombatResult::LoadoutChanged);
+    }
+    if (Player.ActiveBuff.IsSet() && !CanUseAbility(Player, *Rules.FindAbility(Player.ActiveBuff->AbilityId)))
+    {
+        Player.ActiveBuff.Reset();
+    }
+}
+
+bool FCombatEncounter::UpdatePlayerProfile(const int32 Id, const FCharacterProfile& Profile, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    FCombatant* Player = FindCommandablePlayer(Id);
+    if (!Player || Player->Origin != Profile.GetOrigin())
+    {
+        return false;
+    }
+    ApplyProfile(*Player, Profile);
+    return true;
+}
+
+bool FCombatEncounter::ReconnectPlayer(const int32 Id, const FCharacterProfile& Profile, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    FCombatant* Player = FindMutable(Id);
+    if (!Player || Player->Kind != ECombatantKind::Player || !Player->bGone || Player->Origin != Profile.GetOrigin())
+    {
+        return false;
+    }
+    ApplyProfile(*Player, Profile);
+    Player->bGone = false;
+    return true;
+}
+
+const FCombatBuffEffect* FCombatEncounter::FindActiveBuff(const FCombatant& Player) const
+{
+    return Player.ActiveBuff.IsSet() && NowMs < Player.ActiveBuff->EndsMs
+        ? &Rules.FindAbility(Player.ActiveBuff->AbilityId)->SelfBuff
+        : nullptr;
 }
 
 void FCombatEncounter::SyncFocus(FCombatant& Player, const int64 AtMs) const
@@ -154,6 +243,10 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         if (Combatant.Kind == ECombatantKind::Player)
         {
             SyncFocus(Combatant, NowMs);
+            if (Combatant.ActiveBuff.IsSet() && NowMs >= Combatant.ActiveBuff->EndsMs)
+            {
+                Combatant.ActiveBuff.Reset();
+            }
         }
     }
 }
@@ -201,6 +294,14 @@ ECombatResult FCombatEncounter::GetTargetStatus(const int32 CasterId, const FNam
     {
         return ECombatResult::UnknownAbility;
     }
+    if (Ability->IsSelfBuff())
+    {
+        if (Caster->bGone || Caster->IsDefeated())
+        {
+            return Caster->bGone ? ECombatResult::UnknownCaster : ECombatResult::CasterDefeated;
+        }
+        return CanUseAbility(*Caster, *Ability) ? ECombatResult::Accepted : ECombatResult::AbilityNotEquipped;
+    }
     return Caster->TargetId.IsSet()
         ? CheckTarget(*Caster, Caster->TargetId.GetValue(), Ability->RangeCm, true)
         : ECombatResult::NoTarget;
@@ -214,7 +315,7 @@ TArray<FName> FCombatEncounter::GetAvailableAbilities(const int32 PlayerId) cons
     {
         for (const FCombatAbility& Ability : Rules.Abilities)
         {
-            if (Ability.Weapon == Player->Weapon)
+            if (CanUseAbility(*Player, Ability))
             {
                 Result.Add(Ability.Id);
             }
@@ -311,7 +412,7 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
     {
         return ECombatResult::UnknownAbility;
     }
-    if (Ability->Weapon != Caster->Weapon)
+    if (!CanUseAbility(*Caster, *Ability))
     {
         return ECombatResult::AbilityNotEquipped;
     }
@@ -331,16 +432,15 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
     {
         return ECombatResult::NotEnoughFocus;
     }
-    if (!Caster->TargetId.IsSet())
-    {
-        return ECombatResult::NoTarget;
-    }
     // The selection at submission is locked for the whole cast.
-    const int32 TargetId = Caster->TargetId.GetValue();
-    const ECombatResult TargetCheck = CheckTarget(*Caster, TargetId, Ability->RangeCm, true);
-    if (TargetCheck != ECombatResult::Accepted)
+    const int32 TargetId = Ability->IsSelfBuff() ? CasterId : Caster->TargetId.Get(0);
+    if (!Ability->IsSelfBuff())
     {
-        return TargetCheck;
+        const ECombatResult TargetCheck = CheckTarget(*Caster, TargetId, Ability->RangeCm, true);
+        if (TargetCheck != ECombatResult::Accepted)
+        {
+            return TargetCheck;
+        }
     }
 
     Caster->GlobalReadyMs = NowMs + Rules.GlobalCooldownMs;
@@ -416,18 +516,36 @@ void FCombatEncounter::RemoveFromZone(const int32 Id, const int64 AtMs)
 
 void FCombatEncounter::ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, const int32 TargetId)
 {
-    const ECombatResult TargetCheck = CheckTarget(Caster, TargetId, Ability.RangeCm, true);
+    const ECombatResult TargetCheck = Ability.IsSelfBuff()
+        ? ECombatResult::Accepted
+        : CheckTarget(Caster, TargetId, Ability.RangeCm, true);
     if (TargetCheck != ECombatResult::Accepted)
     {
         Events.Add({ NowMs, ECombatEventType::CastInterrupted, Caster.Id, TargetId, Ability.Id, 0, TargetCheck });
         return;
     }
 
-    // Cost and cooldown apply only to a cast that lands.
+    // Cost and cooldown apply only to a cast that resolves.
     SyncFocus(Caster, NowMs);
     Caster.Focus -= Ability.FocusCost;
     Caster.AbilityReadyMs.Add(Ability.Id, NowMs + Ability.CooldownMs);
-    ApplyDamage(Caster, *FindMutable(TargetId), Ability.Id, Ability.Damage);
+    if (Ability.IsSelfBuff())
+    {
+        Caster.ActiveBuff = FActiveCombatBuff{ Ability.Id, NowMs + Ability.SelfBuff.DurationMs };
+        Events.Add({ NowMs, ECombatEventType::BuffApplied, Caster.Id, Caster.Id, Ability.Id, 0, ECombatResult::Accepted });
+        return;
+    }
+
+    int32 Damage = Ability.Damage;
+    if (!Ability.Element.IsNone())
+    {
+        Damage = ScaleDamage(Damage, Caster.Armor.SpellDamagePercent);
+    }
+    else if (const FCombatBuffEffect* Buff = FindActiveBuff(Caster))
+    {
+        Damage = ScaleDamage(Damage, Buff->WeaponDamagePercent);
+    }
+    ApplyDamage(Caster, *FindMutable(TargetId), Ability.Id, Damage);
 }
 
 void FCombatEncounter::ResolveEnemyAttack(FCombatant& Enemy)
@@ -443,7 +561,12 @@ void FCombatEncounter::ResolveEnemyAttack(FCombatant& Enemy)
     {
         return;
     }
-    ApplyDamage(Enemy, *Target, NAME_None, Enemy.AttackDamage);
+    int32 Damage = ScaleDamage(Enemy.AttackDamage, Target->Armor.IncomingDamagePercent);
+    if (const FCombatBuffEffect* Buff = FindActiveBuff(*Target))
+    {
+        Damage = ScaleDamage(Damage, Buff->IncomingDamagePercent);
+    }
+    ApplyDamage(Enemy, *Target, NAME_None, Damage);
 }
 
 void FCombatEncounter::ApplyDamage(FCombatant& Source, FCombatant& Target, const FName AbilityId, const int32 Amount)
@@ -461,6 +584,7 @@ void FCombatEncounter::ApplyDamage(FCombatant& Source, FCombatant& Target, const
     {
         Events.Add({ NowMs, ECombatEventType::Defeated, Source.Id, Target.Id, AbilityId, 0, ECombatResult::Accepted });
         Target.AggroId.Reset();
+        Target.ActiveBuff.Reset();
         if (Target.bCasting)
         {
             Interrupt(Target, ECombatResult::CasterDefeated);
