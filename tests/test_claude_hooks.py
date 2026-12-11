@@ -654,22 +654,27 @@ class CommandGuardTests(unittest.TestCase):
             # A deleted tracked file, a glob and --pathspec-from-file are paths: git stays on main.
             git = ["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", folder], check=True, capture_output=True)
-            for name in ("gone", "main", "x.md"):
+            os.makedirs(os.path.join(folder, "origin"))
+            for name in ("gone", "main", "x.md", "origin/main"):
                 Path(folder, name).write_text(name, encoding="utf-8")
             subprocess.run(git + ["add", "."], check=True, capture_output=True)
             subprocess.run(git + ["commit", "-q", "-m", "c"], check=True, capture_output=True)
-            os.remove(os.path.join(folder, "gone"))
-            os.remove(os.path.join(folder, "main"))
+            for name in ("gone", "main", "origin/main"):
+                os.remove(os.path.join(folder, name))
             for command in ("git checkout gone && git push -u origin HEAD",
                             "git checkout '*.md' && git push -u origin HEAD",
                             "git checkout dev-claude/x --pathspec-from-file=list && git push origin HEAD"):
                 with self.subTest(command=command):
                     self.assertEqual(command_guard.verdict(command, cwd=folder, branch="main", config=no_config),
                                      command_guard.REASONS["main"])
-            # A branch wins over a deleted file of the same name, as in git.
-            self.assertEqual(command_guard.verdict("git checkout main && git push origin HEAD", cwd=folder,
-                                                   branch="dev-claude/topic", config=no_config),
-                             command_guard.REASONS["main"])
+            # A branch wins over a deleted file of the same name, as in git, and --track always creates one.
+            for command in ("git checkout main && git push origin HEAD",
+                            "git checkout -t origin/main && git push origin HEAD",
+                            "git checkout --track origin/main && git push origin HEAD"):
+                with self.subTest(command=command):
+                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch="dev-claude/topic",
+                                                           config=no_config),
+                                     command_guard.REASONS["main"])
         self.assert_blocked(["git checkout -t origin/main && git merge --ff-only dev-claude/topic && git push origin HEAD",
                              "git switch --track origin/main && git push", "git checkout --track=direct origin/main && git push"],
                             "main")

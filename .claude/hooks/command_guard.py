@@ -294,13 +294,14 @@ def switched_branch(subcommand, args, where):
         return ""
     if not words:
         return None
+    if "-t" in args or any(arg.startswith("--track") for arg in args):
+        # --track without a new name creates the branch named after the remote one: origin/main gives main,
+        # even when a path of that name exists.
+        return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
     if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))
                                      or any(arg.startswith("--pathspec-from-file") for arg in args)
                                      or restores_paths(words[0], where)):
         return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
-    if "-t" in args or any(arg.startswith("--track") for arg in args):
-        # --track without a new name creates the branch named after the remote one: origin/main gives main.
-        return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
     return words[0]
 
 
