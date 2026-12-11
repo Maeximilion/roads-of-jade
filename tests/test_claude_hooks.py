@@ -675,6 +675,15 @@ class CommandGuardTests(unittest.TestCase):
                     self.assertEqual(command_guard.verdict(command, cwd=folder, branch="dev-claude/topic",
                                                            config=no_config),
                                      command_guard.REASONS["main"])
+            # Without a local main, older git guesses main from origin/main despite the deleted file: unresolved.
+            subprocess.run(git + ["update-ref", "refs/remotes/origin/main", "HEAD"], check=True, capture_output=True)
+            subprocess.run(git + ["switch", "-q", "-c", "dev-claude/topic"], check=True, capture_output=True)
+            subprocess.run(git + ["branch", "-q", "-D", "main"], check=True, capture_output=True)
+            self.assertEqual(command_guard.verdict("git checkout main && git merge --ff-only dev-claude/topic && "
+                                                   "git push origin HEAD", cwd=folder, config=no_config),
+                             command_guard.REASONS["unresolved"])
+            self.assertEqual(command_guard.verdict("git checkout gone && git push origin HEAD", cwd=folder,
+                                                   config=no_config), None)
         self.assert_blocked(["git checkout -t origin/main && git merge --ff-only dev-claude/topic && git push origin HEAD",
                              "git switch --track origin/main && git push", "git checkout --track=direct origin/main && git push"],
                             "main")

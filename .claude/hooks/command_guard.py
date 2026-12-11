@@ -300,25 +300,29 @@ def switched_branch(subcommand, args, where):
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
     if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))
                                      or any(arg.startswith("--pathspec-from-file") for arg in args)
-                                     or restores_paths(words[0], where)):
+                                     or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
         return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
+    if subcommand == "checkout" and deleted_path(words[0], where):
+        # Git 2.50 restores the path; older versions guess the branch from a remote one of that name (origin/main).
+        return "" if git_output(where, "for-each-ref", "--format=%(refname)", "refs/remotes/*/" + words[0]) else None
     return words[0]
 
 
-def git_succeeds(directory, *args):
+def git_output(directory, *args):
+    """A git command's output, "" when it fails or cannot run."""
     try:
-        return subprocess.run(["git", *args], cwd=directory or None, capture_output=True, timeout=5).returncode == 0
+        result = subprocess.run(["git", *args], cwd=directory or None, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
-        return False
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def restores_paths(word, where):
-    """Whether `git checkout <word>` restores files although <word> is no file on disk: a glob, which no branch
-    name may contain, or a tracked file deleted from the work tree. A local branch of that name wins, as in git."""
-    if any(char in word for char in "*?["):
-        return True
-    return (not git_succeeds(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + word)
-            and git_succeeds(where, "ls-files", "--error-unmatch", "--", word))
+def deleted_path(word, where):
+    """Whether <word>, no file on disk, names a tracked file deleted from the work tree, so `git checkout <word>`
+    restores it. A local branch of that name wins, as in git."""
+    return (not git_output(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + word)
+            and bool(git_output(where, "ls-files", "--", word)))
 
 
 def checkout_of(directory):
