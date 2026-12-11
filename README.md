@@ -14,12 +14,14 @@ The owner accepted the scope of the closed multiplayer prototype on 2 December 2
 - [Windows engine and networking probe](docs/zone-network-probe.md)
 - [Run a local dedicated server on Windows](docs/local-server-operation.md)
 - [G02 client frame-time benchmark](docs/reference-scene-benchmark.md)
+- [Target combat rules and base kit](docs/target-combat.md)
 
 ## Repository layout
 
 | Location | Contents |
 |---|---|
 | `docs/` and `governance/` | Game brief, roadmap, development decisions, source approvals and gate policy. |
+| `docs/design/` | Design documents for systems, lore, sound and maps; open in every project state through the design lane (`docs/gates.md`). |
 | `automation/` and `tests/` | Repository tooling and synthetic tests. |
 | `game/Source/RoadsOfJade/` | Unreal C++ runtime module, currently containing the zone probe. |
 | `game/Source/RoadsOfJadeServer/` | Planned server-only C++ module for authoritative game rules and persistence. |

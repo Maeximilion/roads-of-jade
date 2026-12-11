@@ -1,0 +1,9 @@
+# Keeps the SHA-pinned actions in .github/workflows current; security updates are enabled in the repository settings.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(ci)
