@@ -303,8 +303,9 @@ def switched_branch(subcommand, args, where):
                                      or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
         return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
     if subcommand == "checkout" and deleted_path(words[0], where):
-        # Git 2.50 restores the path; older versions guess the branch from a remote one of that name (origin/main).
-        return "" if git_output(where, "for-each-ref", "--format=%(refname)", "refs/remotes/*/" + words[0]) else None
+        # Git 2.50 restores the path; older versions, or other checkout.guess settings, may create the branch
+        # from a remote one of that name (origin/main). The guard cannot tell which.
+        return ""
     return words[0]
 
 
@@ -319,8 +320,8 @@ def git_output(directory, *args):
 
 
 def deleted_path(word, where):
-    """Whether <word>, no file on disk, names a tracked file deleted from the work tree, so `git checkout <word>`
-    restores it. A local branch of that name wins, as in git."""
+    """Whether <word>, no file on disk, names a tracked file deleted from the work tree and no local branch
+    (a local branch of that name wins, as in git)."""
     return (not git_output(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + word)
             and bool(git_output(where, "ls-files", "--", word)))
 
