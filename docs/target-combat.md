@@ -1,6 +1,6 @@
 # Target combat and base kit
 
-Work package [MMO-G03-01](https://github.com/Maeximilion/roads-of-jade/issues/22) defines the server rules for target selection, range, casting, interruption, cooldowns and focus, and a base kit a new character can win a fight with. The rules live in plain C++ (`game/Source/RoadsOfJade/CombatRules.h`) without a world, like the [zone command state](zone-command-probe.md), so automation tests cover them directly. They move to the planned server-only module once it exists. Network wiring, HUD, animation, sound and effects follow in [#23](https://github.com/Maeximilion/roads-of-jade/issues/23) and [#27](https://github.com/Maeximilion/roads-of-jade/issues/27).
+Work package [MMO-G03-01](https://github.com/Maeximilion/roads-of-jade/issues/22) defines the server rules for target selection, range, casting, interruption, cooldowns and focus, and a base kit a new character can win a fight with. The rules live in plain C++ (`game/Source/RoadsOfJade/CombatRules.h`) without a world, like the [zone command state](zone-command-probe.md), so automation tests cover them directly. They move to the planned server-only module once it exists. The [China combat rules probe](china-combat-probe.md) adds the prototype loadouts and documents the remaining in-game comparison. The [combat readability package](https://github.com/Maeximilion/roads-of-jade/issues/27) tracks the effect levels.
 
 ## Rules
 
@@ -19,7 +19,7 @@ Work package [MMO-G03-01](https://github.com/Maeximilion/roads-of-jade/issues/22
 
 ## Base kit
 
-China is the only playable origin; its weapon pool is the bow and the hengdao ([character model probe](character-model-probe.md)). A level 1 character with either weapon has two abilities. A character without a weapon has none. Identifiers and values are prototype numbers for the rules test; names, feel and balance are decided in [#23](https://github.com/Maeximilion/roads-of-jade/issues/23).
+China is the only playable origin and its weapon pool is the bow and the hengdao ([character model probe](character-model-probe.md)). Either weapon grants two starter abilities. A new character without a weapon or mastery training has none. Identifiers and values are prototype numbers for the rules test, with feel and balance subject to playtests.
 
 | Ability | Weapon | Range | Cast | Cooldown | Focus | Damage |
 | --- | --- | --- | --- | --- | --- | --- |
