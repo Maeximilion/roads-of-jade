@@ -1,13 +1,44 @@
 # Huayin character concept references
 
-This set depicts two fictional adult residents of Huayin in layered travel clothing. The original front concept is the reference for garment cut, color, and overall silhouette. Profile and back images extend the design for review. Small details such as fold placement and the sash knot can vary between illustrations.
+The joint front view sets the direction for two fictional adult residents of Huayin. Eve wears olive layers and Adam wears indigo. Both wear a tied sash, rolled cuffs and a topknot. Use the profiles and rear views to check the garment cut and silhouette. Folds and knots vary across views.
 
-| Assets | Repository path | Contents |
-| --- | --- | --- |
-| Concept sheets | [Sheets](../../art-source/characters/huayin/references/sheets/) | The original joint front view, the two profile and back sheets, and the joint opposite profiles. Each source PNG is 1536 × 1024. |
-| Woman | [Individual views](../../art-source/characters/huayin/references/woman/) | Front, back, left profile, and right profile. Each source PNG is 1024 × 1536. |
-| Man | [Individual views](../../art-source/characters/huayin/references/man/) | Front, back, left profile, and right profile. Each source PNG is 1024 × 1536. |
+## Clothing and faces
 
-**Credit and method.** Original Roads of Jade concepts generated for the project by OpenAI ImageGen under the owner's art direction on 9 December 2026. The front concept was generated from a written brief. Follow-up views used only the original project concept and the related generated views as image references. The PNGs are the original image outputs and the editable design reference material.
+Roads of Jade developed the original front concept from a written art brief on 9 December 2026. Image generation and reference-guided edits used the project's own concepts for the remaining views. The four sheets are 1536 × 1024. The eight individual views are 1024 × 1536.
 
-**Distribution.** The owner authorized storing this reference set in a public GitHub pull request. The illustrations are available there for character design review and reference. Production asset acceptance and distribution are pending.
+- `art-source/characters/huayin/references/man/back.png`
+- `art-source/characters/huayin/references/man/front.png`
+- `art-source/characters/huayin/references/man/left-profile.png`
+- `art-source/characters/huayin/references/man/right-profile.png`
+- `art-source/characters/huayin/references/sheets/man-profile-and-back.png`
+- `art-source/characters/huayin/references/sheets/pair-front.png`
+- `art-source/characters/huayin/references/sheets/pair-right-profiles.png`
+- `art-source/characters/huayin/references/sheets/woman-profile-and-back.png`
+- `art-source/characters/huayin/references/woman/back.png`
+- `art-source/characters/huayin/references/woman/front.png`
+- `art-source/characters/huayin/references/woman/left-profile.png`
+- `art-source/characters/huayin/references/woman/right-profile.png`
+
+## Anatomy studies
+
+Roads of Jade used the individual character concepts to generate five views per study at 832 × 1248. The third study explores a fuller silhouette. It includes subsequent proportion and garment edits. These images are visual references only. They do not define character creator presets or replace the clothing and face targets above.
+
+- `art-source/characters/huayin/references/anatomy/man/back-3quarter.jpg`
+- `art-source/characters/huayin/references/anatomy/man/back.jpg`
+- `art-source/characters/huayin/references/anatomy/man/front.jpg`
+- `art-source/characters/huayin/references/anatomy/man/left-profile.jpg`
+- `art-source/characters/huayin/references/anatomy/man/right-profile.jpg`
+- `art-source/characters/huayin/references/anatomy/woman/back-3quarter.jpg`
+- `art-source/characters/huayin/references/anatomy/woman/back.jpg`
+- `art-source/characters/huayin/references/anatomy/woman/front.jpg`
+- `art-source/characters/huayin/references/anatomy/woman/left-profile.jpg`
+- `art-source/characters/huayin/references/anatomy/woman/right-profile.jpg`
+- `art-source/characters/huayin/references/anatomy/woman-curvy/back-3quarter.jpg`
+- `art-source/characters/huayin/references/anatomy/woman-curvy/back.jpg`
+- `art-source/characters/huayin/references/anatomy/woman-curvy/front.jpg`
+- `art-source/characters/huayin/references/anatomy/woman-curvy/left-profile.jpg`
+- `art-source/characters/huayin/references/anatomy/woman-curvy/right-profile.jpg`
+
+## Distribution
+
+The project owner requested these references for public design review in the Roads of Jade repository. This archive does not approve their inclusion in a game build or release.
