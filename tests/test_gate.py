@@ -150,6 +150,14 @@ class GateTests(unittest.TestCase):
             with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "Activate G08 base head"):
                 check(g08, g08, paths=paths, approved=False)
         check(g08, g08, paths=("governance/project.json",), approved=False)
+        # The acceptance records its exit package on the board in the same change and under the same comment.
+        with_board = ("governance/gates.json", "governance/decision.json", "governance/project.json")
+        check(g08, running(9), paths=with_board)
+        check(running(11), inactive(running(11), "completed", accepted=True), paths=with_board)
+        with self.assertRaisesRegex(ValueError, "Activate G09 base head"):
+            check(g08, running(9), paths=with_board, approved=False)
+        with self.assertRaises(ValueError):
+            check(g08, running(9), paths=with_board + ("docs/gates.md",))
         with self.assertRaises(ValueError):
             check(g08, accepted, decision={})
         package_decision = {"owner": "owner", "date": "2026-12-02", "decision": "package_authorized",

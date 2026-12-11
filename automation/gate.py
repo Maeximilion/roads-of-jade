@@ -11,6 +11,8 @@ from urllib.request import Request, urlopen
 
 GATES = tuple(f"G{number:02d}" for number in range(12))
 RESUME_FILES = {"governance/gates.json", "governance/issues.json", "governance/decision.json"}
+# A gate decision may also record its exit package on the board, so the owner's one comment covers both.
+DECISION_FILES = RESUME_FILES | {"governance/project.json"}
 SETUP_FILES = {"README.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", ".gitignore", ".gitattributes"}
 SETUP_DIRS = {".github", ".githooks", "automation", "tests", "docs", "governance"}
 # Design lane (owner, 2026-12-10): ideas, plans, design documents, art, sound, models and maps are never
@@ -127,7 +129,7 @@ def authorize(policy, registry, *, issue_number, paths, owner_resume=False):
     validate_registry(policy, registry)
     if not paths:
         raise ValueError("No changed paths.")
-    if policy["project_state"] == "paused" and owner_resume and set(paths) <= RESUME_FILES and "governance/gates.json" in paths:
+    if policy["project_state"] == "paused" and owner_resume and set(paths) <= DECISION_FILES and "governance/gates.json" in paths:
         return
     if policy["project_state"] != "running":
         raise ValueError("No active gate permits this change.")
@@ -345,7 +347,7 @@ def _check_gated_change(pr, paths, policy, registry, read_candidate, comments, p
             if pr["user"]["login"] != repo["owner"]["login"] or head_repo.get("full_name") != repo["full_name"]:
                 raise ValueError("An owner decision is required to change gate authority.")
             if proposal != policy:
-                if not set(paths) <= RESUME_FILES or "governance/decision.json" not in paths:
+                if not set(paths) <= DECISION_FILES or "governance/decision.json" not in paths:
                     raise ValueError("Gate decisions require a separate evidenced governance change.")
                 validate_running_change(policy, proposal, read_candidate("governance/decision.json"),
                                         repo["owner"]["login"])
