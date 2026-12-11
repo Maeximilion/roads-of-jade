@@ -13,7 +13,7 @@ Pause G04 before acceptance and the policy records `suspended_gate: G04`. When t
 
 Record a change to the running policy in `governance/decision.json` with the owner, gate, date and a reference to the decision. Use `package_authorized` to change eligible packages within the same gate, `paused` to suspend an unfinished gate, and `accepted` to accept a gate. Keep these decisions in a separate governance PR from the implementation they assess.
 
-To resume, the owner identifies the target and the exact revisions in a comment on the governance PR using `Activate <gate> <base SHA> <head SHA>`. The guard and review preparation check the owner, revisions and allowed files. Refresh the authorization when either revision changes. A merge of a green implementation PR does not grant product acceptance or activate its successor.
+To accept a running gate, the governance PR records the acceptance and, by default, starts the immediate successor with its packages in the same change. The owner confirms it with one comment, `Activate <next gate> <base SHA> <head SHA>`, the only owner input a gate needs; `automation/gate.py` refuses a running gate's change without it, and because PR validation does not run on comments, the failed `policy-check` job is re-run after it (owner, 2026-12-11; package acceptance records in `governance/project.json` follow each clean package merge without a comment, `CLAUDE.md` "Owner input"). To resume a paused project, the owner identifies the target and the exact revisions in a comment on the governance PR using `Activate <gate> <base SHA> <head SHA>`. The guard and review preparation check the owner, revisions and allowed files. Refresh the authorization when either revision changes. A merge of a green implementation PR does not grant product acceptance or activate its successor.
 
 ## Design lane: ideas, design, art, sound and maps are never blocked
 
@@ -35,8 +35,8 @@ Some work belongs to no gate package and is no design work: the Claude Code work
 
 The comment binds to one revision pair: after a new push, or when the base moves, the owner comments again. PR validation does not run on comments, so re-run the failed `policy-check` job or edit the PR description afterwards. Both lanes only satisfy the CI policy check. Neither makes a PR eligible for the automatic paid review (`automation/review.py` keeps the gate rules), so Codex reviews such PRs and a paid review stays a manual owner decision.
 
-## Why the project shows "paused" between gates
+## Acceptance starts the next gate
 
-Accepting a gate and activating the next one are separate owner decisions (`automation/gate.py`, "Accept and activate in separate owner decisions"). After an acceptance the policy therefore reads `paused` with `resume_target` set to the next gate until the owner activates it. It is a waiting state for programming, not a stop: the design lane stays open throughout.
+An acceptance may start the next gate at once (owner decisions of 2026-12-10 and 2026-12-11, `automation/gate.py`): the same governance change appends the gate to `completed_gates` and sets the successor `running` with its packages eligible, so no pause follows. A pause between gates happens only when the owner chooses it; the policy then reads `paused` with `resume_target` set to the next gate until the owner activates it. It is a waiting state for programming, not a stop: the design lane stays open throughout.
 
 G01 originally ran under a limited repository-setup exception. The [G00 owner decision](https://github.com/Maeximilion/roads-of-jade/issues/7) and [its import into main](https://github.com/Maeximilion/roads-of-jade/pull/87) document the transition to the regular sequence.

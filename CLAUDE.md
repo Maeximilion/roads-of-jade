@@ -10,7 +10,7 @@ Read this file and `AGENTS.md` (imported above) first. `CONTRIBUTING.md`, `gover
 
 Roads of Jade is the working title of an independent PC MMORPG in Unreal Engine 5: a Windows client and a dedicated server share the project under `game/`. Traders haul cargo, Hunters escort it and Thieves intercept it, on the same open-world roads as explorers and PvE players. Every character starts in Huayin; Huazhou and Chang'an complete the first China region; the Jade Gate hub near Dunhuang is a later expansion. Game brief: `docs/game.md`. Sequence and estimates: `docs/roadmap.md`.
 
-The owner (Maeximilion) decides scope, gate acceptance, activation of the next gate, money, law and anything public. Claude builds, measures, reviews and prepares decisions.
+The owner (Maeximilion) decides scope, gate acceptance (which starts the next gate in the same step), money, law and anything public. Claude builds, measures, reviews and prepares decisions.
 
 ---
 
@@ -18,7 +18,7 @@ The owner (Maeximilion) decides scope, gate acceptance, activation of the next g
 
 If a task would break one of these, stop and ask.
 
-1. **The active gate decides what may enter the repository.** Work only on a package that `governance/gates.json` lists in `eligible_issues` for the `active_gate`. While `project_state` is `paused`, no implementation PR can pass `policy-check` (`automation/gate.py`); only the owner's resume change and the design and exception lanes below pass. Never edit `governance/` to grant authority yourself; a gate decision is a separate governance PR with the owner's record (`docs/gates.md`). Design is never blocked (owner, 2026-12-10): design documents under `docs/design/`, `docs/content-research.md`, provenance records, `art-source/` and the art, audio, character, environment, map and VFX folders under `game/Content/RoadsOfJade/` (plus a map's World Partition packages) pass in every project state through the design lane, provided every changed asset is named by its full path in backticks in a provenance record; Blueprint, data, AI and input assets (`BP_`, `DT_`, `BT_`, `IMC_` and the other prefixes in `docs/gates.md`) stay behind the gates even there. Repository tooling (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`) lands through the owner exception lane: the owner comments `Exception <base SHA> <head SHA>` on the PR. Never write that comment yourself (`docs/gates.md`).
+1. **The active gate decides what may enter the repository.** Work only on a package that `governance/gates.json` lists in `eligible_issues` for the `active_gate`. While `project_state` is `paused`, no implementation PR can pass `policy-check` (`automation/gate.py`); only the owner's resume change and the design and exception lanes below pass. Never edit `governance/` to grant authority yourself; a gate decision is a separate governance PR the owner confirms (`docs/gates.md`, "Owner input" below). Design is never blocked (owner, 2026-12-10): design documents under `docs/design/`, `docs/content-research.md`, provenance records, `art-source/` and the art, audio, character, environment, map and VFX folders under `game/Content/RoadsOfJade/` (plus a map's World Partition packages) pass in every project state through the design lane, provided every changed asset is named by its full path in backticks in a provenance record; Blueprint, data, AI and input assets (`BP_`, `DT_`, `BT_`, `IMC_` and the other prefixes in `docs/gates.md`) stay behind the gates even there. Repository tooling (`CLAUDE.md`, `.claude/`, `tests/test_claude_hooks.py`) lands through the owner exception lane: the owner comments `Exception <base SHA> <head SHA>` on the PR. Never write that comment yourself (`docs/gates.md`).
 2. **The server decides.** Visibility, combat outcomes, cargo ownership, currency and item grants are server-authoritative. A client receives only what the rules reveal to it (for example only what a Thief's intelligence scroll reveals). Never trust client input for these.
 3. **No power for money.** Anything sold or earned outside normal play stays out of combat and PvP power unless the owner records a decision that bounds it (`docs/game.md` names "a bounded combat advantage"; in chat on 2026-12-10 the owner asked for free-to-play that is not pay-to-win, with pay-to-skip acceptable; that tension is an open owner decision, see `docs/content-research.md`). Cosmetics never change silhouettes, hitboxes, detection or the readability of a job role.
 4. **Provenance before import.** No asset, recording, melody, font, dataset or dependency enters without the procedure in `docs/provenance/README.md`. Maps, enemy designs and music are original or have documented rights. Never recreate another game's names, characters, art, music or levels.
@@ -101,6 +101,15 @@ Carried over from the owner's rule in Maex-Voice-Agent (2026-11-02, per session 
 | Friday | 8 | when they help |
 | Saturday | 8 | when they help |
 
+### Owner input (owner, 2026-12-11)
+
+The owner gives one input per gate: the comment that accepts it. Everything else in the gate runs without owner input.
+
+- **Package PRs:** Claude merges them under "Merging". No comment.
+- **Package acceptance:** after a package PR merged under "Merging", Claude records `evidence.<id>.accepted` in `governance/project.json` without being asked: `date` is the merge day (`Europe/Berlin`), `reference` the merged PR. The record travels in its own PR that changes only that file, adds only that entry (or `accepted` to an existing entry) and carries `Closes #<issue>`. Claude merges it under conditions 1 to 4 and 6 of "Merging", without an owner comment. The next package starts after that merge.
+- **Gate acceptance:** once every package of the gate, the exit package included, has `accepted` evidence on `main`, Claude prepares one governance PR without being asked: `governance/decision.json` (owner, gate, decision `accepted`, date, record: the exit package's PR) and `governance/gates.json` with the gate appended to `completed_gates`, `project_state` `running`, the next gate as `active_gate` and its registered packages in `eligible_issues` (`automation/gate.py` lets an acceptance start the successor at once, owner decision of 2026-12-10). Claude gives the owner the ready-to-copy comment `Activate <next gate> <base SHA> <head SHA>` together with the gate evidence (`/gate`). That comment is the owner's acceptance and `automation/gate.py` requires it; Claude pushes nothing after it, re-runs the failed `policy-check` job (`gh run rerun <run id> --failed`) and merges under "Merging". If the owner answers in chat instead (pause, fewer packages, not yet), Claude changes the draft accordingly.
+- **Other owner input stays rare:** the `Exception` comment for tooling PRs, a ruleset bypass for `automation/gate.py`, `tests/test_gate.py`, `docs/gates.md`, `AGENTS.md` and `.github/`, and decisions on money, law and scope.
+
 ### Talking with the owner
 
 - Chat with the owner in German; everything written to the repository is English (`docs/game.md`, "Development and player languages"). Player-facing text goes through Unreal localization (English, German and Polish for the first European playtest).
@@ -122,7 +131,7 @@ Plan, build, execute, assess, iterate. Closing the loop belongs to the task: an 
   2. The Codex review of that head finished with no open finding, and every finding of earlier heads is fixed or answered.
   3. Every review thread is resolved.
   4. `mergeable_state` is `clean`: the branch is up to date with `main` and no rule blocks it. A stack merges the lowest prerequisite first (`CONTRIBUTING.md`).
-  5. A governance PR (one that changes `governance/`) only after the owner's `Activate` comment names that exact head.
+  5. A governance PR (one that changes `governance/`) only after the owner's `Activate` comment names that exact head. The one exception is a package acceptance record as described in "Owner input", which needs no comment.
   6. Never with a ruleset bypass (`--admin`) or auto-merge.
 
   Then the only merge command is `gh pr merge <n> --merge --match-head-commit <full 40-character head SHA>`, run in the repository's folder; gh refuses it if the head moved after the checks, and Claude starts over on the new head. After the merge: fetch with pruning and fast-forward the local `main` (`AGENTS.md`). If a condition fails or is unclear, hand over the PR with its head SHA and check state instead. The command guard hook (`.claude/hooks/command_guard.py`) checks only that command's shape, not the conditions: it blocks every other PR or branch merge through `gh` (another strategy, a missing or abbreviated `--match-head-commit`, `--admin`, `--auto`), the REST and GraphQL APIs, HTTP clients and merge tools of MCP connectors, pushes to `main` (also REST ref and contents writes and file or branch writes of MCP connectors), `--force`, `-f` and `+refspec` pushes, bulk or deleting pushes, and lease pushes to any branch but your own session branch checked out where the push runs. It is a guard against mistakes, not a security boundary.
@@ -173,7 +182,7 @@ Hand over before context compression: at a clean point late in a long session, p
 ## 8. Never
 
 - Start game code for a gate that is not active, or widen a PR beyond its package.
-- Write an owner decision, acceptance date or record link into `governance/`.
+- Write an owner decision, acceptance date or record link into `governance/`, except the package acceptance record and the gate acceptance draft the owner confirms with `Activate` ("Owner input").
 - Merge a PR that is not clean by the conditions under "Merging", merge in any other way than `gh pr merge <n> --merge --match-head-commit <full head SHA>`, push to `main`, or force-push anything but your own session branch with a lease.
 - Import an asset or dependency without its provenance record.
 - Let a client decide visibility, combat, cargo, currency or item ownership.
@@ -185,7 +194,7 @@ Hand over before context compression: at a clean point late in a long session, p
 
 ## 9. What runs in Claude Code and what stays with the owner
 
-Claude Code builds and verifies: C++ gameplay and server code, automation, tests, docs, benchmarks, content and live-ops designs as proposals, and drafts of governance changes when the owner asks. The owner decides in chat or in a governance PR: gate acceptance and activation, scope, money (shop, prices, hosting), law (youth protection, consumer law, loot-box rules), contracts and anything public.
+Claude Code builds and verifies: C++ gameplay and server code, automation, tests, docs, benchmarks, content and live-ops designs as proposals, package acceptance records and the gate acceptance draft ("Owner input"), and other governance drafts when the owner asks. The owner decides in chat or in a governance PR: gate acceptance (with it the activation of the next gate), scope, money (shop, prices, hosting), law (youth protection, consumer law, loot-box rules), contracts and anything public.
 
 ---
 

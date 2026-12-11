@@ -88,8 +88,9 @@ class GateTests(unittest.TestCase):
                         suspended_gate=suspended, resume_target=target)
 
         def check(before, after, *, paths=("governance/gates.json", "governance/decision.json"),
-                  approved=True, decision=None):
-            target = before["suspended_gate"] or before["resume_target"]
+                  approved=True, decision=None, comment=None, commenter="owner"):
+            target = (before["suspended_gate"] or before["resume_target"]
+                      or after["active_gate"] or before["active_gate"])
             repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
             pr = {"user": {"login": "owner"}, "body": "Closes #1", "number": 7,
                   "base": {"sha": "base", "repo": repo}, "head": {"sha": "head", "repo": repo}}
@@ -109,7 +110,8 @@ class GateTests(unittest.TestCase):
                 if args[1] == "show":
                     return json.dumps(files[args[-1]]).encode()
                 return ("\0".join(paths) + "\0").encode()
-            comments = [{"user": {"login": "owner"}, "body": f"Activate {target} base head"}] if approved else []
+            body = comment or f"Activate {target} base head"
+            comments = [{"user": {"login": commenter}, "body": body}] if approved else []
             with patch.object(gate.subprocess, "check_output", side_effect=git), \
                     patch.object(gate, "owner_comments", return_value=comments):
                 return gate.check_pull_request({"pull_request": pr})
@@ -133,6 +135,13 @@ class GateTests(unittest.TestCase):
         for kwargs in ({"approved": False}, {"paths": ("governance/gates.json", "Source/game.cpp")}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 check(accepted, running(9), **kwargs)
+        # A running gate changes only on the owner's one comment for this exact head (owner, 2026-12-11).
+        for kwargs in ({"approved": False}, {"commenter": "someone"}, {"comment": "Activate G09 base other"},
+                       {"comment": "Activate G08 base head"}):
+            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, "Activate G09 base head"):
+                check(g08, running(9), **kwargs)
+        with self.assertRaisesRegex(ValueError, "Activate G04 base head"):
+            check(g04, paused, approved=False)
         with self.assertRaises(ValueError):
             check(g08, accepted, decision={})
         package_decision = {"owner": "owner", "date": "2026-12-02", "decision": "package_authorized",

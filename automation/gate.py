@@ -339,6 +339,12 @@ def _check_gated_change(pr, paths, policy, registry, read_candidate, comments, p
             if not set(paths) <= RESUME_FILES or "governance/decision.json" not in paths:
                 raise ValueError("Gate decisions require a separate evidenced governance change.")
             validate_running_change(policy, proposal, read_candidate("governance/decision.json"), repo["owner"]["login"])
+            # One owner comment per gate decision (owner, 2026-12-11): it accepts the gate and starts the next one.
+            target = proposal["active_gate"] or policy["active_gate"]
+            command = f"Activate {target} {pr['base']['sha']} {pr['head']['sha']}"
+            owner = repo["owner"]["login"]
+            if not any(c["user"]["login"] == owner and c["body"].strip() == command for c in comments()):
+                raise ValueError(f"A gate decision needs the owner's comment '{command}' on this pull request.")
     if proposal != policy or "governance/issues.json" in paths:
         candidate = read_candidate("governance/issues.json") if "governance/issues.json" in paths else registry
         validate_registry(proposal, candidate)
