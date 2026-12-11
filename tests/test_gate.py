@@ -196,8 +196,15 @@ class GateTests(unittest.TestCase):
                        {"commenter": "visitor"}, {"author": "visitor"}, {"fork": True}):
             with self.subTest(**kwargs), self.assertRaisesRegex(ValueError, "Exception base head"):
                 check(tooling, **kwargs)
-        for extra in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "governance/gates.json", "automation/gate.py",
-                      "docs/game.md", ".github/workflows/pr-validation.yml", "tests/test_gate.py"):
+        # Everything outside game/ and governance/ joins the lane, so no change needs a bypass (owner, 2026-12-11).
+        others = ("automation/gate.py", "tests/test_gate.py", "docs/gates.md", "docs/game.md", "AGENTS.md",
+                  "CONTRIBUTING.md", "README.md", ".github/workflows/pr-validation.yml", ".gitattributes")
+        self.assertEqual(check(tooling + others), list(tooling + others))
+        with self.assertRaisesRegex(ValueError, "Exception base head"):
+            check(others, comment=None)
+        for extra in ("game/Source/RoadsOfJade/ZoneProbe.cpp", "Game/Source/RoadsOfJade/ZoneProbe.cpp",
+                      "game/Config/DefaultGame.ini", "governance/gates.json", "Governance/issues.json",
+                      "governance/project.json"):
             with self.subTest(extra=extra), self.assertRaises(ValueError) as caught:
                 check(tooling + (extra,))
             self.assertNotIn("can pass with the owner's comment", str(caught.exception))

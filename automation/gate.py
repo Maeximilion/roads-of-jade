@@ -39,6 +39,10 @@ LOGIC_MARKERS = (b"DataTable", b"CurveTable", b"BehaviorTree", b"BlackboardData"
 # The source register is in it so the owner can approve external art, sound and fonts in any project state.
 EXCEPTION_FILES = {"CLAUDE.md", ".gitignore", "tests/test_claude_hooks.py", "governance/source-policy.json"} | DESIGN_FILES
 EXCEPTION_DIRS = (".claude/",) + DESIGN_DIRS
+# Everything outside the game project and the governance files is repository tooling and docs: it passes the
+# owner exception lane, so no change ever needs a ruleset bypass (owner, 2026-12-11). Matched in lower case,
+# because the owner's Windows checkout ignores case.
+GATED_PREFIXES = ("game/", "governance/")
 GAME_EXTENSIONS = {".uasset", ".umap", ".uproject", ".cpp", ".h", ".fbx", ".wav", ".ogg"}
 POLICY_FIELDS = {"schema_version", "project_state", "active_gate", "completed_gates", "suspended_gate",
                  "resume_target", "eligible_issues", "bootstrap_exception"}
@@ -163,7 +167,8 @@ def owner_resume_authorized(pr, policy, proposal, comments):
 
 
 def exception_paths(paths):
-    return bool(paths) and all(path in EXCEPTION_FILES or path.startswith(EXCEPTION_DIRS) for path in paths)
+    return bool(paths) and all(path in EXCEPTION_FILES or path.startswith(EXCEPTION_DIRS)
+                               or not path.lower().startswith(GATED_PREFIXES) for path in paths)
 
 
 def design_paths(paths):
