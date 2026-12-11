@@ -298,8 +298,9 @@ def switched_branch(subcommand, args, where):
         # --track without a new name creates the branch named after the remote one: origin/main gives main,
         # even when a path of that name exists.
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
+    if any(arg.startswith("--pathspec-from-file") for arg in args):
+        return ""  # an empty file switches the branch after all, and the guard does not read files
     if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))
-                                     or any(arg.startswith("--pathspec-from-file") for arg in args)
                                      or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
         return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
     if subcommand == "checkout" and deleted_path(words[0], where):

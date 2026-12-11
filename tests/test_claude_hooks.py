@@ -651,8 +651,8 @@ class CommandGuardTests(unittest.TestCase):
                     self.assertEqual(command_guard.verdict(command, cwd=folder, branch="main", config=no_config),
                                      command_guard.REASONS["main"])
         with tempfile.TemporaryDirectory() as folder:
-            # A glob and --pathspec-from-file are paths: git stays on main. A deleted tracked file may also name
-            # a remote branch that git guesses, so the guard cannot tell.
+            # A glob is a path: git stays on main. A deleted tracked file may also name a remote branch that git
+            # guesses, and an empty --pathspec-from-file switches the branch, so the guard cannot tell.
             git = ["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", folder], check=True, capture_output=True)
             os.makedirs(os.path.join(folder, "origin"))
@@ -662,13 +662,16 @@ class CommandGuardTests(unittest.TestCase):
             subprocess.run(git + ["commit", "-q", "-m", "c"], check=True, capture_output=True)
             for name in ("gone", "main", "origin/main"):
                 os.remove(os.path.join(folder, name))
-            for command in ("git checkout '*.md' && git push -u origin HEAD",
-                            "git checkout dev-claude/x --pathspec-from-file=list && git push origin HEAD"):
+            self.assertEqual(command_guard.verdict("git checkout '*.md' && git push -u origin HEAD", cwd=folder,
+                                                   branch="main", config=no_config), command_guard.REASONS["main"])
+            Path(folder, "empty").write_text("", encoding="utf-8")
+            for command, branch in (("git checkout gone && git push -u origin HEAD", "main"),
+                                    ("git checkout dev-claude/x --pathspec-from-file=list && git push origin HEAD", "main"),
+                                    ("git checkout main --pathspec-from-file=empty && git push origin HEAD",
+                                     "dev-claude/topic")):
                 with self.subTest(command=command):
-                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch="main", config=no_config),
-                                     command_guard.REASONS["main"])
-            self.assertEqual(command_guard.verdict("git checkout gone && git push -u origin HEAD", cwd=folder,
-                                                   branch="main", config=no_config), command_guard.REASONS["unresolved"])
+                    self.assertEqual(command_guard.verdict(command, cwd=folder, branch=branch, config=no_config),
+                                     command_guard.REASONS["unresolved"])
             # A branch wins over a deleted file of the same name, as in git, and --track always creates one.
             for command in ("git checkout main && git push origin HEAD",
                             "git checkout -t origin/main && git push origin HEAD",
