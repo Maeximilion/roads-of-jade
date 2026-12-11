@@ -90,7 +90,7 @@ class GateTests(unittest.TestCase):
         def check(before, after, *, paths=("governance/gates.json", "governance/decision.json"),
                   approved=True, decision=None, comment=None, commenter="owner"):
             target = (before["suspended_gate"] or before["resume_target"]
-                      or after["active_gate"] or before["active_gate"])
+                      or after["active_gate"] or after["resume_target"] or before["active_gate"])
             repo = {"owner": {"login": "owner"}, "full_name": "owner/project"}
             pr = {"user": {"login": "owner"}, "body": "Closes #1", "number": 7,
                   "base": {"sha": "base", "repo": repo}, "head": {"sha": "head", "repo": repo}}
@@ -142,6 +142,14 @@ class GateTests(unittest.TestCase):
                 check(g08, running(9), **kwargs)
         with self.assertRaisesRegex(ValueError, "Activate G04 base head"):
             check(g04, paused, approved=False)
+        with self.assertRaisesRegex(ValueError, "Activate G09 base head"):
+            check(g08, accepted, approved=False)  # accept and pause: the comment names the next gate
+        # The registry and the decision record need the same comment; package acceptance records do not.
+        for paths in (("governance/issues.json",), ("governance/decision.json",)):
+            check(g08, g08, paths=paths)
+            with self.subTest(paths=paths), self.assertRaisesRegex(ValueError, "Activate G08 base head"):
+                check(g08, g08, paths=paths, approved=False)
+        check(g08, g08, paths=("governance/project.json",), approved=False)
         with self.assertRaises(ValueError):
             check(g08, accepted, decision={})
         package_decision = {"owner": "owner", "date": "2026-12-02", "decision": "package_authorized",

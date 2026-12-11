@@ -331,20 +331,25 @@ def _check_gated_change(pr, paths, policy, registry, read_candidate, comments, p
         authorize(policy, registry, issue_number=None, paths=paths, owner_resume=authorized)
     else:
         authorize(policy, registry, issue_number=linked_issue(pr["body"]), paths=paths)
-        if proposal != policy:
+        # The policy, the registry and the decision record are the owner's: any change to them needs the owner's
+        # PR and one comment for its exact revisions (owner, 2026-12-11). Package acceptance records in
+        # governance/project.json are not among them and pass without a comment.
+        if proposal != policy or set(paths) & RESUME_FILES:
             repo = pr["base"]["repo"]
             head_repo = pr["head"].get("repo") or {}
             if pr["user"]["login"] != repo["owner"]["login"] or head_repo.get("full_name") != repo["full_name"]:
                 raise ValueError("An owner decision is required to change gate authority.")
-            if not set(paths) <= RESUME_FILES or "governance/decision.json" not in paths:
-                raise ValueError("Gate decisions require a separate evidenced governance change.")
-            validate_running_change(policy, proposal, read_candidate("governance/decision.json"), repo["owner"]["login"])
-            # One owner comment per gate decision (owner, 2026-12-11): it accepts the gate and starts the next one.
-            target = proposal["active_gate"] or policy["active_gate"]
+            if proposal != policy:
+                if not set(paths) <= RESUME_FILES or "governance/decision.json" not in paths:
+                    raise ValueError("Gate decisions require a separate evidenced governance change.")
+                validate_running_change(policy, proposal, read_candidate("governance/decision.json"),
+                                        repo["owner"]["login"])
+            # The gate that runs after the change, else the one an acceptance pauses before, else the decided gate.
+            target = proposal["active_gate"] or proposal["resume_target"] or policy["active_gate"]
             command = f"Activate {target} {pr['base']['sha']} {pr['head']['sha']}"
             owner = repo["owner"]["login"]
             if not any(c["user"]["login"] == owner and c["body"].strip() == command for c in comments()):
-                raise ValueError(f"A gate decision needs the owner's comment '{command}' on this pull request.")
+                raise ValueError(f"A governance change needs the owner's comment '{command}' on this pull request.")
     if proposal != policy or "governance/issues.json" in paths:
         candidate = read_candidate("governance/issues.json") if "governance/issues.json" in paths else registry
         validate_registry(proposal, candidate)

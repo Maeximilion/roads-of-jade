@@ -1,6 +1,6 @@
 Close out the current branch into a ready PR.
 
-1. Scope: `git diff origin/main...HEAD --stat`. Every file belongs to the package's acceptance criteria and the README layout; no asset or dependency without its provenance record; no governance change mixed into implementation.
+1. Scope: `git diff origin/main...HEAD --stat`. Every file belongs to the package's acceptance criteria and the README layout; no asset or dependency without its provenance record; no governance change mixed into implementation. A package acceptance record PR (`CLAUDE.md` "Owner input") changes only `governance/project.json`.
 2. Checks on the exact head, actually run, with revision, command and outcome recorded:
    - `python -m unittest discover -s tests -p "test_*.py"`
    - `python automation/source_check.py HEAD`
