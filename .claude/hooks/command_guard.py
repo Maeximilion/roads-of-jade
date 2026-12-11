@@ -12,10 +12,13 @@ pattern, a commit message) is never read as a command. Exit code 2 blocks the ca
 reason to Claude; unreadable input also blocks, because a guard has to fail closed.
 
 Known limits: the guard catches mistakes, not deliberate evasion. It does not read files or pipes that feed
-commands or queries (`bash script.sh`, `... | bash`, `... | iex`, `gh api graphql -F query=@merge.graphql`),
-programs started with their arguments in a list (`Start-Process git -ArgumentList ...`), gh aliases
-(`gh alias set m 'pr merge --admin'`), or environment variables exported in an earlier command
-(`export GIT_DIR=...`, `$env:GIT_DIR = ...`).
+commands or queries (`bash script.sh`, `echo ... | bash` unless a heredoc feeds the pipe, `... | iex`,
+`gh api graphql -F query=@merge.graphql`), programs started with their arguments in a list
+(`Start-Process git -ArgumentList ...`), gh aliases (`gh alias set m 'pr merge --admin'`), or environment
+variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`). A cd in the last element of
+a bash pipeline stays in force, as zsh runs it. It does not single out PR #150, which CLAUDE.md leaves to the
+owner's bypass: the ruleset on main requires policy-check, which fails on #150, gh refuses a blocked merge without
+--admin, and the guard refuses --admin.
 """
 
 import json
@@ -26,9 +29,10 @@ import subprocess
 import sys
 
 OWN_BRANCH = re.compile(r"^(?:dev-claude/|claude/|ccr-)")
-HEREDOC = re.compile(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")
+HEREDOC = re.compile(r"(?<!<)<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?")  # not the here-string <<<
 ARITHMETIC = re.compile(r"\$?\(\((?:[^()]|\([^()]*\))*\)\)")
-PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "elif", "if", "while", "until", "&"}
+# "." runs a PowerShell scriptblock (`. { ... }`); in bash it sources a file, which the guard does not read.
+PREFIX_WORDS = {"!", "{", "}", "then", "do", "else", "elif", "if", "while", "until", "&", "."}
 # Commands that run another command after their own options and values (`env -i git push`).
 WRAPPERS = {"command", "exec", "nohup", "time", "sudo", "doas", "env", "builtin", "nice", "ionice", "timeout",
             "stdbuf", "setsid", "taskset", "chrt", "xargs", "unbuffer"}
@@ -85,7 +89,7 @@ REASONS = {
 def strip_heredocs(text, bodies=None):
     """Drop heredoc bodies so their text is never read as commands. With a `bodies` list, collect
     (the text before the body's <<, the body) in it."""
-    kept, pending = [], []
+    kept, pending, quote = [], [], None
     for line in text.split("\n"):
         if pending:
             if line.strip() == pending[0][0]:
@@ -96,11 +100,36 @@ def strip_heredocs(text, bodies=None):
                 pending[0][2].append(line)
             continue
         kept.append(line)
-        # A shift inside $((...)) is arithmetic, not a heredoc opener.
-        masked = ARITHMETIC.sub(" ", line)
-        pending.extend((match.group(1), masked[:match.start()], []) for match in HEREDOC.finditer(masked))
+        # A << in quotes, in a comment or in $((...)) arithmetic opens no heredoc; a quote may span lines.
+        code, quote = code_of(line, quote)
+        code = ARITHMETIC.sub(lambda match: " " * len(match.group()), code)
+        pending.extend((match.group(1), line[:match.start()], []) for match in HEREDOC.finditer(line)
+                       if code[match.start()] == "<")
     # An opener without its terminator is no heredoc the guard can trust: check every line instead.
     return text if pending else "\n".join(kept)
+
+
+def code_of(line, quote=None):
+    """`line` with quoted text, escaped characters and a comment blanked to spaces, and the quote still open at its
+    end; `quote` is the one open at its start. Blanking more than the shell would only checks more lines."""
+    code, index = [], 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\" and quote != "'":
+            code.append(" " * len(line[index:index + 2]))
+            index += 2
+            continue
+        if quote:
+            quote = None if char == quote else quote
+            char = " "
+        elif char in "'\"":
+            quote, char = char, " "
+        elif char == "#" and (index == 0 or line[index - 1] in " \t;&|()"):
+            code.append(" " * (len(line) - index))
+            break
+        code.append(char)
+        index += 1
+    return "".join(code), quote
 
 
 def strip_comments(text, shell="bash"):
@@ -146,11 +175,15 @@ def segments(command, shell="bash"):
             target = False
             continue
         target = False
-        if punctuation and set(token) & set("<>") and not set(token) & set(";|()"):
-            # A redirection (main>log, 2>&1, &>log) and its target are no arguments; digits before it are its fd.
+        if punctuation and set(token) & set("<>") and (not set(token) & set(";|()") or token == ">|"):
+            # A redirection (main>log, 2>&1, &>log, >|log) and its target are no arguments; digits before it are its fd.
             if current and current[-1].isdigit():
                 current.pop()
-            target = True
+            start = command_start(current)
+            if token == "<<<" and start < len(current) and program(current[start]) in SHELLS:
+                current.append(token)  # a here-string is a shell's script: keep it and its word
+            else:
+                target = True
         elif punctuation:
             if current:
                 yield separator, current
@@ -246,8 +279,10 @@ def switched_branch(subcommand, args, where):
             words.append(args[index])
         index += 1
     if subcommand == "rebase":
-        return "" if len(words) >= 2 else None  # with a <branch> argument, rebase checks that branch out first
-    if "-" in args or "--detach" in args or (subcommand == "switch" and "-d" in args):
+        # With a <branch> argument (after <upstream>, or alone with --root), rebase checks that branch out first.
+        return "" if len(words) >= 2 or (words and "--root" in args) else None
+    # @{-1} is the previous branch like "-"; main@{1} and @{u} detach the HEAD.
+    if "-" in args or "--detach" in args or (subcommand == "switch" and "-d" in args) or (words and "@{" in words[0]):
         return ""
     if not words:
         return None
@@ -492,7 +527,8 @@ def check_http(args, client, command):
             method = arg[2:].upper()
         elif lowered.startswith("--request=") or lowered.startswith("--method="):
             method = arg.split("=", 1)[1].upper()
-        elif lowered in ("-d", "--data", "--data-raw", "--data-binary", "--json", "-body", "--post-data"):
+        elif lowered in ("-d", "--data", "--data-raw", "--data-binary", "--data-ascii", "--data-urlencode", "--json",
+                         "--form", "--form-string", "-body", "--post-data"):
             bodies.append(following)
         elif arg == "--upload-file":
             upload = True
@@ -638,12 +674,23 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         earlier += [name for name in simulated.get(key, [None]) if name not in earlier]
         simulated[key] = [target]
 
+    element = listed = (here, [])  # where the current pipeline element and and-or list started
     for separator, segment in parsed:
+        plain = separator.replace("(", "").replace(")", "")
+        piped = plain in ("|", "|&")
+        if shell != "powershell" and (piped or (plain[:1] == "&" and plain[:2] != "&&")):
+            # bash runs a pipeline element and a background job in a subshell: a cd in it ends with it. The last
+            # pipeline element keeps its cd (zsh runs it in place); PowerShell runs a whole pipeline in place.
+            here, pushed = element if piped else listed
+            pushed = list(pushed)
         for char in separator:
             if char == "(":
                 subshells.append(here)
             elif char == ")" and subshells:
                 here = subshells.pop()  # a cd inside ( ) ends with the subshell
+        element = (here, list(pushed))
+        if plain not in ("&&", "||", "|", "|&"):
+            listed = element
         if separator.strip("()") != "&&":
             # This command also runs when an earlier switch failed: the branch before it stays a candidate.
             for key, earlier in before.items():
@@ -689,8 +736,10 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                     if reason:
                         return reason
                     break
-                words = shlex.split(alias)
-                subcommand, rest = (words[0], words[1:] + rest) if words else (None, rest)
+                # An alias may start with git options that change no environment (alias.p='-p push'); git refuses
+                # the others (-C, -c, --git-dir) in an alias.
+                _, _, subcommand, words = git_subcommand(shlex.split(alias))
+                rest = words + rest
             if subcommand == "send-pack" or (subcommand == "subtree" and "push" in rest):
                 return REASONS["unresolved"]  # plumbing and subtree pushes name refs the guard does not resolve
             if via_xargs and subcommand == "push":
@@ -723,14 +772,15 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
-            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `cmd /c ...`, `bash <<EOF`) is checked like a
-            # top-level command. It starts where this command has moved to, with the same switches. cmd keeps
+            # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `cmd /c ...`, `bash <<EOF`, `bash <<< "..."`,
+            # `cat <<EOF | bash`) is checked like a top-level command. It starts where this command has moved to, with the same switches. cmd keeps
             # Windows paths as PowerShell does, so it is read like PowerShell.
             nested = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
             for index, arg in enumerate(args[:-1]):
                 if word == "cmd" and arg.lower() in ("/c", "/k", "//c", "//k"):
                     script = " ".join(args[index + 1:])  # cmd runs the rest of its line
-                elif arg.lower() in SHELL_COMMAND_FLAGS or (nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
+                elif arg == "<<<" or arg.lower() in SHELL_COMMAND_FLAGS or (
+                        nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
                     script = args[index + 1]
                 else:
                     continue
@@ -739,7 +789,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                     return reason
                 break
             else:
-                for script in scripts:
+                # A shell reading a pipe may run any heredoc of the command (`cat <<EOF | bash`).
+                for script in [body for _, body in bodies] if piped else scripts:
                     reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
                     if reason:
                         return reason
