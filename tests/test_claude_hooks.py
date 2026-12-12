@@ -737,8 +737,16 @@ class CommandGuardTests(unittest.TestCase):
                             "git checkout -qB main origin/main", "git checkout --trac origin/main",
                             "git checkout --pathspec-from empty.lst main", "git checkout main --",
                             "git switch -- main", "git branch -M main", "git branch --move dev-claude/topic main",
-                            "git branch -m src old && git checkout src"):
+                            "git branch -m src old && git checkout src", "git bisect start && git bisect reset main",
+                            "git stash branch main", "git symbolic-ref HEAD refs/heads/main",
+                            "git worktree add build/wt main && cd build/wt", f"pushd -n '{repo}'",
+                            f"pushd '{repo}' && popd +1"):
                 check(command + " && git push origin HEAD", "unresolved")
+            # A switch in a nested shell, eval or "!" alias holds after it; pushd alone swaps the top folders.
+            for command in ("bash -c 'git switch main'", "eval 'git switch main'",
+                            "git -c 'alias.sw=!git switch' sw main", f"pushd '{repo}' && pushd '{other}' && pushd"):
+                check(command + " && git push origin HEAD", "main")
+            check(f"Push-Location -Path '{repo}'; git push origin HEAD", "main", shell="powershell")
             # A word that names a path and a branch: git decides when it runs, after any earlier rename.
             check("git checkout main && git push origin HEAD", "unresolved", cwd=os.path.join(other, "src"))
             check("git -C src checkout main && git push origin HEAD", "unresolved")
@@ -762,7 +770,10 @@ class CommandGuardTests(unittest.TestCase):
             # Ordinary topic work stays allowed.
             for command in ("git switch -c dev-claude/new origin/main && git push -u origin HEAD",
                             "git checkout -q dev-claude/topic && git push origin HEAD",
-                            "git checkout -- empty.lst && git push origin HEAD"):
+                            "git checkout -- empty.lst && git push origin HEAD",
+                            "git checkout --theirs empty.lst && git push origin HEAD",
+                            "git branch --sort -committerdate && git push origin HEAD",
+                            "git symbolic-ref -q HEAD && git push origin HEAD"):
                 check(command, None)
 
     def test_blocks_force_pushes(self):

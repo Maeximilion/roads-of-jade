@@ -15,8 +15,10 @@ Known limits: the guard catches mistakes, not deliberate evasion. It does not re
 commands or queries (`bash script.sh`, `echo ... | bash` unless a heredoc feeds the pipe, `... | iex`,
 `gh api graphql -F query=@merge.graphql`), programs started with their arguments in a list
 (`Start-Process git -ArgumentList ...`), gh aliases (`gh alias set m 'pr merge --admin'`), or environment
-variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`). A cd in the last element of
-a bash pipeline stays in force, as zsh runs it.
+variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`), bash functions and traps
+(`p() { git push origin HEAD; }; ...; p`, `trap '...' EXIT`), PowerShell script blocks run by another command
+(`% { Set-Location ... }`, `Invoke-Command { ... }`) or a nested shell's start folder (`pwsh -WorkingDirectory`).
+A cd in the last element of a bash pipeline stays in force, as zsh runs it.
 """
 
 import json
@@ -313,8 +315,8 @@ def switched_branch(subcommand, args, where):
         # --track without a new name creates the branch named after the remote one: origin/main gives main,
         # even when a path of that name exists.
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
-    if subcommand == "checkout" and ("-p" in args or "--patch" in args):
-        return None  # patch mode picks hunks into the work tree and stays on the branch
+    if subcommand == "checkout" and any(arg in ("-p", "--patch", "--ours", "--theirs", "-2", "-3") for arg in args):
+        return None  # patch mode and the sides of a conflict restore paths; git refuses them for a switch
     if subcommand == "checkout" and (len(words) > 1 or words[0] in (".", "HEAD", "@")
                                      or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
         return None  # `git checkout [<tree-ish>] <paths>` restores files, HEAD and @ stay on the branch
@@ -692,6 +694,9 @@ def git_config(directory):
 
 def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None, shell="bash"):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
+    # Every nested command (substitution, nested shell, eval, "!" alias) shares the repositories' state: a switch
+    # inside one still holds after it.
+    simulated = {} if simulated is None else simulated
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
         for inner in substitutions(strip_comments(strip_heredocs(command), shell), shell):
@@ -707,7 +712,6 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
     here, subshells, pushed = cwd, [], []
     # checkout -> the branches it may be on: None stands for its branch before the command, "" for an unknown one.
-    simulated = dict(simulated or {})
     before = {}  # checkout -> every branch it was on during the switches since the last separator other than &&
 
     def move(where, target):
@@ -769,7 +773,13 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
             if reason:
                 return reason
-        if word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
+        if word in ("pushd", "popd") and any(arg[:1] in ("+", "-") and arg.lower() not in ("-path", "-literalpath")
+                                             for arg in args):
+            here = UNKNOWN_DIRECTORY  # stack options (pushd -n, popd +1, Push-Location -StackName) the guard does not follow
+        elif word == "pushd" and not args:
+            if pushed:
+                here, pushed[-1] = pushed[-1], here  # pushd alone swaps the two top folders
+        elif word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
             here = pushed.pop() if word == "popd" and pushed else UNKNOWN_DIRECTORY
         elif word in ("cd", "pushd", "set-location") and args:
             if word == "pushd":
@@ -809,9 +819,18 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 moved = "" if via_xargs else switched_branch(subcommand, rest, where)
                 if moved is not None:
                     move(where, moved)
-            elif subcommand == "branch" and any(arg in ("-m", "-M") or (len(arg) > 3 and "--move".startswith(arg))
-                                                or re.fullmatch(r"-[a-zA-Z]*[mM][a-zA-Z]*", arg) for arg in rest):
-                move(where, "")  # a rename may move the current branch onto another name (git branch -M main)
+            elif (subcommand == "branch" and any(arg in ("-m", "-M") or (len(arg) > 3 and "--move".startswith(arg))
+                                                 or re.fullmatch(r"-[acCdDfilqrtv]*[mM][acCdDfilqrtvmM]*", arg)
+                                                 for arg in rest)
+                  or subcommand == "bisect" or (subcommand == "stash" and rest[:1] == ["branch"])
+                  or (subcommand == "symbolic-ref" and len([arg for arg in rest if not arg.startswith("-")]) >= 2)):
+                # A rename (git branch -M main), bisect, stash branch or a written HEAD may move the branch.
+                move(where, "")
+            elif subcommand == "worktree" and rest[:1] in (["add"], ["move"]):
+                move(where, "")  # the new folder may sit inside this checkout and holds a branch of its own
+                for arg in rest[1:]:
+                    if not arg.startswith("-"):
+                        move(place(where, arg), "")
             elif subcommand == "push":
                 for candidate in [""] if other_git_dir else simulated.get(checkout_of(where), [None]):
                     def current(candidate=candidate, where=where):
