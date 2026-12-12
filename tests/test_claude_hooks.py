@@ -644,12 +644,15 @@ class CommandGuardTests(unittest.TestCase):
     def test_checkouts_that_keep_or_hide_the_branch(self):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "a").write_text("a", encoding="utf-8")
-            for command in ("git checkout . && git push -u origin HEAD", "git checkout a && git push -u origin HEAD",
+            for command in ("git checkout . && git push -u origin HEAD",
                             "git checkout dev-claude/x -- a && git push origin HEAD",
                             "git checkout dev-claude/x a && git push origin HEAD"):
                 with self.subTest(command=command):
                     self.assertEqual(command_guard.verdict(command, cwd=folder, branch="main", config=no_config),
                                      command_guard.REASONS["main"])
+            # A single word that names a path may also name a branch when git runs.
+            self.assertEqual(command_guard.verdict("git checkout a && git push -u origin HEAD", cwd=folder,
+                                                   branch="main", config=no_config), command_guard.REASONS["unresolved"])
         with tempfile.TemporaryDirectory() as folder:
             # A glob is a path: git stays on main. A deleted tracked file may also name a remote branch that git
             # guesses, and an empty --pathspec-from-file switches the branch, so the guard cannot tell.
@@ -672,9 +675,11 @@ class CommandGuardTests(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertEqual(command_guard.verdict(command, cwd=folder, branch=branch, config=no_config),
                                      command_guard.REASONS["unresolved"])
-            # A branch wins over a deleted file of the same name, as in git, and --track always creates one.
-            for command in ("git checkout main && git push origin HEAD",
-                            "git checkout -t origin/main && git push origin HEAD",
+            self.assertEqual(command_guard.verdict("git checkout main && git push origin HEAD", cwd=folder,
+                                                   branch="dev-claude/topic", config=no_config),
+                             command_guard.REASONS["unresolved"])
+            # --track always creates a branch, whatever paths exist.
+            for command in ("git checkout -t origin/main && git push origin HEAD",
                             "git checkout --track origin/main && git push origin HEAD"):
                 with self.subTest(command=command):
                     self.assertEqual(command_guard.verdict(command, cwd=folder, branch="dev-claude/topic",
@@ -731,11 +736,14 @@ class CommandGuardTests(unittest.TestCase):
                             "git checkout -Bmain origin/main", "git switch --create=main",
                             "git checkout -qB main origin/main", "git checkout --trac origin/main",
                             "git checkout --pathspec-from empty.lst main", "git checkout main --",
-                            "git switch -- main", "git branch -M main", "git branch --move dev-claude/topic main"):
+                            "git switch -- main", "git branch -M main", "git branch --move dev-claude/topic main",
+                            "git branch -m src old && git checkout src"):
                 check(command + " && git push origin HEAD", "unresolved")
-            # A local branch wins over a path of the same name; HEAD and @ stay on the branch.
-            check("git checkout main && git push origin HEAD", "main", cwd=os.path.join(other, "src"))
-            check("git -C src checkout main && git push origin HEAD", "main")
+            # A word that names a path and a branch: git decides when it runs, after any earlier rename.
+            check("git checkout main && git push origin HEAD", "unresolved", cwd=os.path.join(other, "src"))
+            check("git -C src checkout main && git push origin HEAD", "unresolved")
+            check("git checkout src && git push origin HEAD", "unresolved", cwd=repo)
+            # HEAD and @ stay on the branch.
             # A folder made earlier in the command may be its own repository: its switch leaves the branch unknown.
             check("mkdir t && git -C t checkout main && git push origin HEAD", "unresolved")
             check("git init -q child && git -C child switch -c dev-claude/x && git push origin HEAD", "unresolved",

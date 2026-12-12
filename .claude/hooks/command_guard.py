@@ -315,17 +315,14 @@ def switched_branch(subcommand, args, where):
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
     if subcommand == "checkout" and ("-p" in args or "--patch" in args):
         return None  # patch mode picks hunks into the work tree and stays on the branch
-    if subcommand == "checkout" and len(words) == 1:
-        if words[0] in ("HEAD", "@"):
-            return None  # checks out the current branch again
-        if git_output(where, "rev-parse", "--verify", "--quiet", "refs/heads/" + words[0]):
-            return words[0]  # a local branch wins over a path of the same name, as in git
-    if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))
+    if subcommand == "checkout" and (len(words) > 1 or words[0] in (".", "HEAD", "@")
                                      or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
-        return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
-    if subcommand == "checkout" and git_output(where, "ls-files", "--", words[0]):
-        # A tracked file deleted from the work tree: git 2.50 restores it; older versions, or other checkout.guess
-        # settings, may create the branch from a remote one of that name (origin/main). The guard cannot tell which.
+        return None  # `git checkout [<tree-ish>] <paths>` restores files, HEAD and @ stay on the branch
+    if subcommand == "checkout" and (os.path.exists(os.path.join(where, words[0]))
+                                     or git_output(where, "ls-files", "--", words[0])):
+        # A word that names a path, on disk or tracked, switches to a branch of that name if one exists when git
+        # runs (an earlier `git branch` in the command may create or rename it), and older versions or other
+        # checkout.guess settings create one from a remote (origin/main): the guard cannot tell which.
         return ""
     return words[0]
 
