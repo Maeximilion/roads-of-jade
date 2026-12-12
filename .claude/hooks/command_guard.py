@@ -694,15 +694,26 @@ def git_config(directory):
 
 def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None, shell="bash"):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
-    # Every nested command (substitution, nested shell, eval, "!" alias) shares the repositories' state: a switch
-    # inside one still holds after it.
+    # Nested shells, eval and "!" aliases share the repositories' state: a switch inside one holds after it.
     simulated = {} if simulated is None else simulated
+
+    def nested(text, where, nested_shell="bash"):
+        """Check a nested command; a switch in it may have failed, so the branches before it stay candidates."""
+        earlier = {key: list(names) for key, names in simulated.items()}
+        reason = verdict(text, where, branch, config, depth + 1, simulated, nested_shell)
+        for key, names in simulated.items():
+            names += [name for name in earlier.get(key, [None]) if name not in names]
+        return reason
+
+    tainted = set()  # checkouts a command substitution switches: it runs at a point the guard does not order
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
-        for inner in substitutions(strip_comments(strip_heredocs(command), shell), shell):
-            reason = verdict(inner, cwd, branch, config, depth + 1, simulated, shell)
+        for text in substitutions(strip_comments(strip_heredocs(command), shell), shell):
+            state = {key: list(names) for key, names in simulated.items()}
+            reason = verdict(text, cwd, branch, config, depth + 1, state, shell)
             if reason:
                 return reason
+            tainted |= {key for key in state if state[key] != simulated.get(key)}
     bodies = []
     strip_heredocs(command.replace("\r\n", "\n"), bodies)
     scripts = [body for prefix, body in bodies if runs_script(prefix, shell)]
@@ -770,15 +781,17 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         # xargs adds arguments that are only known when it runs.
         via_xargs = any(program(token) == "xargs" for token in segment[:start])
         if split and depth < 3:
-            reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
+            reason = nested(split, place(here, moved_to), shell)
             if reason:
                 return reason
         if word in ("pushd", "popd") and any(arg[:1] in ("+", "-") and arg.lower() not in ("-path", "-literalpath")
                                              for arg in args):
             here = UNKNOWN_DIRECTORY  # stack options (pushd -n, popd +1, Push-Location -StackName) the guard does not follow
         elif word == "pushd" and not args:
-            if pushed:
-                here, pushed[-1] = pushed[-1], here  # pushd alone swaps the two top folders
+            if shell == "powershell":
+                pushed.append(here)  # Push-Location alone saves the folder and stays
+            elif pushed:
+                here, pushed[-1] = pushed[-1], here  # bash's pushd alone swaps the two top folders
         elif word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
             here = pushed.pop() if word == "popd" and pushed else UNKNOWN_DIRECTORY
         elif word in ("cd", "pushd", "set-location") and args:
@@ -802,8 +815,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 if not alias:
                     break
                 if alias.startswith("!"):
-                    reason = depth < 3 and verdict(f"{alias[1:]} {shlex.join(rest)}", where, branch, config, depth + 1,
-                                                   simulated)
+                    reason = depth < 3 and nested(f"{alias[1:]} {shlex.join(rest)}", where)
                     if reason:
                         return reason
                     break
@@ -832,7 +844,8 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                     if not arg.startswith("-"):
                         move(place(where, arg), "")
             elif subcommand == "push":
-                for candidate in [""] if other_git_dir else simulated.get(checkout_of(where), [None]):
+                key = checkout_of(where)
+                for candidate in [""] if other_git_dir or key in tainted else simulated.get(key, [None]):
                     def current(candidate=candidate, where=where):
                         return candidate if candidate is not None else branch or current_branch(where)
                     reason = check_push(rest, current, read, explicit_only=environment_config or other_git_dir)
@@ -851,30 +864,30 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         elif word in ("eval", "invoke-expression", "iex") and depth < 3:
             # eval and Invoke-Expression run their arguments, joined by spaces, as a command.
             text = " ".join(arg for arg in args if arg.lower() != "-command")
-            reason = verdict(text, here, branch, config, depth + 1, simulated, shell)
+            reason = nested(text, here, shell)
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
             # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `cmd /c ...`, `bash <<EOF`, `bash <<< "..."`,
             # `cat <<EOF | bash`) is checked like a top-level command. It starts where this command has moved to, with the same switches. cmd keeps
             # Windows paths as PowerShell does, so it is read like PowerShell.
-            nested = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
+            nested_shell = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
             for index, arg in enumerate(args[:-1]):
                 if word == "cmd" and arg.lower() in ("/c", "/k", "//c", "//k"):
                     script = " ".join(args[index + 1:])  # cmd runs the rest of its line
                 elif arg == "<<<" or arg.lower() in SHELL_COMMAND_FLAGS or (
-                        nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
+                        nested_shell == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
                     script = args[index + 1]
                 else:
                     continue
-                reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                reason = nested(script, here, nested_shell)
                 if reason:
                     return reason
                 break
             else:
                 # A shell reading a pipe may run any heredoc of the command (`cat <<EOF | bash`).
                 for script in [body for _, body in bodies] if piped else scripts:
-                    reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                    reason = nested(script, here, nested_shell)
                     if reason:
                         return reason
     return None

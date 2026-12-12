@@ -747,6 +747,11 @@ class CommandGuardTests(unittest.TestCase):
                             "git -c 'alias.sw=!git switch' sw main", f"pushd '{repo}' && pushd '{other}' && pushd"):
                 check(command + " && git push origin HEAD", "main")
             check(f"Push-Location -Path '{repo}'; git push origin HEAD", "main", shell="powershell")
+            check(f"Push-Location '{repo}'; Push-Location; git push origin HEAD", "main", shell="powershell")
+            # A nested switch may fail, so the branch before it stays a candidate; a substitution's switch runs at a
+            # point the guard does not order.
+            check("bash -c 'git switch dev-claude/none'; git push origin HEAD", "main", cwd=repo)
+            check("git switch dev-claude/topic && echo $(git switch main) && git push origin HEAD", "unresolved")
             # A word that names a path and a branch: git decides when it runs, after any earlier rename.
             check("git checkout main && git push origin HEAD", "unresolved", cwd=os.path.join(other, "src"))
             check("git -C src checkout main && git push origin HEAD", "unresolved")
