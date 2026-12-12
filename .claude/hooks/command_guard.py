@@ -797,7 +797,9 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         elif word in ("cd", "pushd", "set-location") and args:
             if word == "pushd":
                 pushed.append(here)
-            here = place(here, args[-1])
+            # Two folders (`cd a b`, `sl missing C:\topic`) make bash and PowerShell refuse the change.
+            folders = [arg for arg in args if not arg.startswith("-")]
+            here = place(here, args[-1]) if len(folders) <= 1 else UNKNOWN_DIRECTORY
         elif word == "git":
             directory, overrides, subcommand, rest = git_subcommand(args)
             # Configuration injected through the environment cannot be resolved here.
