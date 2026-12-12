@@ -15,8 +15,10 @@ Known limits: the guard catches mistakes, not deliberate evasion. It does not re
 commands or queries (`bash script.sh`, `echo ... | bash` unless a heredoc feeds the pipe, `... | iex`,
 `gh api graphql -F query=@merge.graphql`), programs started with their arguments in a list
 (`Start-Process git -ArgumentList ...`), gh aliases (`gh alias set m 'pr merge --admin'`), or environment
-variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`). A cd in the last element of
-a bash pipeline stays in force, as zsh runs it.
+variables exported in an earlier command (`export GIT_DIR=...`, `$env:GIT_DIR = ...`), bash functions and traps
+(`p() { git push origin HEAD; }; ...; p`, `trap '...' EXIT`), PowerShell script blocks run by another command
+(`% { Set-Location ... }`, `Invoke-Command { ... }`) or a nested shell's start folder (`pwsh -WorkingDirectory`).
+A cd in the last element of a bash pipeline stays in force, as zsh runs it.
 """
 
 import json
@@ -38,6 +40,20 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env",
                           "--super-prefix"}
 REBASE_OPTIONS_WITH_VALUE = {"--onto", "-s", "--strategy", "-X", "--strategy-option", "-x", "--exec"}
+CREATE_OPTIONS = {"-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan"}
+# Options of git switch and checkout that take no value and create no branch; any other option (-qB, -Bmain,
+# --create=main, --trac, --conflict merge, --pathspec-from-file) may name or switch the branch, so the guard
+# cannot tell where the checkout goes.
+SWITCH_FLAGS = {"-q", "--quiet", "-f", "--force", "-m", "--merge", "--detach", "-d", "-t", "--track", "--track=direct",
+                "--track=inherit", "--no-track", "--guess", "--no-guess", "--progress", "--no-progress",
+                "--ignore-other-worktrees", "--overwrite-ignore", "--no-overwrite-ignore", "--recurse-submodules",
+                "--no-recurse-submodules", "--discard-changes", "--overlay", "--no-overlay",
+                "--ignore-skip-worktree-bits", "-p", "--patch", "--ours", "--theirs", "-2", "-3", "-"}
+# Options of cd, pushd and Set-Location that change nothing about the folder; any other one may make the shell
+# refuse the change (`sl -Bogus C:\topic`) or move the stack.
+LOCATION_OPTIONS = {"-l", "-p", "--", "-path", "-literalpath", "-passthru"}
+# PowerShell aliases of the location cmdlets, read like cd, pushd and popd.
+POWERSHELL_LOCATION = {"sl": "set-location", "chdir": "set-location", "push-location": "pushd", "pop-location": "popd"}
 # popd with an empty stack and `cd -` lead to a directory the guard does not know; git cannot run there.
 UNKNOWN_DIRECTORY = os.path.normpath("/?unknown-directory")
 PUSH_OPTIONS_WITH_VALUE = {"--repo", "--receive-pack", "--exec", "--push-option", "--recurse-submodules"}
@@ -279,10 +295,14 @@ def switched_branch(subcommand, args, where):
     while index < len(args):
         if args[index] in REBASE_OPTIONS_WITH_VALUE and subcommand == "rebase":
             index += 1
-        elif args[index] in ("-c", "-C", "-b", "-B", "--create", "--force-create", "--orphan") and subcommand != "rebase":
+        elif args[index] in CREATE_OPTIONS and subcommand != "rebase":
             return args[index + 1] if index + 1 < len(args) else None
         elif args[index] == "--":
-            return None  # `git checkout <tree-ish> -- <paths>` restores files and stays on the branch
+            # `git checkout [<tree-ish>] -- <paths>` restores files and stays on the branch; without paths, and in
+            # `git switch -- <branch>`, the word before or after it is the branch.
+            return None if subcommand == "checkout" and index + 1 < len(args) else ""
+        elif args[index].startswith("-") and subcommand != "rebase" and args[index] not in SWITCH_FLAGS:
+            return ""
         elif not args[index].startswith("-"):
             words.append(args[index])
         index += 1
@@ -294,12 +314,32 @@ def switched_branch(subcommand, args, where):
         return ""
     if not words:
         return None
-    if subcommand == "checkout" and (len(words) > 1 or words[0] == "." or os.path.exists(os.path.join(where, words[0]))):
-        return None  # `git checkout [<tree-ish>] <paths>` restores files and stays on the branch
-    if "-t" in args or any(arg.startswith("--track") for arg in args):
-        # --track without a new name creates the branch named after the remote one: origin/main gives main.
+    if any(arg in ("-t", "--track") or arg.startswith("--track=") for arg in args):
+        # --track without a new name creates the branch named after the remote one: origin/main gives main,
+        # even when a path of that name exists.
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
+    if subcommand == "checkout" and any(arg in ("-p", "--patch", "--ours", "--theirs", "-2", "-3") for arg in args):
+        return None  # patch mode and the sides of a conflict restore paths; git refuses them for a switch
+    if subcommand == "checkout" and (len(words) > 1 or words[0] in (".", "HEAD", "@")
+                                     or any(char in words[0] for char in "*?[")):  # a glob, which no branch name holds
+        return None  # `git checkout [<tree-ish>] <paths>` restores files, HEAD and @ stay on the branch
+    if subcommand == "checkout" and (os.path.exists(os.path.join(where, words[0]))
+                                     or git_output(where, "ls-files", "--", words[0])):
+        # A word that names a path, on disk or tracked, switches to a branch of that name if one exists when git
+        # runs (an earlier `git branch` in the command may create or rename it), and older versions or other
+        # checkout.guess settings create one from a remote (origin/main): the guard cannot tell which.
+        return ""
     return words[0]
+
+
+def git_output(directory, *args):
+    """A git command's output, "" when it fails or cannot run."""
+    try:
+        result = subprocess.run(["git", *args], cwd=directory or None, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
 def checkout_of(directory):
@@ -657,12 +697,26 @@ def git_config(directory):
 
 def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None, shell="bash"):
     """Return the reason to block, or None. `branch` and `config` override the repository's (tests)."""
+    # Nested shells, eval and "!" aliases share the repositories' state: a switch inside one holds after it.
+    simulated = {} if simulated is None else simulated
+
+    def nested(text, where, nested_shell="bash"):
+        """Check a nested command; a switch in it may have failed, so the branches before it stay candidates."""
+        earlier = {key: list(names) for key, names in simulated.items()}
+        reason = verdict(text, where, branch, config, depth + 1, simulated, nested_shell)
+        for key, names in simulated.items():
+            names += [name for name in earlier.get(key, [None]) if name not in names]
+        return reason
+
+    tainted = set()  # checkouts a command substitution switches: it runs at a point the guard does not order
     if depth < 3:
         # Command substitutions run too: `echo \`git push origin main\`` is checked like the push itself.
-        for inner in substitutions(strip_comments(strip_heredocs(command), shell), shell):
-            reason = verdict(inner, cwd, branch, config, depth + 1, simulated, shell)
+        for text in substitutions(strip_comments(strip_heredocs(command), shell), shell):
+            state = {key: list(names) for key, names in simulated.items()}
+            reason = verdict(text, cwd, branch, config, depth + 1, state, shell)
             if reason:
                 return reason
+            tainted |= {key for key in state if state[key] != simulated.get(key)}
     bodies = []
     strip_heredocs(command.replace("\r\n", "\n"), bodies)
     scripts = [body for prefix, body in bodies if runs_script(prefix, shell)]
@@ -672,11 +726,17 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         return REASONS["unparsed"] if re.search(r"\b(?:push|merges?|mergePullRequest)\b", command) else None
     here, subshells, pushed = cwd, [], []
     # checkout -> the branches it may be on: None stands for its branch before the command, "" for an unknown one.
-    simulated = dict(simulated or {})
     before = {}  # checkout -> every branch it was on during the switches since the last separator other than &&
 
     def move(where, target):
         key = checkout_of(where)
+        existing = where
+        while existing and not os.path.isdir(existing) and os.path.dirname(existing) != existing:
+            existing = os.path.dirname(existing)
+        if existing != where and git_output(existing, "rev-parse", "--show-toplevel"):
+            # A folder an earlier command makes (mkdir t, git init child) sits in this checkout or is a repository
+            # of its own: the guard cannot tell which, so the branch of the checkout around it becomes unknown.
+            move(existing, "")
         # A later switch in an && chain may fail: the branch each earlier one reached stays a candidate.
         earlier = before.setdefault(key, [])
         earlier += [name for name in simulated.get(key, [None]) if name not in earlier]
@@ -717,20 +777,32 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         if start >= len(segment):
             continue
         word, args = program(segment[start]), segment[start + 1:]
+        if shell == "powershell":
+            word = POWERSHELL_LOCATION.get(word, word)
         # When the wrapper runs no command the guard checks (env -S 'cmd'), read the wrapper's own options.
         moved_to, split = wrapper_options(segment if word in WRAPPERS else segment[:start])
         # xargs adds arguments that are only known when it runs.
         via_xargs = any(program(token) == "xargs" for token in segment[:start])
         if split and depth < 3:
-            reason = verdict(split, place(here, moved_to), branch, config, depth + 1, simulated, shell)
+            reason = nested(split, place(here, moved_to), shell)
             if reason:
                 return reason
-        if word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
+        if word in ("cd", "pushd", "popd", "set-location") and any(
+                arg[:1] in ("+", "-") and arg.lower() not in LOCATION_OPTIONS and arg != "-" for arg in args):
+            here = UNKNOWN_DIRECTORY  # options the guard does not follow (pushd -n, popd +1, -StackName, sl -Bogus)
+        elif word == "pushd" and not args:
+            if shell == "powershell":
+                pushed.append(here)  # Push-Location alone saves the folder and stays
+            elif pushed:
+                here, pushed[-1] = pushed[-1], here  # bash's pushd alone swaps the two top folders
+        elif word == "popd" or (word in ("cd", "set-location") and args == ["-"]):
             here = pushed.pop() if word == "popd" and pushed else UNKNOWN_DIRECTORY
         elif word in ("cd", "pushd", "set-location") and args:
             if word == "pushd":
                 pushed.append(here)
-            here = place(here, args[-1])
+            # Two folders (`cd a b`, `sl missing C:\topic`) make bash and PowerShell refuse the change.
+            folders = [arg for arg in args if not arg.startswith("-")]
+            here = place(here, args[-1]) if len(folders) <= 1 else UNKNOWN_DIRECTORY
         elif word == "git":
             directory, overrides, subcommand, rest = git_subcommand(args)
             # Configuration injected through the environment cannot be resolved here.
@@ -748,8 +820,7 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 if not alias:
                     break
                 if alias.startswith("!"):
-                    reason = depth < 3 and verdict(f"{alias[1:]} {shlex.join(rest)}", where, branch, config, depth + 1,
-                                                   simulated)
+                    reason = depth < 3 and nested(f"{alias[1:]} {shlex.join(rest)}", where)
                     if reason:
                         return reason
                     break
@@ -765,8 +836,21 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
                 moved = "" if via_xargs else switched_branch(subcommand, rest, where)
                 if moved is not None:
                     move(where, moved)
+            elif (subcommand == "branch" and any(arg in ("-m", "-M") or (len(arg) > 3 and "--move".startswith(arg))
+                                                 or re.fullmatch(r"-[acCdDfilqrtv]*[mM][acCdDfilqrtvmM]*", arg)
+                                                 for arg in rest)
+                  or subcommand == "bisect" or (subcommand == "stash" and rest[:1] == ["branch"])
+                  or (subcommand == "symbolic-ref" and len([arg for arg in rest if not arg.startswith("-")]) >= 2)):
+                # A rename (git branch -M main), bisect, stash branch or a written HEAD may move the branch.
+                move(where, "")
+            elif subcommand == "worktree" and rest[:1] in (["add"], ["move"]):
+                move(where, "")  # the new folder may sit inside this checkout and holds a branch of its own
+                for arg in rest[1:]:
+                    if not arg.startswith("-"):
+                        move(place(where, arg), "")
             elif subcommand == "push":
-                for candidate in [""] if other_git_dir else simulated.get(checkout_of(where), [None]):
+                key = checkout_of(where)
+                for candidate in [""] if other_git_dir or key in tainted else simulated.get(key, [None]):
                     def current(candidate=candidate, where=where):
                         return candidate if candidate is not None else branch or current_branch(where)
                     reason = check_push(rest, current, read, explicit_only=environment_config or other_git_dir)
@@ -785,30 +869,30 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
         elif word in ("eval", "invoke-expression", "iex") and depth < 3:
             # eval and Invoke-Expression run their arguments, joined by spaces, as a command.
             text = " ".join(arg for arg in args if arg.lower() != "-command")
-            reason = verdict(text, here, branch, config, depth + 1, simulated, shell)
+            reason = nested(text, here, shell)
             if reason:
                 return reason
         elif word in SHELLS and depth < 3:
             # A nested shell (`bash -c "..."`, `pwsh -Command "..."`, `cmd /c ...`, `bash <<EOF`, `bash <<< "..."`,
             # `cat <<EOF | bash`) is checked like a top-level command. It starts where this command has moved to, with the same switches. cmd keeps
             # Windows paths as PowerShell does, so it is read like PowerShell.
-            nested = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
+            nested_shell = "powershell" if word in ("pwsh", "powershell", "cmd") else "bash"
             for index, arg in enumerate(args[:-1]):
                 if word == "cmd" and arg.lower() in ("/c", "/k", "//c", "//k"):
                     script = " ".join(args[index + 1:])  # cmd runs the rest of its line
                 elif arg == "<<<" or arg.lower() in SHELL_COMMAND_FLAGS or (
-                        nested == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
+                        nested_shell == "bash" and SHELL_COMMAND_CLUSTER.fullmatch(arg)):
                     script = args[index + 1]
                 else:
                     continue
-                reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                reason = nested(script, here, nested_shell)
                 if reason:
                     return reason
                 break
             else:
                 # A shell reading a pipe may run any heredoc of the command (`cat <<EOF | bash`).
                 for script in [body for _, body in bodies] if piped else scripts:
-                    reason = verdict(script, here, branch, config, depth + 1, simulated, nested)
+                    reason = nested(script, here, nested_shell)
                     if reason:
                         return reason
     return None
