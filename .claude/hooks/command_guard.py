@@ -68,7 +68,7 @@ CURL_SHORT_OPTIONS_WITH_VALUE = set("AbcCdDeEFHKmoPQrtTuUwxXyYz")
 SHELLS = {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd"}
 SHELL_COMMAND_FLAGS = {"-c", "-command"}
 SHELL_COMMAND_CLUSTER = re.compile(r"-[A-Za-z]*c[A-Za-z]*")  # bash -c, -lc, -ec, -euxc
-CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | set(POWERSHELL_LOCATION) | HTTP_CLIENTS | SHELLS
+CHECKED = {"git", "gh", "cd", "pushd", "popd", "set-location"} | HTTP_CLIENTS | SHELLS
 
 REASONS = {
     "merge": "Blocked: Claude merges only as `gh pr merge <number> --merge --match-head-commit <full 40-character "
@@ -313,6 +313,8 @@ def switched_branch(subcommand, args, where):
         # --track without a new name creates the branch named after the remote one: origin/main gives main,
         # even when a path of that name exists.
         return re.sub(r"^(?:refs/)?(?:remotes/)?[^/]+/", "", words[0])
+    if subcommand == "checkout" and ("-p" in args or "--patch" in args):
+        return None  # patch mode picks hunks into the work tree and stays on the branch
     if subcommand == "checkout" and len(words) == 1:
         if words[0] in ("HEAD", "@"):
             return None  # checks out the current branch again
@@ -340,11 +342,8 @@ def git_output(directory, *args):
 
 def checkout_of(directory):
     """The top folder of the checkout that holds `directory`, so a switch counts in all of its folders."""
-    existing = directory
-    while existing and not os.path.isdir(existing) and os.path.dirname(existing) != existing:
-        existing = os.path.dirname(existing)  # a folder an earlier command makes (mkdir t && git -C t ...)
     try:
-        result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=existing or None, capture_output=True,
+        result = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=directory or None, capture_output=True,
                                 text=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return directory
@@ -716,6 +715,13 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
 
     def move(where, target):
         key = checkout_of(where)
+        existing = where
+        while existing and not os.path.isdir(existing) and os.path.dirname(existing) != existing:
+            existing = os.path.dirname(existing)
+        if existing != where and git_output(existing, "rev-parse", "--show-toplevel"):
+            # A folder an earlier command makes (mkdir t, git init child) sits in this checkout or is a repository
+            # of its own: the guard cannot tell which, so the branch of the checkout around it becomes unknown.
+            move(existing, "")
         # A later switch in an && chain may fail: the branch each earlier one reached stays a candidate.
         earlier = before.setdefault(key, [])
         earlier += [name for name in simulated.get(key, [None]) if name not in earlier]

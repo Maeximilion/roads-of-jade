@@ -711,11 +711,13 @@ class CommandGuardTests(unittest.TestCase):
             git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
             subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True, capture_output=True)
             os.makedirs(os.path.join(repo, "src", "main"))
+            os.makedirs(os.path.join(repo, "sl"))
             Path(repo, "src", "main", "A.java").write_text("a", encoding="utf-8")
             Path(repo, "empty.lst").write_text("", encoding="utf-8")
             subprocess.run(git + ["add", "."], check=True, capture_output=True)
             subprocess.run(git + ["commit", "-q", "-m", "c"], check=True, capture_output=True)
             subprocess.run(git + ["update-ref", "refs/remotes/origin/main", "HEAD"], check=True, capture_output=True)
+            subprocess.run(git + ["branch", "src"], check=True, capture_output=True)
             subprocess.run(git + ["worktree", "add", "-q", "-b", "dev-claude/topic", other], check=True,
                            capture_output=True)
 
@@ -734,7 +736,14 @@ class CommandGuardTests(unittest.TestCase):
             # A local branch wins over a path of the same name; HEAD and @ stay on the branch.
             check("git checkout main && git push origin HEAD", "main", cwd=os.path.join(other, "src"))
             check("git -C src checkout main && git push origin HEAD", "main")
-            check("mkdir t && git -C t checkout main && git push origin HEAD", "main")
+            # A folder made earlier in the command may be its own repository: its switch leaves the branch unknown.
+            check("mkdir t && git -C t checkout main && git push origin HEAD", "unresolved")
+            check("git init -q child && git -C child switch -c dev-claude/x && git push origin HEAD", "unresolved",
+                  cwd=repo)
+            # Patch mode stays on the branch even when a local branch names the folder; a wrapper's option value
+            # is no command.
+            check("git checkout -p src && git push origin HEAD", "main", cwd=repo)
+            check("env -C sl git push origin HEAD", "main", cwd=repo)
             for command in ("git checkout HEAD && git push origin HEAD", "git checkout @ && git push origin HEAD"):
                 check(command, "main", cwd=repo)
             # PowerShell location aliases move like cd, pushd and popd.
