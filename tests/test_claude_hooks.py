@@ -751,6 +751,9 @@ class CommandGuardTests(unittest.TestCase):
             # Two folders make the change fail: the shell stays where it is.
             check(f"sl missing '{other}'; git push origin HEAD", "unresolved", cwd=repo, shell="powershell")
             check(f"cd missing '{other}'; git push origin HEAD", "unresolved", cwd=repo)
+            check(f"sl -Bogus '{other}'; git push origin HEAD", "unresolved", cwd=repo, shell="powershell")
+            check(f"Set-Location -Path '{repo}'; git push origin HEAD", "main", shell="powershell")
+            check(f"cd -P '{repo}' && git push origin HEAD", "main")
             # A nested switch may fail, so the branch before it stays a candidate; a substitution's switch runs at a
             # point the guard does not order.
             check("bash -c 'git switch dev-claude/none'; git push origin HEAD", "main", cwd=repo)

@@ -49,6 +49,9 @@ SWITCH_FLAGS = {"-q", "--quiet", "-f", "--force", "-m", "--merge", "--detach", "
                 "--ignore-other-worktrees", "--overwrite-ignore", "--no-overwrite-ignore", "--recurse-submodules",
                 "--no-recurse-submodules", "--discard-changes", "--overlay", "--no-overlay",
                 "--ignore-skip-worktree-bits", "-p", "--patch", "--ours", "--theirs", "-2", "-3", "-"}
+# Options of cd, pushd and Set-Location that change nothing about the folder; any other one may make the shell
+# refuse the change (`sl -Bogus C:\topic`) or move the stack.
+LOCATION_OPTIONS = {"-l", "-p", "--", "-path", "-literalpath", "-passthru"}
 # PowerShell aliases of the location cmdlets, read like cd, pushd and popd.
 POWERSHELL_LOCATION = {"sl": "set-location", "chdir": "set-location", "push-location": "pushd", "pop-location": "popd"}
 # popd with an empty stack and `cd -` lead to a directory the guard does not know; git cannot run there.
@@ -784,9 +787,9 @@ def verdict(command, cwd=None, branch=None, config=None, depth=0, simulated=None
             reason = nested(split, place(here, moved_to), shell)
             if reason:
                 return reason
-        if word in ("pushd", "popd") and any(arg[:1] in ("+", "-") and arg.lower() not in ("-path", "-literalpath")
-                                             for arg in args):
-            here = UNKNOWN_DIRECTORY  # stack options (pushd -n, popd +1, Push-Location -StackName) the guard does not follow
+        if word in ("cd", "pushd", "popd", "set-location") and any(
+                arg[:1] in ("+", "-") and arg.lower() not in LOCATION_OPTIONS and arg != "-" for arg in args):
+            here = UNKNOWN_DIRECTORY  # options the guard does not follow (pushd -n, popd +1, -StackName, sl -Bogus)
         elif word == "pushd" and not args:
             if shell == "powershell":
                 pushed.append(here)  # Push-Location alone saves the folder and stays
