@@ -2,6 +2,7 @@
 
 #include "Containers/Array.h"
 #include "Math/IntPoint.h"
+#include "Math/RandomStream.h"
 #include "UObject/NameTypes.h"
 
 namespace RoadsOfJade
@@ -66,24 +67,45 @@ struct FLootRow
     int64 EndUtcMs = 0;
 };
 
+// Per-spawn chances in per mille (owner decisions 18 and 19; the party base chance is a balance proposal).
+struct FSpawnRates
+{
+    int32 ChampionPermille = 84;
+    int32 GiantPermille = 15;
+    // Every ordinary spawn, for everyone.
+    int32 PartyBasePermille = 5;
+    // A spawn point that a group kill armed, until a party enemy appears there.
+    int32 PartyArmedPermille = 495;
+};
+
+struct FSpawnRoll
+{
+    EEncounterTier Tier = EEncounterTier::Normal;
+    // The party roll succeeded, even where the level turned it into a plain tier.
+    bool bPartyRolled = false;
+};
+
+// Rolls the tier of an ordinary spawn. A tier locked at the level falls back to the next lower one, as in
+// Silkroad Online: a Party Giant below 30 becomes a Giant, a Giant at 10 a Champion, a Champion below 10 a Normal.
+FSpawnRoll RollSpawnTier(int32 Level, bool bArmed, const FSpawnRates& Rates, FRandomStream& Random);
+
 struct FEncounterContent
 {
     TArray<FEnemyFamily> Families;
     TArray<FLootRow> Loot;
+    FSpawnRates Rates;
 
     const FEnemyFamily* FindFamily(FName Id) const;
 };
 
 const FEncounterContent& GetChinaEncounterContent();
 
+// An ordinary zone rolls each spawn's tier; a Unique zone always spawns its Unique.
 struct FSpawnZone
 {
     FName Family;
     int32 Level = 1;
-    EEncounterTier Tier = EEncounterTier::Normal;
-    // A spawn may take this tier instead, for example a Champion in place of a Normal enemy.
-    EEncounterTier UpgradeTier = EEncounterTier::Normal;
-    int32 UpgradePermille = 0;
+    bool bUnique = false;
     TArray<FIntPoint> Candidates;
     int32 MaxActive = 1;
 };

@@ -18,6 +18,26 @@ const FEncounterTierRules& GetTierRules(const EEncounterTier Tier)
     return Rules[static_cast<uint8>(Tier)];
 }
 
+FSpawnRoll RollSpawnTier(const int32 Level, const bool bArmed, const FSpawnRates& Rates, FRandomStream& Random)
+{
+    const auto Unlocked = [Level](const EEncounterTier Tier) { return Level >= GetTierRules(Tier).UnlockLevel; };
+    FSpawnRoll Roll;
+    Roll.bPartyRolled = Random.RandRange(0, 999) < (bArmed ? Rates.PartyArmedPermille : Rates.PartyBasePermille);
+    const int32 RankRoll = Random.RandRange(0, 999);
+    EEncounterTier Plain = RankRoll < Rates.GiantPermille ? EEncounterTier::Giant
+        : RankRoll < Rates.GiantPermille + Rates.ChampionPermille ? EEncounterTier::Champion
+        : EEncounterTier::Normal;
+    while (Plain != EEncounterTier::Normal && !Unlocked(Plain))
+    {
+        Plain = Plain == EEncounterTier::Giant ? EEncounterTier::Champion : EEncounterTier::Normal;
+    }
+    const EEncounterTier Party = Plain == EEncounterTier::Giant ? EEncounterTier::PartyGiant
+        : Plain == EEncounterTier::Champion ? EEncounterTier::PartyChampion
+        : EEncounterTier::Party;
+    Roll.Tier = Roll.bPartyRolled && Unlocked(Party) ? Party : Plain;
+    return Roll;
+}
+
 const FEnemyFamily* FEncounterContent::FindFamily(const FName Id) const
 {
     return Families.FindByPredicate([Id](const FEnemyFamily& Family) { return Family.Id == Id; });

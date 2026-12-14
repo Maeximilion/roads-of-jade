@@ -82,7 +82,7 @@ $expected = @(
     'ChinaCombat.Allocation', 'ChinaCombat.ArmorTrial', 'ChinaCombat.BuffLifecycle',
     'ChinaCombat.JobsAndArmor', 'ChinaCombat.SoloWeaponChoices',
     'Combat.BaseFight', 'Combat.CastAndInterruption', 'Combat.RejectedCommands',
-    'Combat.TargetSelection', 'Encounter.EventLoot', 'Encounter.GroupLoot', 'Encounter.PlayerHealth',
+    'Combat.TargetSelection', 'Encounter.EventLoot', 'Encounter.HateAndClaims', 'Encounter.PlayerHealth',
     'Encounter.SoloLifecycle', 'Encounter.TierData', 'ZoneCommands.StateTransitions'
 ) | ForEach-Object { "RoadsOfJade.$_" }
 if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
