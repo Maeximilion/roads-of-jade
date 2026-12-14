@@ -1,6 +1,7 @@
 #include "RegionTravel.h"
 
 #include "Math/UnrealMathUtility.h"
+#include "Math/Vector.h"
 
 namespace RoadsOfJade
 {
@@ -289,7 +290,8 @@ ETravelResult FRegionTravel::ChangeZone(const int32 PlayerId, const FName Portal
     {
         return ETravelResult::WrongZone;
     }
-    if (HorizontalDistance(Player->PositionCm, Portal->ExitCm) > Portal->ExitRadiusCm)
+    // The exit area is a sphere: a player above or below it has not reached it.
+    if (FVector(Player->PositionCm - Portal->ExitCm).Size() > Portal->ExitRadiusCm)
     {
         return ETravelResult::NotAtExit;
     }

@@ -127,6 +127,8 @@ bool FRegionZoneChangeTest::RunTest(const FString& Parameters)
     FRegionTravel Other(Map);
     const int32 Hauler = Other.AddPlayer(Huayin, { -8000, 0, 100 }, 0);
     Same(*this, TEXT("Away from the exit area"), Other.ChangeZone(Hauler, West, 0), ETravelResult::NotAtExit);
+    const int32 Above = Other.AddPlayer(Huayin, { -9500, 0, 1000 }, 0);
+    Same(*this, TEXT("Above the exit is not at the exit"), Other.ChangeZone(Above, West, 0), ETravelResult::NotAtExit);
     for (int32 Step = 1; Step <= 3; ++Step)
     {
         Other.Move(Hauler, { -8000 - Step * 500, 100, 100 }, 500, Step * 1000);
