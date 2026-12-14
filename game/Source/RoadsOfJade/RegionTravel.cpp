@@ -244,8 +244,10 @@ ETravelResult FRegionTravel::Move(const int32 TravelerId, const FIntVector& Posi
     Traveler->LastMoveMs = NowMs;
     // Every sample along the step must be walkable, so a step cannot cross a gap.
     bool bPathOnGround = Map.IsValidGround(Traveler->Zone, PositionCm);
-    // Rounded up, so no two checks lie farther apart than the sample spacing.
-    const int32 Samples = FMath::Max(1, FMath::CeilToInt32(Distance / FMath::Max(1, Rules.PathSampleCm)));
+    // Over the full 3D length and rounded up, so no two checks lie farther apart than the sample spacing,
+    // also when a step drops between stacked ground.
+    const double PathLength = FVector(PositionCm - Traveler->PositionCm).Size();
+    const int32 Samples = FMath::Max(1, FMath::CeilToInt32(PathLength / FMath::Max(1, Rules.PathSampleCm)));
     for (int32 Index = 1; bPathOnGround && Index < Samples; ++Index)
     {
         const double T = static_cast<double>(Index) / Samples;
@@ -301,7 +303,7 @@ ETravelResult FRegionTravel::ChangeZone(const int32 PlayerId, const FName Portal
     }
     FTraveler* Caravan = FindMutable(Player->CaravanId);
     const bool bCaravanNear = Caravan && Caravan->Zone == Player->Zone
-        && HorizontalDistance(Caravan->PositionCm, Player->PositionCm) <= Rules.CaravanReachCm;
+        && FVector(Caravan->PositionCm - Player->PositionCm).Size() <= Rules.CaravanReachCm;
     if (Caravan && !bCaravanNear)
     {
         // A loaded caravan must come along; an empty one left behind (after a return scroll) stays where it is.

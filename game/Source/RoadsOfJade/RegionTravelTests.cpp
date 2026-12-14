@@ -129,6 +129,11 @@ bool FRegionZoneChangeTest::RunTest(const FString& Parameters)
     Same(*this, TEXT("Away from the exit area"), Other.ChangeZone(Hauler, West, 0), ETravelResult::NotAtExit);
     const int32 Above = Other.AddPlayer(Huayin, { -9500, 0, 1000 }, 0);
     Same(*this, TEXT("Above the exit is not at the exit"), Other.ChangeZone(Above, West, 0), ETravelResult::NotAtExit);
+    FRegionTravel High(Map);
+    const int32 Low = High.AddPlayer(Huayin, { -9500, 0, 100 }, 0);
+    High.AddCaravan(Low, { -9500, 2999, 1000 }, true, 0);
+    Same(*this, TEXT("A loaded caravan 30 m away on the level and 9 m higher is too far"), High.ChangeZone(Low, West, 0),
+        ETravelResult::CaravanTooFar);
     for (int32 Step = 1; Step <= 3; ++Step)
     {
         Other.Move(Hauler, { -8000 - Step * 500, 100, 100 }, 500, Step * 1000);
@@ -177,6 +182,13 @@ bool FRegionRescueTest::RunTest(const FString& Parameters)
     FRegionTravel Short(Narrow);
     const int32 Hopper = Short.AddPlayer(Huayin, { -75, 0, 100 }, 0);
     Same(*this, TEXT("A step of 150 cm checks its middle too"), Short.Move(Hopper, { 75, 0, 100 }, 500, 1000), ETravelResult::Rescued);
+    FTravelMap Stacked = Map;
+    Stacked.Zones[0].Ground = { { { -1000, -1000 }, { 1000, 1000 }, 0, 100 }, { { -1000, -1000 }, { 1000, 1000 }, 900, 1000 } };
+    FRegionTravel Drop(Stacked);
+    const int32 Faller = Drop.AddPlayer(Huayin, { 0, 0, 900 }, 0);
+    Same(*this, TEXT("A drop between stacked ground checks the air in between"), Drop.Move(Faller, { 0, 0, 100 }, 500, 1000),
+        ETravelResult::Rescued);
+    TestEqual(TEXT("Still on the upper level"), Drop.Find(Faller)->PositionCm, FIntVector(0, 0, 900));
     return true;
 }
 
