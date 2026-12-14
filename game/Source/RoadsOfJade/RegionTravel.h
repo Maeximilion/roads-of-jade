@@ -176,6 +176,28 @@ private:
     int64 NowMs = 0;
 };
 
+// Pack animal speed (owner decision 35): the build sets the base as in Silkroad Online, load slows it, each tier
+// adds a little; never faster than a running character. Percent of a running character; balance proposals.
+enum class ECaravanBuild : uint8
+{
+    // A horse-like animal: fast, carries less.
+    Fast,
+    // A camel-like animal: slow, carries more.
+    Heavy,
+};
+
+struct FCaravanSpeedRules
+{
+    int32 FastPercent = 96;
+    int32 HeavyPercent = 72;
+    int32 FullLoadSlowdownPercent = 20;
+    int32 TierBonusPercent = 4;
+};
+
+// LoadPermille is the share of the animal's capacity in use, 0 to 1000; tiers count from 1.
+int32 GetCaravanSpeedPercent(ECaravanBuild Build, int32 LoadPermille, int32 Tier,
+    const FCaravanSpeedRules& Rules = FCaravanSpeedRules());
+
 // Length of a route in centimetres and its travel time at a base speed, with the road bonus on road points.
 struct FRouteMeasure
 {

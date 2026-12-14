@@ -10,6 +10,7 @@
 | Zone change | Only at a portal's defined exit area, never within 15 s of combat, which would let a loading screen end a fight. A loaded caravan must be in the same zone within 30 m and not in combat or defeated; owner and caravan then arrive together at the defined entry point of the next zone, with ownership and load unchanged. An empty caravan within reach comes along; an empty caravan left elsewhere, for example after a return scroll, does not hold its owner back. |
 | Ground rescue | A reported position below or above the walkable ground, outside it or in an unknown zone, or a step whose path crosses ground that is not walkable (checked every metre), puts the traveller back on the last valid ground position, at once and without cost. Nothing is gained: no distance, no escape from combat, no cargo moved ahead. A login at an invalid stored position does the same. A start off the ground is refused. |
 | Return scroll | As in Silkroad Online: a scroll returns the player to the recall town after 30 s, during which the player stands still; moving and zone changes are refused, damage does not stop the cast, death does. The scroll is spent at the start, also when cancelled. It is refused within 15 s of combat and with a loaded caravan, which would carry cargo ahead; an empty caravan stays where it is. |
+| Pack animal speed | `GetCaravanSpeedPercent` gives a pack animal's speed in percent of a running character (decision 35): 96% for a fast build and 72% for a heavy one, up to 20% slower at full load, 4% faster per tier, never above 100%. The server passes the result as the caravan's base speed to the move check. |
 | Route measurement | `MeasureRoute` returns a route's horizontal length and its travel time at a base speed with the road bonus on road segments. The scale test compares main road and detour gate to gate with it once the map exists. |
 
 Combat state, deaths, scroll counts and the recall town come from other server systems (`MarkCombat`, `SetDefeated`, `SetReturnScrolls`, `SetRecallTown`). Cargo itself belongs to [MMO-G05-02](https://github.com/Maeximilion/roads-of-jade/issues/37); here a caravan is a pack animal owned by a player and either loaded or empty.
@@ -17,7 +18,6 @@ Combat state, deaths, scroll counts and the recall town come from other server s
 ## Not yet
 
 - The walkable 3D map, its modules and the measured gate-to-gate times with a walking character and a loaded camel (the rest of #26).
-- The pack animal's own speed when loaded; it waits for the owner's decision.
 - Wiring these rules into the dedicated server's movement and the combat encounter.
 
 ## Reproduce the checks
