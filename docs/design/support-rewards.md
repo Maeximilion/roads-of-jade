@@ -1,6 +1,6 @@
 # Support rewards
 
-Status: design, 2026-12-14. Owner decisions 26 to 31 in [content research](../content-research.md) are settled; the rest is a proposal. Nothing here is built yet: it needs the support line, the group system ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) and the power limits ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
+Status: design, 2026-12-14. Owner decisions 26 to 31, 36 to 39 and 41 in [content research](../content-research.md) are settled; the rest is a proposal. Nothing here is built yet: it needs the support line, the group system ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) and the power limits ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
 
 ## Why
 
@@ -15,17 +15,19 @@ Three independent designs (a bonus pool, support as hate, a merit ledger) were e
 3. **Two hate ledgers.** Aggro hate picks the enemy's target: damage times 1.15, taunts, and credited support times 0.5, split across the enemies engaged with the helped player. Support enters the seats only through the hate comparison, never through the third-attacker distance rule, and never sets the first-attacker claim. Reward hate feeds the experience split (decision 25): own damage, own taunts and credited support times 0.5 times the commitment factor.
 4. **Strangers** (decision 26). Toward a player outside the helper's group, the helper's reward share is at most 25% of the helped player's share and never takes the claim. Inside a group the group's sharing applies.
 5. **Support pool** (decision 27). Each kill creates an extra 20% of its experience for committed supporters, split by credited points over at least 10% of the enemy's maximum health; at least 1% is needed for any share. Help up to 60 s after the kill (180 s for a revive) counts at the same rate. The pool is decided once, after the last window, with one idempotent grant per supporter.
-6. **Commitment** (decision 28). The factor is 0 up to one third and full from two thirds of the possible support ranks, linear between, held at its lowest during each enemy life. Changing masteries is locked in combat and in the post-kill window.
-7. **Guards.** No pool share for an enemy more than 10 levels above the supporter; the pool base is capped at the same tier at the supporter's level plus 5. Ring credit needs a manual command from the caster in the last 10 s. Pool experience per supporter has an hourly cap. A 10 s lockout after player damage makes healing in PvP earn nothing. Caravan guards, escorts and carts fill no wound pile. Party spawn arming counts only damage.
+6. **Commitment** (decision 28). The factor is 0 up to one third and full from two thirds of the possible support ranks, linear between, held at its lowest during each enemy life. Changing masteries is locked in combat and in the post-kill window; outside them a reset follows decision 38.
+7. **Guards.** No pool share for an enemy more than 10 levels above the supporter; the pool base is capped at the same tier at the supporter's level plus 5. Ring credit needs a manual command from the caster in the last 10 s. Pool experience per supporter has an hourly cap. A 10 s lockout after player damage keeps healing in PvP out of the wound piles and the pool; it earns the separate capped reward of decision 36 instead. Caravan guards, escorts and carts fill no wound pile. Party spawn arming counts only damage.
 8. **Recognition.** Lifetime credited support unlocks account-bound titles and later cosmetics; never combat power, never sold.
+
+## Decided by the owner on 2026-12-15
+
+- **Where the support line sits:** decisions 29 to 31. Each line is capped at the character level, lines combine freely, and the support line is a mastery line like the others; full commitment means two thirds of its own maximum.
+- **PvP healing** (decision 36): a separate capped reward, paid as job experience. The recommendation was no reward.
+- **Revives after a wipe where the enemy survived** (decision 37): not paid.
+- **Mastery changes outside combat** (decisions 38 and 39): as in Silkroad Online, only at a town NPC, level by level, for coins and a gathered item, with a part of the skill points returned and no cooldown; the shop sells a reset item with a full refund.
+- **Unique eligibility** (decision 41): credited help or damage of at least 1% of the Unique's maximum health, built with [#54](https://github.com/Maeximilion/roads-of-jade/issues/54). Today a single support report makes a player eligible for a Unique's full personal loot and experience.
 
 ## Open for the owner
 
-- **Where the support line sits:** settled by decisions 29 to 31. Each line is capped at the character level, lines combine freely, and the support line is a mastery line like the others; full commitment means two thirds of its own maximum.
-- PvP healing: no support reward (recommended; caravan protection pays through the Hunter's escort work, #38 and #39) or a separate capped reward.
-- Revives after a wipe where the enemy survived: not paid (recommended) or a capped grant per death.
-- Mastery changes outside combat: only in a city with a cooldown (recommended) or freely.
-
-## Found and to fix when Unique rewards are built
-
-A single support report makes a player eligible for a Unique's full personal loot and experience today. The proposed fix is a minimum of 1% of the Unique's maximum health in credited help or damage, with the #54 work.
+- PvP healing: the cap, whose job experience it pays and the guard against two players healing each other's staged damage.
+- Mastery resets: the coin cost, the gathered item and the returned share of skill points; the shop item's price and whether it also replaces the coin cost and the gathered item ([MMO-G07-01](https://github.com/Maeximilion/roads-of-jade/issues/50)).
