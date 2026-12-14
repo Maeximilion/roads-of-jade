@@ -17,6 +17,17 @@ Recorded from the owner's answers in chat on 2026-12-10. Everything else in this
 7. **Quality bar:** the game is not and will not become generic generated content; bugs and map glitches are prevented; a stuck character can return to a nearby safe point; sound design is held to the highest bar (recorded as hard rule 7 in `CLAUDE.md`).
 8. **Working mode:** one topic at a time. The next topics in order are estates, housing, fortresses, then quality and unstuck. No pop-up questions until the owner asks for them again. From the evening of 2026-12-10 the owner answers closed questions again.
 
+Recorded from the owner's answers in chat on 2026-12-14, on the open questions of the [China encounter tiers](china-encounter-tiers.md):
+
+9. **Level model (F26: A).** China levels regularly to 60, then much more slowly up to the absolute China cap of 80. Europe raises the cap to 100; 110 and 120 are planned for later content. The order of Africa and Rus stays open. `docs/game.md` and `docs/roadmap.md` follow Issue #50 (MMO-G07-01).
+10. **Group size: up to five players** (Issue #142). Group encounters are tuned for four; a fifth member is allowed.
+11. **Personal loot.** Every eligible participant gets their own loot and experience. A drop that its owner does not pick up (for example coins) becomes free for any player after a short time, as in Silkroad Online.
+12. **Enemy scaling follows Silkroad Online** as a mechanic reference: a Champion is larger than a Normal enemy and a Giant larger than a Champion, and health and damage scale by tier as there (target values in the [China encounter tiers](china-encounter-tiers.md)). These are targets: the combat kit is extended with player health by level and with healing potions and regeneration so that they are playable, and the paper fights are recomputed then. Names, art and areas of that game are not copied.
+13. **Tier unlock levels as in Silkroad Online:** Champion from 10, Giant from 11, Party from 10, Party Champion from 20, Party Giant from 30, so new players meet only Normal enemies and the entry Unique. This also applies to raider groups.
+14. **Raiders use the Normal and Champion tiers.** The higher a caravan's cargo value, the more raiders appear and the higher the chance of Party and Party Champion raiders, as Silkroad Online scaled its thieves with trade value, within the unlock levels of decision 13.
+15. **Ershu:** respawn 3 to 6 hours after its defeat, as Silkroad Online's uniques. Keepsake: both a rare direct cosmetic drop and fragments as bad-luck protection (Issue #100).
+16. **Event loot rows join MMO-G03-04 now** (route A of F18): loot rows with an event condition, a UTC window and an idempotency key, tested at the window edges, as an added acceptance criterion in Issue #25.
+
 ## 0. Summary
 
 Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].
@@ -52,7 +63,7 @@ Top recommendations:
 - Law: gambling, youth protection (USK/PEGI), EU consumer law (section 7).
 - Provenance: assets must be original or have documented rights (docs/provenance).
 - Tech: game/RoadsOfJade.uproject sets "DisableEnginePluginsByDefault": true and enables only OnlineSubsystemUtils. docs/zone-network-probe.md fixes UE 5.8.4.
-- Open facts, all "information not found": setting epoch (Issue #68 (MMO-G09-05) names a Tang-leaning draft); target age rating; operator company and platform; live-ops capacity in hours per year; which level model applies. docs/game.md (60/80/100/120) conflicts with Issue #50 (MMO-G07-01) and Issue #68 (MMO-G09-05) (China 80, Europe 100, then 110/120) (F26). The "2,080 h to 80" target in Issue #52 (MMO-G07-03) belongs to the newer model.
+- Open facts, all "information not found": setting epoch (Issue #68 (MMO-G09-05) names a Tang-leaning draft); target age rating; operator company and platform; live-ops capacity in hours per year; the level model is answered (F26, owner decision 9: China 80, Europe 100, then 110/120, matching the "2,080 h to 80" target in Issue #52 (MMO-G07-03)).
 
 ### (c) Design principles
 
@@ -679,7 +690,7 @@ F1 to F27 are fixed identifiers referenced throughout. Sorted by deadline; [E] m
 11. **F3 - Paid random items?** A: never [E]. B: only draws from earned currency with odds and pity counter (allowed in addition to A [E]). C: paid gacha after lawyer review. Deadline: before G07.
 12. **F14 - Gold swap?** A: none before G09 data [E]. B: gold to premium only, with fee and cap. C: both directions. Deadline: before G07.
 13. **F15 - Thief tasks against real players?** A: same value as NPC targets and capped per victim [E]. B: NPC targets only. C: uncapped. Deadline: before G07.
-14. **F26 - Which level model applies?** A: align documents to Issue #50 (MMO-G07-01) and Issue #68 (MMO-G09-05) (China 80, Europe 100, then 110/120); per Issue #50 the public documents are outdated [E]. B: docs/game.md holds (60/80/100/120). C: another model. Deadline: before G07 (reward tuning).
+14. **F26 - Which level model applies?** A: align documents to Issue #50 (MMO-G07-01) and Issue #68 (MMO-G09-05) (China 80, Europe 100, then 110/120); per Issue #50 the public documents are outdated [E]. B: docs/game.md holds (60/80/100/120). C: another model. Deadline: before G07 (reward tuning). **Answered 2026-12-14: A** (owner decision 9).
 15. **F19 - Micro-event in G08 playtest?** A: yes, a one-week harvest market in Huayin without money [E]. B: framework test only. C: no. Deadline: before G08.
 16. **F5 - Western holidays?** A: only as in-world counterparts and customs of foreign merchants; Christmas is called Midwinter Market in game [E]. B: with original names as events outside the game world. C: omit. Deadline: after G08.
 17. **F6 - Which three flagships?** A: Spring Festival, Harvest Moon, Midwinter in full build; year 1 only Harvest Moon [E]. B: other selection (please name). C: only one at first. Deadline: after G08.
