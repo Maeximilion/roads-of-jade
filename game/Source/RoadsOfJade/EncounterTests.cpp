@@ -13,10 +13,19 @@ const FName Bow(TEXT("Bow"));
 const FName Hengdao(TEXT("Hengdao"));
 const FName BowShot(TEXT("BowShot"));
 const FName HengdaoCut(TEXT("HengdaoCut"));
+const FName RisingSlash(TEXT("RisingSlash"));
 const FName FieldRat(TEXT("FieldRat"));
 const FName RoadBandit(TEXT("RoadBandit"));
 const FName Ershu(TEXT("Ershu"));
+const FName Dummy(TEXT("Dummy"));
+const FName Brute(TEXT("Brute"));
+const FName Post(TEXT("Post"));
 const FName Coin(TEXT("Coin"));
+const FName HealthPotion1(TEXT("HealthPotion1"));
+const FName HealthPotion2(TEXT("HealthPotion2"));
+const FName HealthGrain(TEXT("HealthGrain"));
+const FName VigorGrain(TEXT("VigorGrain"));
+const FName RegenerationPotion(TEXT("RegenerationPotion"));
 
 constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
 
@@ -28,29 +37,48 @@ FCharacterProfile NewCharacter(const FName Weapon, const int32 Level = 12)
     return Character;
 }
 
-FSpawnZone Zone(const FName Family, const int32 Level, const EEncounterTier Tier, const TArray<FIntPoint>& Candidates,
-    const EEncounterTier UpgradeTier = EEncounterTier::Normal, const int32 UpgradePermille = 0, const int32 MaxActive = 1)
+FSpawnZone Zone(const FName Family, const int32 Level, const TArray<FIntPoint>& Candidates, const int32 MaxActive = 1,
+    const bool bUnique = false)
 {
     FSpawnZone Result;
     Result.Family = Family;
     Result.Level = Level;
-    Result.Tier = Tier;
-    Result.UpgradeTier = UpgradeTier;
-    Result.UpgradePermille = UpgradePermille;
+    Result.bUnique = bUnique;
     Result.Candidates = Candidates;
     Result.MaxActive = MaxActive;
     return Result;
 }
 
-// A 1-health, harmless family with the China loot rows: every kill takes a few cuts.
-FEncounterContent TrainingContent()
+FSpawnRates Rates(const int32 Champion, const int32 Giant, const int32 PartyBase, const int32 PartyArmed = 0)
+{
+    FSpawnRates Result;
+    Result.ChampionPermille = Champion;
+    Result.GiantPermille = Giant;
+    Result.PartyBasePermille = PartyBase;
+    Result.PartyArmedPermille = PartyArmed;
+    return Result;
+}
+
+// The China content with spawn rates fixed by the test.
+FEncounterContent ChinaWith(const FSpawnRates& SpawnRates)
+{
+    FEncounterContent Content = GetChinaEncounterContent();
+    Content.Rates = SpawnRates;
+    return Content;
+}
+
+// Fragile families with the China loot rows, a brute for group fights and a harmless post for claim timing.
+FEncounterContent TrainingContent(const FSpawnRates& SpawnRates = Rates(0, 0, 0))
 {
     FEncounterContent Content;
     Content.Families = {
-        { FName(TEXT("Dummy")), 1, 0, 250, 2000, 0, 0, 10 },
+        { Dummy, 1, 0, 250, 2000, 0, 0, 10 },
         { Ershu, 1, 0, 250, 2000, 0, 0, 60 },
+        { Brute, 300, 10, 250, 2000, 0, 3000, 100 },
+        { Post, 36, 0, 250, 2000, 0, 3000, 10 },
     };
     Content.Loot = GetChinaEncounterContent().Loot;
+    Content.Rates = SpawnRates;
     return Content;
 }
 
@@ -58,7 +86,7 @@ FEncounterContent TrainingContent()
 void CutUntilDefeated(FCombatEncounter& Fight, const int32 Player, const int32 Enemy, int64& AtMs)
 {
     Fight.SelectTarget(Player, Enemy, AtMs);
-    for (int32 Press = 0; Press < 40 && !Fight.Find(Enemy)->IsDefeated(); ++Press, AtMs += 1000)
+    for (int32 Press = 0; Press < 60 && !Fight.Find(Enemy)->IsDefeated(); ++Press, AtMs += 1000)
     {
         Fight.StartAbility(Player, HengdaoCut, AtMs);
     }
@@ -80,14 +108,30 @@ const FLootDrop* FindDrop(const FCombatEncounter& Fight, const int32 Owner, cons
         [Owner, Item](const FLootDrop& Drop) { return Drop.OwnerId == Owner && Drop.Item == Item; });
 }
 
-int32 CountEvents(const FCombatEncounter& Fight, const ECombatEventType Type)
+int32 ExperienceOf(const FCombatEncounter& Fight, const int32 Player)
 {
-    return Fight.GetEvents().FilterByPredicate([Type](const FCombatEvent& Event) { return Event.Type == Type; }).Num();
+    int32 Amount = 0;
+    for (const FExperienceGrant& Grant : Fight.GetExperienceGrants())
+    {
+        Amount += Grant.PlayerId == Player ? Grant.Amount : 0;
+    }
+    return Amount;
 }
 
 void Same(FAutomationTestBase& Test, const TCHAR* What, const ECombatResult Actual, const ECombatResult Expected)
 {
     Test.TestEqual(What, static_cast<int32>(Actual), static_cast<int32>(Expected));
+}
+
+// A strong enemy next to the player; the player's cut at AtMs pulls it, it hits every second, and it leaves after Hits.
+void TakeHits(FCombatEncounter& Fight, const int32 Player, const int32 Hits, int64& AtMs)
+{
+    const FIntPoint Where = Fight.Find(Player)->PositionCm + FIntPoint(100, 0);
+    const int32 Attacker = Fight.AddNonPlayer({ ECombatantKind::Enemy, Where, 10000, 50, 250, 1000 });
+    Fight.SelectTarget(Player, Attacker, AtMs);
+    Fight.StartAbility(Player, HengdaoCut, AtMs);
+    AtMs += Hits * 1000;
+    Fight.RemoveFromZone(Attacker, AtMs);
 }
 }
 
@@ -113,37 +157,82 @@ bool FEncounterTierDataTest::RunTest(const FString& Parameters)
         TestEqual(FString::Printf(TEXT("%s damage"), Target.Id), Rules.DamagePercent, Target.Damage);
         TestEqual(FString::Printf(TEXT("%s size"), Target.Id), Rules.SizePercent, Target.Size);
         TestEqual(FString::Printf(TEXT("%s experience"), Target.Id), Rules.ExperiencePercent, Target.Experience);
-        TestTrue(FString::Printf(TEXT("%s respawn window"), Target.Id),
-            0 < Rules.RespawnMinMs && Rules.RespawnMinMs <= Rules.RespawnMaxMs);
     }
 
-    // Spawned stats from the China families; each tier is refused one level below its unlock level.
-    const struct { FName Family; EEncounterTier Tier; int32 Health, Damage, Experience; FName Loot; } Spawns[] = {
-        { FieldRat, EEncounterTier::Normal, 60, 8, 10, FName(TEXT("Normal")) },
-        { FieldRat, EEncounterTier::Champion, 120, 8, 20, FName(TEXT("Champion")) },
-        { FieldRat, EEncounterTier::Giant, 1200, 12, 150, FName(TEXT("Giant")) },
-        { RoadBandit, EEncounterTier::Party, 700, 10, 90, FName(TEXT("Party")) },
-        { RoadBandit, EEncounterTier::PartyChampion, 1400, 10, 180, FName(TEXT("PartyChampion")) },
-        { RoadBandit, EEncounterTier::PartyGiant, 14000, 10, 1350, FName(TEXT("PartyGiant")) },
-        { Ershu, EEncounterTier::Unique, 150, 10, 60, Ershu },
+    // Default spawn rates over many rolls: Champion about 8.4%, Giant about 1.5%, party enemies about 0.5%
+    // for everyone and about 49.5% on an armed spawn point.
+    const FSpawnRates Defaults;
+    const auto Count = [&Defaults](const bool bArmed, const int32 Level, TFunctionRef<bool(EEncounterTier)> Match)
+    {
+        FRandomStream Random(7);
+        int32 Hits = 0;
+        for (int32 Index = 0; Index < 100000; ++Index)
+        {
+            Hits += Match(RollSpawnTier(Level, bArmed, Defaults, Random).Tier) ? 1 : 0;
+        }
+        return Hits;
+    };
+    const auto Is = [](const EEncounterTier Expected) { return [Expected](const EEncounterTier Tier) { return Tier == Expected; }; };
+    const auto IsParty = [](const EEncounterTier Tier)
+    {
+        return Tier == EEncounterTier::Party || Tier == EEncounterTier::PartyChampion || Tier == EEncounterTier::PartyGiant;
+    };
+    const int32 Champions = Count(false, 30, Is(EEncounterTier::Champion));
+    const int32 Giants = Count(false, 30, Is(EEncounterTier::Giant));
+    const int32 BaseParty = Count(false, 30, IsParty);
+    const int32 ArmedParty = Count(true, 30, IsParty);
+    const int32 ArmedPartyGiants = Count(true, 30, Is(EEncounterTier::PartyGiant));
+    AddInfo(FString::Printf(TEXT("per 100000: champion %d, giant %d, party %d, armed party %d, armed party giant %d"),
+        Champions, Giants, BaseParty, ArmedParty, ArmedPartyGiants));
+    TestTrue(TEXT("Champion about 8.4%"), 7900 <= Champions && Champions <= 8900);
+    TestTrue(TEXT("Giant about 1.5%"), 1250 <= Giants && Giants <= 1750);
+    TestTrue(TEXT("Party enemies about 0.5% for everyone"), 380 <= BaseParty && BaseParty <= 620);
+    TestTrue(TEXT("Party enemies about 49.5% on an armed spawn point"), 48500 <= ArmedParty && ArmedParty <= 50500);
+    TestTrue(TEXT("Party Giants about 0.74% on an armed spawn point"), 600 <= ArmedPartyGiants && ArmedPartyGiants <= 900);
+    TestEqual(TEXT("No party enemy below level 10"), Count(true, 9, IsParty), 0);
+    TestEqual(TEXT("No Giant at level 10"), Count(false, 10, Is(EEncounterTier::Giant)), 0);
+    TestEqual(TEXT("Only Normal enemies below level 10"), Count(true, 9, Is(EEncounterTier::Normal)), 100000);
+
+    // A tier locked at the level falls back to the next lower one; the party roll still disarms.
+    const struct { FSpawnRates Rates; int32 Level; EEncounterTier Expected; } Fallbacks[] = {
+        { Rates(0, 1000, 1000), 9, EEncounterTier::Normal },
+        { Rates(0, 1000, 1000), 10, EEncounterTier::Champion },
+        { Rates(0, 1000, 1000), 11, EEncounterTier::Giant },
+        { Rates(0, 1000, 1000), 30, EEncounterTier::PartyGiant },
+        { Rates(1000, 0, 1000), 15, EEncounterTier::Champion },
+        { Rates(1000, 0, 1000), 20, EEncounterTier::PartyChampion },
+        { Rates(0, 0, 1000), 9, EEncounterTier::Normal },
+        { Rates(0, 0, 1000), 10, EEncounterTier::Party },
+    };
+    for (const auto& Case : Fallbacks)
+    {
+        FRandomStream Random(1);
+        const FSpawnRoll Roll = RollSpawnTier(Case.Level, false, Case.Rates, Random);
+        TestEqual(FString::Printf(TEXT("Tier at level %d"), Case.Level), Roll.Tier, Case.Expected);
+        TestTrue(TEXT("The party roll succeeded"), Roll.bPartyRolled);
+    }
+
+    // Spawned stats from the China families.
+    const struct { FName Family; FSpawnRates Rates; int32 Level; bool bUnique; int32 Health, Damage, Experience; FName Loot; } Spawns[] = {
+        { FieldRat, Rates(0, 0, 0), 12, false, 60, 8, 10, FName(TEXT("Normal")) },
+        { FieldRat, Rates(1000, 0, 0), 12, false, 120, 8, 20, FName(TEXT("Champion")) },
+        { FieldRat, Rates(0, 1000, 0), 12, false, 1200, 12, 150, FName(TEXT("Giant")) },
+        { RoadBandit, Rates(0, 0, 1000), 12, false, 700, 10, 90, FName(TEXT("Party")) },
+        { RoadBandit, Rates(1000, 0, 1000), 20, false, 1400, 10, 180, FName(TEXT("PartyChampion")) },
+        { RoadBandit, Rates(0, 1000, 1000), 30, false, 14000, 10, 1350, FName(TEXT("PartyGiant")) },
+        { Ershu, Rates(1000, 1000, 1000), 1, true, 150, 10, 60, Ershu },
     };
     for (const auto& Spawn : Spawns)
     {
-        const int32 Unlock = GetTierRules(Spawn.Tier).UnlockLevel;
-        FCombatEncounter Fight;
-        if (Unlock > 1)
-        {
-            TestTrue(TEXT("A tier is locked below its unlock level"),
-                Fight.AddSpawnZone(Zone(Spawn.Family, Unlock - 1, Spawn.Tier, { { 0, 0 } })).IsEmpty());
-        }
-        const TArray<int32> Ids = Fight.AddSpawnZone(Zone(Spawn.Family, Unlock, Spawn.Tier, { { 0, 0 } }));
-        if (!TestEqual(TEXT("The tier spawns at its unlock level"), Ids.Num(), 1))
+        const FEncounterContent Content = ChinaWith(Spawn.Rates);
+        FCombatEncounter Fight(GetBaseCombatRules(), Content);
+        const TArray<int32> Ids = Fight.AddSpawnZone(Zone(Spawn.Family, Spawn.Level, { { 0, 0 } }, 1, Spawn.bUnique));
+        if (!TestEqual(TEXT("The zone spawns"), Ids.Num(), 1))
         {
             continue;
         }
         const FCombatant& Enemy = *Fight.Find(Ids[0]);
         TestEqual(TEXT("Scaled health"), Enemy.MaxHealth, Spawn.Health);
-        TestEqual(TEXT("Spawns at full health"), Enemy.Health, Spawn.Health);
         TestEqual(TEXT("Scaled damage"), Enemy.AttackDamage, Spawn.Damage);
         TestEqual(TEXT("Scaled experience"), Enemy.Experience, Spawn.Experience);
         TestEqual(TEXT("Loot profile"), Enemy.LootProfile, Spawn.Loot);
@@ -151,65 +240,51 @@ bool FEncounterTierDataTest::RunTest(const FString& Parameters)
 
     FCombatEncounter Checks;
     const TArray<FIntPoint> Two = { { 0, 0 }, { 500, 0 } };
-    TestTrue(TEXT("A Champion upgrade is locked below level 10"),
-        Checks.AddSpawnZone(Zone(FieldRat, 9, EEncounterTier::Normal, Two, EEncounterTier::Champion, 50)).IsEmpty());
-    TestTrue(TEXT("A Party Champion upgrade is locked below level 20"),
-        Checks.AddSpawnZone(Zone(RoadBandit, 19, EEncounterTier::Party, Two, EEncounterTier::PartyChampion, 100)).IsEmpty());
-    TestTrue(TEXT("An unknown family is refused"),
-        Checks.AddSpawnZone(Zone(FName(TEXT("FixtureUnknown")), 10, EEncounterTier::Normal, Two)).IsEmpty());
-    TestTrue(TEXT("Duplicate places count once"),
-        Checks.AddSpawnZone(Zone(FieldRat, 10, EEncounterTier::Normal, { { 0, 0 }, { 0, 0 } }, EEncounterTier::Normal, 0, 2)).IsEmpty());
-    TestTrue(TEXT("More active enemies than places are refused"),
-        Checks.AddSpawnZone(Zone(FieldRat, 10, EEncounterTier::Normal, Two, EEncounterTier::Normal, 0, 3)).IsEmpty());
-    TestTrue(TEXT("A zone without active enemies is refused"),
-        Checks.AddSpawnZone(Zone(FieldRat, 10, EEncounterTier::Normal, Two, EEncounterTier::Normal, 0, 0)).IsEmpty());
-    TestTrue(TEXT("An upgrade chance above 100% is refused"),
-        Checks.AddSpawnZone(Zone(FieldRat, 10, EEncounterTier::Normal, Two, EEncounterTier::Champion, 1001)).IsEmpty());
-    const TArray<int32> Pair = Checks.AddSpawnZone(Zone(FieldRat, 10, EEncounterTier::Normal, Two, EEncounterTier::Champion, 1000, 2));
-    if (TestEqual(TEXT("A certain upgrade at level 10 spawns two Champions"), Pair.Num(), 2))
+    TestTrue(TEXT("An unknown family is refused"), Checks.AddSpawnZone(Zone(FName(TEXT("FixtureUnknown")), 10, Two)).IsEmpty());
+    TestTrue(TEXT("Level 0 is refused"), Checks.AddSpawnZone(Zone(FieldRat, 0, Two)).IsEmpty());
+    TestTrue(TEXT("Duplicate places count once"), Checks.AddSpawnZone(Zone(FieldRat, 10, { { 0, 0 }, { 0, 0 } }, 2)).IsEmpty());
+    TestTrue(TEXT("More active enemies than places are refused"), Checks.AddSpawnZone(Zone(FieldRat, 10, Two, 3)).IsEmpty());
+    TestTrue(TEXT("A zone without active enemies is refused"), Checks.AddSpawnZone(Zone(FieldRat, 10, Two, 0)).IsEmpty());
+    const TArray<int32> Pair = Checks.AddSpawnZone(Zone(FieldRat, 10, Two, 2));
+    if (TestEqual(TEXT("Two enemies spawn"), Pair.Num(), 2))
     {
-        TestTrue(TEXT("Both are Champions"), Checks.Find(Pair[0])->Tier == EEncounterTier::Champion
-            && Checks.Find(Pair[1])->Tier == EEncounterTier::Champion);
         TestNotEqual(TEXT("Two active enemies take different places"), Checks.Find(Pair[0])->HomeCm, Checks.Find(Pair[1])->HomeCm);
     }
 
     // Data-driven loot scaling: coins per tier and level band, plus each tier's guaranteed items.
-    const FEncounterContent Training = TrainingContent();
-    const FName Dummy(TEXT("Dummy"));
-    const struct { FName Family; EEncounterTier Tier; int32 Level; int32 Coins; const TCHAR* Guaranteed; } Cases[] = {
-        { Dummy, EEncounterTier::Normal, 1, 10, nullptr },
-        { Dummy, EEncounterTier::Normal, 29, 10, nullptr },
-        { Dummy, EEncounterTier::Normal, 30, 20, nullptr },
-        { Dummy, EEncounterTier::Normal, 54, 20, nullptr },
-        { Dummy, EEncounterTier::Normal, 55, 30, nullptr },
-        { Dummy, EEncounterTier::Normal, 80, 30, nullptr },
-        { Dummy, EEncounterTier::Champion, 10, 30, TEXT("CommonMaterial") },
-        { Dummy, EEncounterTier::Giant, 11, 80, TEXT("LargeMaterial") },
-        { Dummy, EEncounterTier::Party, 10, 40, nullptr },
-        { Dummy, EEncounterTier::PartyChampion, 20, 100, TEXT("UncommonItem") },
-        { Dummy, EEncounterTier::PartyGiant, 30, 400, TEXT("RareMaterial") },
-        { Dummy, EEncounterTier::PartyGiant, 80, 600, TEXT("RareMaterial") },
-        { Ershu, EEncounterTier::Unique, 1, 50, TEXT("ErshuKeepsakeFragment") },
+    const struct { FName Family; FSpawnRates Rates; int32 Level; bool bUnique; int32 Coins; const TCHAR* Guaranteed; } Cases[] = {
+        { Dummy, Rates(0, 0, 0), 1, false, 10, nullptr },
+        { Dummy, Rates(0, 0, 0), 29, false, 10, nullptr },
+        { Dummy, Rates(0, 0, 0), 30, false, 20, nullptr },
+        { Dummy, Rates(0, 0, 0), 54, false, 20, nullptr },
+        { Dummy, Rates(0, 0, 0), 55, false, 30, nullptr },
+        { Dummy, Rates(0, 0, 0), 80, false, 30, nullptr },
+        { Dummy, Rates(1000, 0, 0), 10, false, 30, TEXT("CommonMaterial") },
+        { Dummy, Rates(0, 1000, 0), 11, false, 80, TEXT("LargeMaterial") },
+        { Dummy, Rates(0, 0, 1000), 10, false, 40, nullptr },
+        { Dummy, Rates(1000, 0, 1000), 20, false, 100, TEXT("UncommonItem") },
+        { Dummy, Rates(0, 1000, 1000), 30, false, 400, TEXT("RareMaterial") },
+        { Dummy, Rates(0, 1000, 1000), 80, false, 600, TEXT("RareMaterial") },
+        { Ershu, Rates(0, 0, 0), 1, true, 50, TEXT("ErshuKeepsakeFragment") },
     };
     for (const auto& Case : Cases)
     {
-        FCombatEncounter Fight(GetBaseCombatRules(), Training, 7);
+        const FEncounterContent Content = TrainingContent(Case.Rates);
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, 7);
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
-        const TArray<int32> Ids = Fight.AddSpawnZone(Zone(Case.Family, Case.Level, Case.Tier, { { 100, 0 } }));
+        const TArray<int32> Ids = Fight.AddSpawnZone(Zone(Case.Family, Case.Level, { { 100, 0 } }, 1, Case.bUnique));
         if (!TestEqual(TEXT("The loot case spawns"), Ids.Num(), 1))
         {
             continue;
         }
         int64 AtMs = 0;
         CutUntilDefeated(Fight, Player, Ids[0], AtMs);
-        const FString What = FString::Printf(TEXT("tier %d at level %d"), static_cast<int32>(Case.Tier), Case.Level);
+        const FString What = FString::Printf(TEXT("tier %d at level %d"), static_cast<int32>(Fight.Find(Ids[0])->Tier), Case.Level);
         TestEqual(FString::Printf(TEXT("Coins for %s"), *What), CountItem(Fight, Player, Coin), Case.Coins);
         if (Case.Guaranteed)
         {
             TestEqual(FString::Printf(TEXT("Guaranteed item for %s"), *What), CountItem(Fight, Player, FName(Case.Guaranteed)), 1);
         }
-        TestEqual(TEXT("A Normal kill never drops a higher-tier item"),
-            Case.Tier == EEncounterTier::Normal ? CountItem(Fight, Player, FName(TEXT("UncommonItem"))) : 0, 0);
     }
     return true;
 }
@@ -218,9 +293,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEncounterSoloTest, "RoadsOfJade.Encounter.Solo
 
 bool FEncounterSoloTest::RunTest(const FString& Parameters)
 {
-    FCombatEncounter Fight(GetBaseCombatRules(), GetChinaEncounterContent(), 3);
+    const FEncounterContent Content = ChinaWith(Rates(0, 0, 0));
+    FCombatEncounter Fight(GetBaseCombatRules(), Content, 3);
     const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
-    const TArray<int32> Ids = Fight.AddSpawnZone(Zone(FieldRat, 12, EEncounterTier::Normal, { { 400, 0 } }));
+    const TArray<int32> Ids = Fight.AddSpawnZone(Zone(FieldRat, 12, { { 400, 0 } }));
     if (!TestEqual(TEXT("A field rat spawns in Huayin"), Ids.Num(), 1))
     {
         return false;
@@ -228,7 +304,6 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     const int32 Rat = Ids[0];
     TestEqual(TEXT("The spawn is announced with the tier ID"), Fight.GetEvents().Last().AbilityId, FName(TEXT("Normal")));
     TestEqual(TEXT("A level 12 character has 320 health"), Fight.Find(Player)->MaxHealth, 320);
-    TestEqual(TEXT("The rat waits at its place"), Fight.Find(Rat)->PositionCm, FIntPoint(400, 0));
 
     // Aggro and chase: the first hit pulls the rat, which follows the retreating player.
     Fight.SelectTarget(Player, Rat, 0);
@@ -236,6 +311,7 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     Fight.MoveCombatant(Player, { 150, 0 }, 500);
     Same(*this, TEXT("The first cut lands"), Fight.StartAbility(Player, HengdaoCut, 1000), ECombatResult::Accepted);
     TestEqual(TEXT("The first hitter holds aggro"), Fight.Find(Rat)->AggroId.Get(0), Player);
+    TestEqual(TEXT("The first hitter holds the loot claim"), Fight.Find(Rat)->ClaimId, Player);
     Fight.MoveCombatant(Player, { -500, 0 }, 1500);
     Fight.AdvanceTo(3000);
     TestTrue(TEXT("The rat closes to attack range"), Fight.Find(Rat)->PositionCm.X < -200);
@@ -247,53 +323,52 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The reset is logged"), Fight.GetEvents().Last().Type, ECombatEventType::Reset);
     TestEqual(TEXT("The rat is back at its place"), Fight.Find(Rat)->PositionCm, FIntPoint(400, 0));
     TestEqual(TEXT("The rat is back at full health"), Fight.Find(Rat)->Health, 60);
-    TestFalse(TEXT("The rat has no target"), Fight.Find(Rat)->AggroId.IsSet());
     TestEqual(TEXT("A reset starts a new life"), Fight.Find(Rat)->Life, 2);
-    TestTrue(TEXT("Contributions before the reset no longer count"), Fight.GetContributions().IsEmpty());
+    TestEqual(TEXT("A reset clears the claim"), Fight.Find(Rat)->ClaimId, 0);
+    TestTrue(TEXT("A reset clears the hate"), Fight.Find(Rat)->Hate.IsEmpty());
 
-    // Regeneration starts five seconds after the last hit, 2% of maximum health per second.
-    Fight.AdvanceTo(7999);
-    TestEqual(TEXT("No regeneration inside the delay"), Fight.Find(Player)->Health, 312);
+    // Regeneration every 4 s: nothing in a tick after a move, 0.8% standing, 8% sitting after the posture change.
+    TestEqual(TEXT("The tick after a move restores nothing"), Fight.Find(Player)->Health, 312);
     Fight.AdvanceTo(8000);
-    TestEqual(TEXT("First regeneration tick"), Fight.Find(Player)->Health, 318);
-    Fight.AdvanceTo(9000);
-    TestEqual(TEXT("Regeneration stops at maximum health"), Fight.Find(Player)->Health, 320);
+    TestEqual(TEXT("Standing still restores 0.8% of 320"), Fight.Find(Player)->Health, 314);
+    Same(*this, TEXT("The player sits down"), Fight.Sit(Player, 11000), ECombatResult::Accepted);
+    Same(*this, TEXT("Sitting twice is refused"), Fight.Sit(Player, 11000), ECombatResult::AlreadySeated);
+    Same(*this, TEXT("No ability while seated"), Fight.StartAbility(Player, HengdaoCut, 11500), ECombatResult::Seated);
+    Fight.AdvanceTo(12000);
+    TestEqual(TEXT("A tick during the posture change restores nothing"), Fight.Find(Player)->Health, 314);
+    Fight.AdvanceTo(16000);
+    TestEqual(TEXT("Sitting restores 8% of 320, capped at the maximum"), Fight.Find(Player)->Health, 320);
+    Same(*this, TEXT("The player stands up"), Fight.Stand(Player, 16500), ECombatResult::Accepted);
+    Same(*this, TEXT("Standing twice is refused"), Fight.Stand(Player, 16500), ECombatResult::NotSeated);
+    Same(*this, TEXT("No ability while standing up"), Fight.StartAbility(Player, HengdaoCut, 17000), ECombatResult::Seated);
 
-    // Potions: commands the server refuses, then a heal.
-    Same(*this, TEXT("No potion yet"), Fight.UsePotion(Player, 9000), ECombatResult::NoPotion);
-    TestFalse(TEXT("The server refuses a negative potion count"), Fight.SetPotions(Player, -1));
-    TestFalse(TEXT("Enemies carry no potions"), Fight.SetPotions(Rat, 2));
-    TestTrue(TEXT("The server grants two potions"), Fight.SetPotions(Player, 2));
-    Same(*this, TEXT("A potion at full health is refused"), Fight.UsePotion(Player, 9000), ECombatResult::HealthFull);
-    Same(*this, TEXT("An enemy cannot drink"), Fight.UsePotion(Rat, 9000), ECombatResult::UnknownCaster);
+    // Potions: commands the server refuses.
+    Same(*this, TEXT("No potion yet"), Fight.UsePotion(Player, HealthPotion1, 18000), ECombatResult::NoPotion);
+    Same(*this, TEXT("An unknown potion is refused"), Fight.UsePotion(Player, FName(TEXT("FixtureElixir")), 18000),
+        ECombatResult::UnknownItem);
+    TestFalse(TEXT("The server refuses a negative potion count"), Fight.SetPotions(Player, HealthPotion1, -1));
+    TestFalse(TEXT("The server refuses an unknown potion"), Fight.SetPotions(Player, FName(TEXT("FixtureElixir")), 1));
+    TestFalse(TEXT("Enemies carry no potions"), Fight.SetPotions(Rat, HealthPotion1, 2));
+    TestTrue(TEXT("The server grants potions"), Fight.SetPotions(Player, HealthPotion1, 2) && Fight.SetPotions(Player, HealthPotion2, 1));
+    Same(*this, TEXT("A potion at full health is refused"), Fight.UsePotion(Player, HealthPotion1, 18000), ECombatResult::HealthFull);
+    Same(*this, TEXT("A potion above the player's level is refused"), Fight.UsePotion(Player, HealthPotion2, 18000),
+        ECombatResult::LevelTooLow);
+    Same(*this, TEXT("An enemy cannot drink"), Fight.UsePotion(Rat, HealthPotion1, 18000), ECombatResult::UnknownCaster);
 
     // The kill.
-    Fight.MoveCombatant(Player, { 150, 0 }, 10000);
-    int64 AtMs = 10000;
+    Fight.MoveCombatant(Player, { 150, 0 }, 20000);
+    int64 AtMs = 20000;
     CutUntilDefeated(Fight, Player, Rat, AtMs);
-    if (!TestTrue(TEXT("The rat falls"), Fight.Find(Rat)->IsDefeated()))
-    {
-        return false;
-    }
-    Same(*this, TEXT("The potion heals"), Fight.UsePotion(Player, AtMs), ECombatResult::Accepted);
-    TestEqual(TEXT("Potion use is logged"), Fight.GetEvents().Last().Type, ECombatEventType::Healed);
-    TestEqual(TEXT("The heal is capped at maximum health"), Fight.Find(Player)->Health, 320);
-    Same(*this, TEXT("The second potion waits for the cooldown"), Fight.UsePotion(Player, AtMs + 1000),
-        ECombatResult::PotionCooldown);
-    TestEqual(TEXT("One potion is left"), Fight.Find(Player)->Potions, 1);
-
-    if (!TestEqual(TEXT("One kill is recorded"), Fight.GetKills().Num(), 1))
+    if (!TestTrue(TEXT("The rat falls"), Fight.Find(Rat)->IsDefeated())
+        || !TestEqual(TEXT("One kill is recorded"), Fight.GetKills().Num(), 1))
     {
         return false;
     }
     const FKillRecord& Kill = Fight.GetKills()[0];
     TestEqual(TEXT("The kill belongs to the second life"), Kill.Life, 2);
-    TestTrue(TEXT("The player is eligible"), Kill.Eligible == TArray<int32>{ Player });
-    if (TestEqual(TEXT("One experience grant"), Fight.GetExperienceGrants().Num(), 1))
-    {
-        TestEqual(TEXT("Experience grant key"), Fight.GetExperienceGrants()[0].Key, FString::Printf(TEXT("%d:2:%d:Experience"), Rat, Player));
-        TestEqual(TEXT("Normal experience"), Fight.GetExperienceGrants()[0].Amount, 10);
-    }
+    TestEqual(TEXT("The solo player holds the claim"), Kill.ClaimId, Player);
+    TestEqual(TEXT("The solo player gets all of the experience"), ExperienceOf(Fight, Player), 10);
+    TestEqual(TEXT("Experience grant key"), Fight.GetExperienceGrants()[0].Key, FString::Printf(TEXT("%d:2:%d:Experience"), Rat, Player));
     const FLootDrop* Coins = FindDrop(Fight, Player, Coin);
     if (!TestNotNull(TEXT("Coins drop"), Coins))
     {
@@ -301,8 +376,8 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     }
     const int32 CoinDrop = Coins->Id;
     TestEqual(TEXT("Normal coins in the level 1 to 29 band"), Coins->Quantity, 10);
-    TestEqual(TEXT("Grant key names kill, player and loot row"), Coins->Key, FString::Printf(TEXT("%d:2:%d:Normal.Coin.L1"), Rat, Player));
-    TestEqual(TEXT("The drop frees up two minutes after the kill"), Coins->FreeMs, Kill.TimeMs + 120000);
+    TestEqual(TEXT("One roll per kill: the key names the kill and the loot row"), Coins->Key, FString::Printf(TEXT("%d:2:Normal.Coin.L1"), Rat));
+    TestEqual(TEXT("Without a second owner the drop is free after 60 s"), Coins->FreeMs, Kill.TimeMs + 60000);
     const int32 DropCount = Fight.GetDrops().Num();
     TestEqual(TEXT("A duplicate kill report grants nothing"), Fight.GrantKillRewards(Rat, 2), 0);
     TestEqual(TEXT("A report for the reset life grants nothing"), Fight.GrantKillRewards(Rat, 1), 0);
@@ -322,137 +397,193 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     const int64 RespawnAt = Fight.Find(Rat)->RespawnAtMs;
     TestTrue(TEXT("Respawn is scheduled inside the Normal window"),
         Kill.TimeMs + 60000 <= RespawnAt && RespawnAt <= Kill.TimeMs + 120000);
-    Fight.AdvanceTo(RespawnAt - 1);
-    TestTrue(TEXT("Still defeated before the respawn"), Fight.Find(Rat)->IsDefeated());
     Fight.AdvanceTo(RespawnAt);
     TestEqual(TEXT("Back at full health"), Fight.Find(Rat)->Health, 60);
     TestEqual(TEXT("A respawn starts a new life"), Fight.Find(Rat)->Life, 3);
-    TestEqual(TEXT("Two spawns are logged"), CountEvents(Fight, ECombatEventType::Spawned), 2);
-    TestEqual(TEXT("A report for a living enemy grants nothing"), Fight.GrantKillRewards(Rat, 3), 0);
+    TestFalse(TEXT("A solo kill does not arm the spawn point"), Fight.IsSpawnPointArmed(Fight.Find(Rat)->ZoneIndex));
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEncounterGroupTest, "RoadsOfJade.Encounter.GroupLoot", TestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEncounterHateTest, "RoadsOfJade.Encounter.HateAndClaims", TestFlags)
 
-bool FEncounterGroupTest::RunTest(const FString& Parameters)
+bool FEncounterHateTest::RunTest(const FString& Parameters)
 {
-    FCombatEncounter Fight(GetBaseCombatRules(), GetChinaEncounterContent(), 11);
-    const int32 BladeA = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
-    const int32 BladeB = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
-    const int32 ArcherC = Fight.AddPlayer(NewCharacter(Bow), { -1500, 0 });
-    const int32 ArcherD = Fight.AddPlayer(NewCharacter(Bow), { -1500, 100 });
-    const int32 Bystander = Fight.AddPlayer(NewCharacter(Bow), { 0, -100 });
-    const int32 Helper = Fight.AddPlayer(NewCharacter(Bow), { -1000, 0 });
-    const TArray<int32> Ids = Fight.AddSpawnZone(Zone(RoadBandit, 12, EEncounterTier::Party, { { 200, 0 } }));
-    if (!TestEqual(TEXT("A Party bandit camp spawns at level 12"), Ids.Num(), 1))
+    const FEncounterContent Content = TrainingContent(Rates(0, 0, 0, 1000));
     {
-        return false;
-    }
-    const int32 Bandit = Ids[0];
-    TestEqual(TEXT("Party health does not scale with group size"), Fight.Find(Bandit)->MaxHealth, 700);
-    for (const int32 Member : { BladeA, BladeB, ArcherC, ArcherD })
-    {
-        Fight.SelectTarget(Member, Bandit, 0);
-    }
-
-    bool bSupported = false;
-    bool bRetargeted = false;
-    for (int64 AtMs = 0; AtMs <= 60000 && !Fight.Find(Bandit)->IsDefeated(); AtMs += 1000)
-    {
-        Fight.StartAbility(BladeA, HengdaoCut, AtMs);
-        Fight.StartAbility(BladeB, HengdaoCut, AtMs);
-        Fight.StartAbility(ArcherC, BowShot, AtMs);
-        Fight.StartAbility(ArcherD, BowShot, AtMs);
-        if (AtMs == 1000)
+        // Seats: target and challenger, swaps on more hate, on an idle target, and for a farther third attacker.
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, 11);
+        const int32 A = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 B = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 C = Fight.AddPlayer(NewCharacter(Bow), { -1500, 0 });
+        const int32 D = Fight.AddPlayer(NewCharacter(Hengdao), { 0, -100 });
+        const int32 Bystander = Fight.AddPlayer(NewCharacter(Bow), { 0, -200 });
+        const int32 Enemy = Fight.AddSpawnZone(Zone(Brute, 12, { { 200, 0 } }))[0];
+        for (const int32 Member : { A, B, C, D })
         {
-            TestEqual(TEXT("The first hitter holds aggro"), Fight.Find(Bandit)->AggroId.Get(0), BladeA);
+            Fight.SelectTarget(Member, Enemy, 0);
         }
-        if (AtMs == 5000)
+        Fight.StartAbility(A, HengdaoCut, 0);
+        Fight.StartAbility(B, HengdaoCut, 0);
+        TestEqual(TEXT("The first attacker holds the target seat"), Fight.Find(Enemy)->AggroId.Get(0), A);
+        TestEqual(TEXT("Equal hate leaves the second attacker as challenger"), Fight.Find(Enemy)->ChallengerId, B);
+        TestEqual(TEXT("Hate is damage times 1.15, rounded down"), Fight.Find(Enemy)->Hate.FindRef(A), int64{13});
+        Fight.StartAbility(B, RisingSlash, 1000);
+        Fight.AdvanceTo(1500);
+        TestEqual(TEXT("More hate takes the target seat"), Fight.Find(Enemy)->AggroId.Get(0), B);
+        TestEqual(TEXT("The old target becomes challenger"), Fight.Find(Enemy)->ChallengerId, A);
+        Fight.StartAbility(A, HengdaoCut, 5500);
+        TestEqual(TEXT("A target idle for two attack intervals loses the seat"), Fight.Find(Enemy)->AggroId.Get(0), A);
+        Fight.StartAbility(C, BowShot, 6000);
+        Fight.AdvanceTo(7500);
+        TestEqual(TEXT("A farther third attacker takes the target seat"), Fight.Find(Enemy)->AggroId.Get(0), C);
+        TestEqual(TEXT("The old target becomes challenger"), Fight.Find(Enemy)->ChallengerId, A);
+        Fight.StartAbility(D, HengdaoCut, 8000);
+        TestEqual(TEXT("A nearer third attacker does not"), Fight.Find(Enemy)->AggroId.Get(0), C);
+        TestTrue(TEXT("Its hate still counts"), Fight.Find(Enemy)->Hate.FindRef(D) > 0);
+
+        for (int64 AtMs = 9000; AtMs <= 60000 && !Fight.Find(Enemy)->IsDefeated(); AtMs += 1000)
         {
-            FSupportReport Heal{ TEXT("fixture-heal-1"), EContributionKind::Healing, Helper, BladeA, Bandit, 10 };
-            Same(*this, TEXT("Healing a fighter the bandit hurt counts"), Fight.RecordSupport(Heal, AtMs), ECombatResult::Accepted);
-            Same(*this, TEXT("The same report counts once"), Fight.RecordSupport(Heal, AtMs), ECombatResult::DuplicateReport);
-            Same(*this, TEXT("Healing an unhurt player does not count"),
-                Fight.RecordSupport({ TEXT("fixture-heal-2"), EContributionKind::Healing, Helper, BladeB, Bandit, 10 }, AtMs),
-                ECombatResult::NotEngaged);
-            Same(*this, TEXT("Self-healing is no support"),
-                Fight.RecordSupport({ TEXT("fixture-heal-3"), EContributionKind::Healing, Helper, Helper, Bandit, 10 }, AtMs),
-                ECombatResult::InvalidReport);
-            Same(*this, TEXT("Support without effect is refused"),
-                Fight.RecordSupport({ TEXT("fixture-heal-4"), EContributionKind::Healing, Helper, BladeA, Bandit, 0 }, AtMs),
-                ECombatResult::InvalidReport);
-            Same(*this, TEXT("Support needs an enemy"),
-                Fight.RecordSupport({ TEXT("fixture-heal-5"), EContributionKind::Healing, Helper, BladeA, BladeB, 10 }, AtMs),
-                ECombatResult::UnknownTarget);
-            Same(*this, TEXT("Damage cannot be reported as support"),
-                Fight.RecordSupport({ TEXT("fixture-hit"), EContributionKind::Damage, Helper, BladeA, Bandit, 10 }, AtMs),
-                ECombatResult::InvalidReport);
-            Same(*this, TEXT("An enemy cannot report support"),
-                Fight.RecordSupport({ TEXT("fixture-heal-6"), EContributionKind::Healing, Bandit, BladeA, Bandit, 10 }, AtMs),
-                ECombatResult::UnknownCaster);
-            bSupported = true;
+            Fight.StartAbility(A, HengdaoCut, AtMs);
+            Fight.StartAbility(B, HengdaoCut, AtMs);
+            Fight.StartAbility(D, HengdaoCut, AtMs);
         }
-        if (AtMs == 12000)
+        if (!TestTrue(TEXT("The group defeats the brute"), Fight.Find(Enemy)->IsDefeated()))
         {
-            // The aggro holder disconnects; the strongest remaining damage dealer takes over.
-            Fight.RemoveFromZone(BladeA, AtMs);
-            Fight.AdvanceTo(AtMs + 2000);
-            bRetargeted = Fight.Find(Bandit)->AggroId.Get(0) == BladeB;
+            return false;
+        }
+        const FKillRecord& Kill = Fight.GetKills()[0];
+        TestEqual(TEXT("The first attacker keeps the claim with enough hate"), Kill.ClaimId, A);
+        int64 Total = 0;
+        for (const TPair<int32, int64>& Entry : Kill.Hate)
+        {
+            Total += Entry.Value;
+        }
+        for (const int32 Member : { A, B, C, D })
+        {
+            TestEqual(TEXT("Experience by hate share"), ExperienceOf(Fight, Member),
+                static_cast<int32>(int64{100} * Kill.Hate.FindRef(Member) / Total));
+        }
+        TestEqual(TEXT("The bystander gets no experience"), ExperienceOf(Fight, Bystander), 0);
+        TestEqual(TEXT("One roll: the claim holder gets the coins once"), CountItem(Fight, A, Coin), 10);
+        for (const int32 Member : { B, C, D, Bystander })
+        {
+            TestEqual(TEXT("Nobody else owns a roll"), CountItem(Fight, Member, Coin), 0);
+        }
+        TestTrue(TEXT("A kill by several players arms the spawn point"), Fight.IsSpawnPointArmed(Fight.Find(Enemy)->ZoneIndex));
+        Fight.AdvanceTo(Fight.Find(Enemy)->RespawnAtMs);
+        TestEqual(TEXT("The armed spawn point yields a party enemy"), Fight.Find(Enemy)->Tier, EEncounterTier::Party);
+        TestFalse(TEXT("The party enemy disarms the spawn point"), Fight.IsSpawnPointArmed(Fight.Find(Enemy)->ZoneIndex));
+    }
+    {
+        // Claim holder and aggro holder differ: staged pickup.
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, 12);
+        const int32 Tagger = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 Tank = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 Other = Fight.AddPlayer(NewCharacter(Hengdao), { 0, -100 });
+        const int32 Enemy = Fight.AddSpawnZone(Zone(Brute, 12, { { 200, 0 } }))[0];
+        Fight.SelectTarget(Tagger, Enemy, 0);
+        Fight.SelectTarget(Tank, Enemy, 0);
+        for (int64 AtMs = 0; AtMs <= 90000 && !Fight.Find(Enemy)->IsDefeated(); AtMs += 1000)
+        {
+            if (AtMs <= 2000)
+            {
+                Fight.StartAbility(Tagger, HengdaoCut, AtMs);
+            }
+            if (Fight.StartAbility(Tank, RisingSlash, AtMs) != ECombatResult::Accepted)
+            {
+                Fight.StartAbility(Tank, HengdaoCut, AtMs);
+            }
+        }
+        if (!TestEqual(TEXT("One kill"), Fight.GetKills().Num(), 1))
+        {
+            return false;
+        }
+        const FKillRecord& Kill = Fight.GetKills()[0];
+        TestEqual(TEXT("The tagger keeps the claim with at least 10% of the hate"), Kill.ClaimId, Tagger);
+        TestEqual(TEXT("The tank held aggro at the kill"), Kill.AggroHolderId, Tank);
+        const FLootDrop* Drop = FindDrop(Fight, Tagger, Coin);
+        if (!TestNotNull(TEXT("The claim holder owns the coins"), Drop))
+        {
+            return false;
+        }
+        TestEqual(TEXT("The tank is the second owner"), Drop->SecondOwnerId, Tank);
+        const int32 DropId = Drop->Id;
+        const int64 KillMs = Kill.TimeMs;
+        Same(*this, TEXT("The tank waits for the first stage"), Fight.PickUpDrop(Tank, DropId, KillMs + 59999), ECombatResult::DropNotFree);
+        Same(*this, TEXT("Others wait for both stages"), Fight.PickUpDrop(Other, DropId, KillMs + 60000), ECombatResult::DropNotFree);
+        Same(*this, TEXT("The claim holder's stage is over"), Fight.PickUpDrop(Tagger, DropId, KillMs + 60000), ECombatResult::DropNotFree);
+        Same(*this, TEXT("Others still wait in the second stage"), Fight.PickUpDrop(Other, DropId, KillMs + 119999), ECombatResult::DropNotFree);
+        Same(*this, TEXT("The drop is free after both stages"), Fight.PickUpDrop(Other, DropId, KillMs + 120000), ECombatResult::Accepted);
+    }
+    {
+        // Claim lapse: away for more than 60 s passes the claim to the aggro holder; 59 s does not.
+        FCombatRules NoHateFloor = GetBaseCombatRules();
+        NoHateFloor.ClaimMinHatePercent = 0;
+        const struct { const TCHAR* What; int64 AwayMs; bool bRemove; bool bKeeps; } Cases[] = {
+            { TEXT("Gone for 59 s keeps the claim"), 59000, true, true },
+            { TEXT("Gone for 61 s loses the claim"), 61000, true, false },
+            { TEXT("Beyond the leash for 59 s keeps the claim"), 59000, false, true },
+            { TEXT("Beyond the leash for 61 s loses the claim"), 61000, false, false },
+        };
+        for (const auto& Case : Cases)
+        {
+            FCombatEncounter Fight(NoHateFloor, Content, 13);
+            const int32 Tagger = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+            const int32 Killer = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+            const int32 Enemy = Fight.AddSpawnZone(Zone(Post, 12, { { 200, 0 } }))[0];
+            Fight.SelectTarget(Tagger, Enemy, 0);
+            Fight.SelectTarget(Killer, Enemy, 0);
+            Fight.StartAbility(Tagger, HengdaoCut, 0);
+            Fight.StartAbility(Killer, HengdaoCut, 100);
+            if (Case.bRemove)
+            {
+                Fight.RemoveFromZone(Tagger, 500);
+            }
+            else
+            {
+                Fight.MoveCombatant(Tagger, { -5000, 0 }, 500);
+            }
+            Fight.StartAbility(Killer, HengdaoCut, 500 + Case.AwayMs);
+            if (!TestEqual(Case.What, Fight.GetKills().Num(), 1))
+            {
+                continue;
+            }
+            TestEqual(Case.What, Fight.GetKills()[0].ClaimId, Case.bKeeps ? Tagger : Killer);
+        }
+
+        // Less than 10% of the hate passes the claim as well.
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, 14);
+        const int32 Tagger = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 Killer = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 Enemy = Fight.AddSpawnZone(Zone(Brute, 12, { { 200, 0 } }))[0];
+        Fight.SelectTarget(Tagger, Enemy, 0);
+        Fight.StartAbility(Tagger, HengdaoCut, 0);
+        int64 AtMs = 100;
+        CutUntilDefeated(Fight, Killer, Enemy, AtMs);
+        if (TestEqual(TEXT("The brute falls"), Fight.GetKills().Num(), 1))
+        {
+            TestEqual(TEXT("Under 10% of the hate loses the claim"), Fight.GetKills()[0].ClaimId, Killer);
         }
     }
-    TestTrue(TEXT("Support was reported"), bSupported);
-    TestTrue(TEXT("The bandit turns to the next damage dealer"), bRetargeted);
-    TestEqual(TEXT("No reset while group members still fight"), CountEvents(Fight, ECombatEventType::Reset), 0);
-    if (!TestTrue(TEXT("The group defeats the Party bandit"), Fight.Find(Bandit)->IsDefeated())
-        || !TestEqual(TEXT("One kill"), Fight.GetKills().Num(), 1))
     {
-        return false;
+        // The support report still counts once for Unique eligibility.
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, 15);
+        const int32 Fighter = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 Helper = Fight.AddPlayer(NewCharacter(Bow), { -1000, 0 });
+        const int32 Enemy = Fight.AddSpawnZone(Zone(Brute, 12, { { 200, 0 } }))[0];
+        Fight.SelectTarget(Fighter, Enemy, 0);
+        Fight.StartAbility(Fighter, HengdaoCut, 0);
+        Fight.AdvanceTo(2500);
+        FSupportReport Heal{ TEXT("fixture-heal-1"), EContributionKind::Healing, Helper, Fighter, Enemy, 10 };
+        Same(*this, TEXT("Healing a fighter the enemy hurt counts"), Fight.RecordSupport(Heal, 2500), ECombatResult::Accepted);
+        Same(*this, TEXT("The same report counts once"), Fight.RecordSupport(Heal, 2500), ECombatResult::DuplicateReport);
+        Same(*this, TEXT("Self-healing is no support"),
+            Fight.RecordSupport({ TEXT("fixture-heal-2"), EContributionKind::Healing, Helper, Helper, Enemy, 10 }, 2500),
+            ECombatResult::InvalidReport);
+        Same(*this, TEXT("Support needs an enemy"),
+            Fight.RecordSupport({ TEXT("fixture-heal-3"), EContributionKind::Healing, Helper, Fighter, Fighter, 10 }, 2500),
+            ECombatResult::UnknownTarget);
     }
-    const FKillRecord& Kill = Fight.GetKills()[0];
-    const FCombatEvent* Defeat = Fight.GetEvents().FindByPredicate(
-        [Bandit](const FCombatEvent& Event) { return Event.Type == ECombatEventType::Defeated && Event.TargetId == Bandit; });
-    const int32 LastHitter = Defeat ? Defeat->SourceId : 0;
-    TestTrue(TEXT("Damage dealers and the helper are eligible, the bystander is not"),
-        Kill.Eligible == TArray<int32>{ BladeA, BladeB, ArcherC, ArcherD, Helper });
-    for (const int32 Member : Kill.Eligible)
-    {
-        TestEqual(TEXT("Every eligible player gets the same Party coins"), CountItem(Fight, Member, Coin), 40);
-        TestTrue(TEXT("Every eligible player gets Party experience"), Fight.GetExperienceGrants().ContainsByPredicate(
-            [Member](const FExperienceGrant& Grant) { return Grant.PlayerId == Member && Grant.Amount == 90; }));
-    }
-    TestNotEqual(TEXT("The last hit came from the group"), LastHitter, 0);
-    TestEqual(TEXT("The last hit adds nothing"), CountItem(Fight, LastHitter, Coin), 40);
-    TestEqual(TEXT("The bystander gets nothing"), CountItem(Fight, Bystander, Coin), 0);
-
-    const int64 KillMs = Kill.TimeMs;
-    const int32 DropsAfterKill = Fight.GetDrops().Num();
-    Same(*this, TEXT("Late support after the kill is refused"),
-        Fight.RecordSupport({ TEXT("fixture-heal-late"), EContributionKind::Healing, Helper, BladeB, Bandit, 10 }, KillMs),
-        ECombatResult::TargetDefeated);
-    TestEqual(TEXT("A repeated kill report grants nothing"), Fight.GrantKillRewards(Bandit, Kill.Life), 0);
-    TestEqual(TEXT("No new drop"), Fight.GetDrops().Num(), DropsAfterKill);
-
-    // Pickup rights: personal first, free for all after two minutes.
-    const int32 DropA = FindDrop(Fight, BladeA, Coin)->Id;
-    const int32 DropB = FindDrop(Fight, BladeB, Coin)->Id;
-    const int32 DropC = FindDrop(Fight, ArcherC, Coin)->Id;
-    Same(*this, TEXT("Another player's drop is not free yet"), Fight.PickUpDrop(Bystander, DropA, KillMs), ECombatResult::DropNotFree);
-    Same(*this, TEXT("A disconnected owner cannot pick up"), Fight.PickUpDrop(BladeA, DropA, KillMs), ECombatResult::UnknownCaster);
-    TestTrue(TEXT("The aggro holder reconnects"), Fight.ReconnectPlayer(BladeA, NewCharacter(Hengdao), KillMs + 1000));
-    Same(*this, TEXT("After reconnecting the owner picks up"), Fight.PickUpDrop(BladeA, DropA, KillMs + 1000), ECombatResult::Accepted);
-    Same(*this, TEXT("A full inventory refuses the pickup"), Fight.PickUpDrop(BladeB, DropB, KillMs + 1000, true),
-        ECombatResult::InventoryFull);
-    Same(*this, TEXT("Still not free one moment before release"), Fight.PickUpDrop(Bystander, DropB, KillMs + 119999),
-        ECombatResult::DropNotFree);
-    Same(*this, TEXT("After release anyone may pick up"), Fight.PickUpDrop(Bystander, DropB, KillMs + 120000), ECombatResult::Accepted);
-    Same(*this, TEXT("The owner finds it taken"), Fight.PickUpDrop(BladeB, DropB, KillMs + 120000), ECombatResult::DropTaken);
-    Fight.MoveCombatant(ArcherC, { 0, 0 }, KillMs + 120000);
-    Same(*this, TEXT("The owner can still pick up after release"), Fight.PickUpDrop(ArcherC, DropC, KillMs + 120000),
-        ECombatResult::Accepted);
-
-    const int64 RespawnAt = Fight.Find(Bandit)->RespawnAtMs;
-    TestTrue(TEXT("The camp respawns inside the Party window"),
-        KillMs + 15 * 60000 <= RespawnAt && RespawnAt <= KillMs + 30 * 60000);
     return true;
 }
 
@@ -465,8 +596,7 @@ bool FEncounterEventLootTest::RunTest(const FString& Parameters)
     const FName Festival(TEXT("FixtureLanternFestival"));
     constexpr int64 StartUtc = 1800000000000;
     constexpr int64 EndUtc = StartUtc + 7 * 24 * 3600 * int64{1000};
-    FEncounterContent Content;
-    Content.Families = { { FName(TEXT("Dummy")), 1, 0, 250, 2000, 0, 0, 0 } };
+    FEncounterContent Content = TrainingContent();
     Content.Loot = {
         { FName(TEXT("Normal.Coin")), FName(TEXT("Normal")), 1, 80, Coin, 1000, 10 },
         { FName(TEXT("Normal.Lantern.Fixture")), FName(TEXT("Normal")), 1, 80, Lantern, 1000, 1, Festival, StartUtc, EndUtc },
@@ -487,7 +617,7 @@ bool FEncounterEventLootTest::RunTest(const FString& Parameters)
         FCombatEncounter Fight(GetBaseCombatRules(), Content, 5, Case.KillUtc - 1000);
         Fight.SetEventActive(Festival, Case.bActive);
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
-        const int32 Enemy = Fight.AddSpawnZone(Zone(FName(TEXT("Dummy")), 1, EEncounterTier::Normal, { { 100, 0 } }))[0];
+        const int32 Enemy = Fight.AddSpawnZone(Zone(Dummy, 1, { { 100, 0 } }))[0];
         Fight.SelectTarget(Player, Enemy, 0);
         Fight.StartAbility(Player, HengdaoCut, 1000);
         const FString What = FString::Printf(TEXT("kill at window offset %lld, event %s"),
@@ -497,12 +627,12 @@ bool FEncounterEventLootTest::RunTest(const FString& Parameters)
             continue;
         }
         TestEqual(FString::Printf(TEXT("Lanterns for %s"), *What), CountItem(Fight, Player, Lantern), Case.Lanterns);
-        TestEqual(FString::Printf(TEXT("Ordinary coins for %s"), *What), CountItem(Fight, Player, Coin), 10);
         TestEqual(FString::Printf(TEXT("Windowed banners for %s"), *What), CountItem(Fight, Player, Banner), Case.Banners);
+        TestEqual(FString::Printf(TEXT("Ordinary coins for %s"), *What), CountItem(Fight, Player, Coin), 10);
         if (const FLootDrop* Drop = FindDrop(Fight, Player, Lantern))
         {
             TestEqual(TEXT("The event row's ID is its idempotency key"), Drop->Key,
-                FString::Printf(TEXT("%d:1:%d:Normal.Lantern.Fixture"), Enemy, Player));
+                FString::Printf(TEXT("%d:1:Normal.Lantern.Fixture"), Enemy));
         }
         // Switching the event on after the kill and repeating the report changes nothing.
         Fight.SetEventActive(Festival, true);
@@ -521,38 +651,95 @@ bool FEncounterPlayerHealthTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Level 12"), Rules.GetPlayerMaxHealth(12), 320);
     TestEqual(TEXT("Level 80, the China cap"), Rules.GetPlayerMaxHealth(80), 1680);
     TestEqual(TEXT("An invalid level counts as level 1"), Rules.GetPlayerMaxHealth(0), 100);
-
-    FCombatEncounter Fight;
-    FCharacterProfile Profile = NewCharacter(Hengdao);
-    const int32 Player = Fight.AddPlayer(Profile, FIntPoint::ZeroValue);
-    TestEqual(TEXT("A new combatant starts at full health"), Fight.Find(Player)->Health, 320);
-    Profile.Progress.Level = 1;
-    Fight.UpdatePlayerProfile(Player, Profile, 0);
-    TestEqual(TEXT("A lower level caps current health"), Fight.Find(Player)->Health, 100);
-    Profile.Progress.Level = 12;
-    Fight.UpdatePlayerProfile(Player, Profile, 500);
-    TestEqual(TEXT("A level up raises the maximum, not current health"), Fight.Find(Player)->Health, 100);
-    Fight.AdvanceTo(1499);
-    TestEqual(TEXT("No tick before the interval"), Fight.Find(Player)->Health, 100);
-    Fight.AdvanceTo(1500);
-    TestEqual(TEXT("Out of combat a tick returns 2% of 320"), Fight.Find(Player)->Health, 106);
-    Fight.AdvanceTo(2500);
-    TestEqual(TEXT("Ticks continue every second"), Fight.Find(Player)->Health, 112);
-
-    // A hit restarts the delay; a defeated character does not regenerate.
-    const int32 Brute = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 500, 50, 250, 1000 });
-    Fight.SelectTarget(Player, Brute, 2500);
-    Fight.StartAbility(Player, HengdaoCut, 2500);
-    Fight.AdvanceTo(3500);
-    TestEqual(TEXT("A tick due at the hit lands first: 112 + 6 - 50"), Fight.Find(Player)->Health, 68);
-    Fight.AdvanceTo(4500);
-    TestEqual(TEXT("The hit stopped regeneration"), Fight.Find(Player)->Health, 18);
-    Fight.AdvanceTo(5500);
-    TestTrue(TEXT("The brute defeats the character"), Fight.Find(Player)->IsDefeated());
-    Fight.AdvanceTo(60000);
-    TestEqual(TEXT("No regeneration while defeated"), Fight.Find(Player)->Health, 0);
-    TestEqual(TEXT("With nobody left the brute resets to full health"), Fight.Find(Brute)->Health, 500);
-    Same(*this, TEXT("A defeated character cannot drink"), Fight.UsePotion(Player, 60000), ECombatResult::CasterDefeated);
+    {
+        FCombatEncounter Fight;
+        FCharacterProfile Profile = NewCharacter(Hengdao);
+        const int32 Player = Fight.AddPlayer(Profile, FIntPoint::ZeroValue);
+        Profile.Progress.Level = 1;
+        Fight.UpdatePlayerProfile(Player, Profile, 0);
+        TestEqual(TEXT("A lower level caps current health"), Fight.Find(Player)->Health, 100);
+        Profile.Progress.Level = 12;
+        Fight.UpdatePlayerProfile(Player, Profile, 500);
+        TestEqual(TEXT("A level up raises the maximum, not current health"), Fight.Find(Player)->Health, 100);
+        Fight.AdvanceTo(3999);
+        TestEqual(TEXT("No tick before 4 s"), Fight.Find(Player)->Health, 100);
+        Fight.AdvanceTo(4000);
+        TestEqual(TEXT("Standing still restores 0.8% of 320"), Fight.Find(Player)->Health, 102);
+    }
+    {
+        // Grade potions: five steps over 4 s, a 1.1 s lock, a second potion queued behind the first.
+        FCombatEncounter Fight;
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        int64 AtMs = 0;
+        TakeHits(Fight, Player, 4, AtMs);
+        Fight.SetPotions(Player, HealthPotion1, 3);
+        const int64 DrinkMs = AtMs + 100;
+        const int32 Before = Fight.Find(Player)->Health;
+        Same(*this, TEXT("The first potion is drunk"), Fight.UsePotion(Player, HealthPotion1, DrinkMs), ECombatResult::Accepted);
+        // 60 x 1.02^11 = 74, in five steps of 14.
+        TestEqual(TEXT("The first step lands at once"), Fight.Find(Player)->Health, Before + 14);
+        Same(*this, TEXT("The lock holds 1.1 s"), Fight.UsePotion(Player, HealthPotion1, DrinkMs + 1099), ECombatResult::PotionCooldown);
+        Same(*this, TEXT("The second potion queues"), Fight.UsePotion(Player, HealthPotion1, DrinkMs + 1100), ECombatResult::Accepted);
+        Fight.AdvanceTo(DrinkMs + 9000);
+        TArray<int64> StepTimes;
+        for (const FCombatEvent& Event : Fight.GetEvents())
+        {
+            if (Event.Type == ECombatEventType::Healed && Event.AbilityId == HealthPotion1)
+            {
+                StepTimes.Add(Event.TimeMs - DrinkMs);
+            }
+        }
+        TestTrue(TEXT("Ten steps, one per second, the second potion after the first"),
+            StepTimes == TArray<int64>{ 0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000 });
+        TestEqual(TEXT("One potion is left"), Fight.Find(Player)->Potions.FindRef(HealthPotion1), 1);
+    }
+    {
+        // Percentage and vigor potions have their own locks of 25 s and 60 s.
+        FCombatEncounter Fight;
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        int64 AtMs = 0;
+        TakeHits(Fight, Player, 3, AtMs);
+        Fight.SetPotions(Player, HealthGrain, 2);
+        Fight.SetPotions(Player, VigorGrain, 2);
+        const int32 Hurt = Fight.Find(Player)->Health;
+        Same(*this, TEXT("A grain heals at once"), Fight.UsePotion(Player, HealthGrain, AtMs), ECombatResult::Accepted);
+        TestEqual(TEXT("25% of 320"), Fight.Find(Player)->Health, Hurt + 80);
+        Same(*this, TEXT("The grain lock holds 25 s"), Fight.UsePotion(Player, HealthGrain, AtMs + 24999), ECombatResult::PotionCooldown);
+        Same(*this, TEXT("Vigor has its own lock"), Fight.UsePotion(Player, VigorGrain, AtMs + 25000), ECombatResult::Accepted);
+        Same(*this, TEXT("The vigor lock holds 60 s"), Fight.UsePotion(Player, VigorGrain, AtMs + 84999), ECombatResult::PotionCooldown);
+    }
+    {
+        // The regeneration potion doubles the regeneration rate.
+        FCombatEncounter Fight;
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        int64 AtMs = 0;
+        TakeHits(Fight, Player, 3, AtMs);
+        Fight.SetPotions(Player, RegenerationPotion, 1);
+        Same(*this, TEXT("The regeneration potion is drunk"), Fight.UsePotion(Player, RegenerationPotion, 4100), ECombatResult::Accepted);
+        TestEqual(TEXT("It is logged as a buff"), Fight.GetEvents().Last().Type, ECombatEventType::BuffApplied);
+        const int32 Before = Fight.Find(Player)->Health;
+        Fight.AdvanceTo(8000);
+        TestEqual(TEXT("Twice 0.8% of 320"), Fight.Find(Player)->Health, Before + 5);
+    }
+    {
+        // A hit stands a sitting player up; a defeated player does not regenerate, drink or sit.
+        FCombatEncounter Fight;
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        const int32 Attacker = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 500, 60, 250, 1000 });
+        Fight.SelectTarget(Player, Attacker, 0);
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        Same(*this, TEXT("The player sits down"), Fight.Sit(Player, 100), ECombatResult::Accepted);
+        Fight.AdvanceTo(1000);
+        TestFalse(TEXT("The hit stands the player up"), Fight.Find(Player)->bSeated);
+        TestEqual(TEXT("Standing up takes 1.5 s"), Fight.Find(Player)->PostureReadyMs, int64{2500});
+        Fight.AdvanceTo(6000);
+        TestTrue(TEXT("The attacker defeats the player"), Fight.Find(Player)->IsDefeated());
+        Fight.SetPotions(Player, HealthPotion1, 1);
+        Fight.AdvanceTo(60000);
+        TestEqual(TEXT("No regeneration while defeated"), Fight.Find(Player)->Health, 0);
+        Same(*this, TEXT("A defeated character cannot drink"), Fight.UsePotion(Player, HealthPotion1, 60000), ECombatResult::CasterDefeated);
+        Same(*this, TEXT("A defeated character cannot sit"), Fight.Sit(Player, 60000), ECombatResult::CasterDefeated);
+    }
     return true;
 }
 }

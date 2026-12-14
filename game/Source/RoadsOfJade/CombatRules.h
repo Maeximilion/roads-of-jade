@@ -43,6 +43,32 @@ struct FCombatAbility
     bool IsSelfBuff() const { return SelfBuff.DurationMs > 0; }
 };
 
+enum class EPotionKind : uint8
+{
+    // Heals a fixed amount per grade in five steps over 4 s.
+    Health,
+    // Heals a percentage of maximum health at once.
+    HealthPercent,
+    // Restores a percentage of maximum health and focus at once.
+    Vigor,
+    // Raises the regeneration rate by a percentage for a while.
+    Regeneration,
+    Count,
+};
+
+// Prototype values (owner decision 21; amounts are balance proposals for #55).
+struct FPotion
+{
+    FName Id;
+    EPotionKind Kind;
+    int32 MinLevel;
+    // Health per grade, the percentage of the percent kinds, or the regeneration bonus in percent.
+    int32 Amount;
+    // Each kind has its own lock.
+    int32 LockMs;
+    int32 DurationMs = 0;
+};
+
 struct FCombatRules
 {
     TArray<FCombatAbility> Abilities;
@@ -55,17 +81,24 @@ struct FCombatRules
     int32 TargetCycleRangeCm;
     TMap<EArmorProtection, FCombatArmorModifiers> ChinaArmor;
     int32 PlayerHealthPerLevel = 20;
-    // Out of combat a player regains a share of maximum health per interval, starting after the delay.
-    int32 HealthRegenDelayMs = 5000;
-    int32 HealthRegenIntervalMs = 1000;
-    int32 HealthRegenPercent = 2;
-    int32 PotionHealPercent = 40;
-    int32 PotionCooldownMs = 15000;
-    // A drop its owner leaves becomes free for every player after this time.
-    int32 DropReleaseMs = 120000;
+    // Regeneration as in Silkroad Online (owner decision 20): a share of maximum health per tick while
+    // standing still or sitting, nothing in a tick that saw a move or an attack.
+    int32 RegenIntervalMs = 4000;
+    int32 StandingRegenPermille = 8;
+    int32 SittingRegenPermille = 80;
+    int32 PostureChangeMs = 1500;
+    // Hate per hit in percent of the damage dealt (owner decision 24).
+    int32 HatePercent = 115;
+    // Loot claim on ordinary enemies (owner decision 23).
+    int32 ClaimLapseMs = 60000;
+    int32 ClaimMinHatePercent = 10;
+    // Each pickup stage: the claim holder, then the aggro holder at the kill, then everyone.
+    int32 DropStageMs = 60000;
     int32 PickupRangeCm = 300;
+    TArray<FPotion> Potions;
 
     const FCombatAbility* FindAbility(FName Id) const;
+    const FPotion* FindPotion(FName Id) const;
     int32 GetPlayerMaxHealth(int32 Level) const;
 };
 
@@ -98,9 +131,15 @@ enum class ECombatResult : uint8
     AbilityCooldown,
     NotEnoughFocus,
     NotCasting,
+    UnknownItem,
     NoPotion,
     PotionCooldown,
+    LevelTooLow,
     HealthFull,
+    // Posture: sitting or changing posture blocks abilities.
+    Seated,
+    AlreadySeated,
+    NotSeated,
     UnknownDrop,
     DropTaken,
     DropNotFree,
@@ -215,12 +254,18 @@ struct FKillRecord
     int32 Experience;
     FIntPoint PositionCm;
     int64 TimeMs;
-    // Players with their own effective damage or accepted support in this life, ascending.
+    // Players with their own effective damage or accepted support in this life, ascending (Uniques, #54).
     TArray<int32> Eligible;
+    // Ordinary enemies: the loot claim, the aggro holder and each player's hate at the kill.
+    int32 ClaimId = 0;
+    int32 AggroHolderId = 0;
+    TMap<int32, int64> Hate;
     bool bRewardsDecided = false;
 };
 
-// Grant keys are "<enemy>:<life>:<player>:<loot row or Experience>"; persistence (G04) stores them once.
+// Grant keys: "<enemy>:<life>:<player>:Experience" for experience, "<enemy>:<life>:<loot row>" for the one
+// roll of an ordinary kill and "<enemy>:<life>:<player>:<loot row>" for a Unique's personal loot.
+// Persistence (G04) stores each key once.
 struct FExperienceGrant
 {
     FString Key;
@@ -236,8 +281,17 @@ struct FLootDrop
     FName Item;
     int32 Quantity;
     FIntPoint PositionCm;
+    // The owner alone until OwnerUntilMs, then the second owner alone until FreeMs, then everyone.
+    int64 OwnerUntilMs;
+    int32 SecondOwnerId;
     int64 FreeMs;
     int32 TakenBy = 0;
+};
+
+struct FHealStep
+{
+    FName PotionId;
+    int32 Amount;
 };
 
 struct FCombatant
@@ -267,15 +321,34 @@ struct FCombatant
     int64 CastEndsMs = 0;
     bool bCasting = false;
     int64 NextRegenMs = 0;
-    int32 Potions = 0;
-    int64 PotionReadyMs = 0;
+    bool bSeated = false;
+    // Sitting down and standing up take a moment; nothing regenerates and no ability starts before it.
+    int64 PostureReadyMs = 0;
+    // The last move or attack; a regeneration tick after one within the interval restores nothing.
+    int64 LastActiveMs = MIN_int64 / 2;
+    int32 RegenBonusPercent = 0;
+    int64 RegenBonusEndsMs = 0;
+    TMap<FName, int32> Potions;
+    int64 PotionReadyMs[static_cast<uint8>(EPotionKind::Count)] = {};
+    TArray<FHealStep> HealQueue;
+    int64 NextHealStepMs = 0;
 
     // Enemies
     int32 AttackDamage = 0;
     int32 AttackRangeCm = 0;
     int32 AttackIntervalMs = 0;
+    // The target seat; only enemies that attack hold one.
     TOptional<int32> AggroId;
     int64 NextAttackMs = 0;
+    int64 TargetLastHitMs = 0;
+    // The challenger seat of the hate rule.
+    int32 ChallengerId = 0;
+    int64 ChallengerLastHitMs = 0;
+    // Hate per player in this life.
+    TMap<int32, int64> Hate;
+    // The first attacker of this life and since when the claim holder is away (dead, gone or beyond the leash).
+    int32 ClaimId = 0;
+    int64 ClaimAwaySinceMs = -1;
     EEncounterTier Tier = EEncounterTier::Normal;
     int32 Level = 1;
     FName LootProfile;
@@ -315,7 +388,8 @@ public:
     bool UpdatePlayerProfile(int32 Id, const FCharacterProfile& Profile, int64 NowMs);
     bool ReconnectPlayer(int32 Id, const FCharacterProfile& Profile, int64 NowMs);
     void AdvanceTo(int64 NowMs);
-    bool SetPotions(int32 PlayerId, int32 Count);
+    bool SetPotions(int32 PlayerId, FName PotionId, int32 Count);
+    bool IsSpawnPointArmed(int32 ZoneIndex) const { return ZoneArmed.IsValidIndex(ZoneIndex) && ZoneArmed[ZoneIndex]; }
     void SetEventActive(FName Event, bool bActive);
     ECombatResult RecordSupport(const FSupportReport& Report, int64 NowMs);
     // Decides the rewards of one kill once; a duplicate or late report returns 0.
@@ -327,7 +401,9 @@ public:
     ECombatResult ClearTarget(int32 CasterId, int64 NowMs);
     ECombatResult StartAbility(int32 CasterId, FName AbilityId, int64 NowMs);
     ECombatResult CancelCast(int32 CasterId, int64 NowMs);
-    ECombatResult UsePotion(int32 PlayerId, int64 NowMs);
+    ECombatResult UsePotion(int32 PlayerId, FName PotionId, int64 NowMs);
+    ECombatResult Sit(int32 PlayerId, int64 NowMs);
+    ECombatResult Stand(int32 PlayerId, int64 NowMs);
     // bInventoryFull comes from the server's inventory, never from the client.
     ECombatResult PickUpDrop(int32 PlayerId, int32 DropId, int64 NowMs, bool bInventoryFull = false);
 
@@ -351,10 +427,14 @@ private:
     ECombatResult CheckTarget(const FCombatant& Caster, int32 TargetId, int32 RangeCm, bool bRequireHostile) const;
     void SyncFocus(FCombatant& Player, int64 AtMs) const;
     void SyncHealth(FCombatant& Player, int64 AtMs) const;
+    void Heal(FCombatant& Player, FName PotionId, int32 Amount);
+    void AddHate(FCombatant& Enemy, const FCombatant& Player, int32 Damage);
+    int32 TopHateHolder(const FCombatant& Enemy) const;
+    void RefreshClaims(const FCombatant& Player);
     void SpawnEnemy(FCombatant& Enemy);
     void StartNewLife(FCombatant& Enemy);
     void ResetEnemy(FCombatant& Enemy);
-    FCombatant* FindNextContributor(const FCombatant& Enemy);
+    FCombatant* FindNextTarget(const FCombatant& Enemy);
     bool CanChase(const FCombatant& Enemy, const FCombatant* Target) const;
     void RecordKill(FCombatant& Enemy);
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
@@ -369,6 +449,7 @@ private:
     FRandomStream Random;
     TArray<FCombatant> Combatants;
     TArray<FSpawnZone> Zones;
+    TArray<bool> ZoneArmed;
     TSet<FName> ActiveEvents;
     // shortcut: logs live in memory for one server process; persistence and pruning come with G04.
     TArray<FCombatEvent> Events;
