@@ -55,6 +55,12 @@ Health and damage never scale with group size; only experience does.
 - **Target choice** (OSR binary read; S). Each species' behaviour row picks one rule: keep the first attacker, face the latest attacker, or by hate. Under hate the enemy tracks only its target and one challenger; a hit adds hate of about damage x 1.15, skills can add or remove hate. The challenger takes over with more hate or when the target has not hit for two attack intervals; a third attacker takes a seat only when it stands farther away than the target.
 - **Aggro link** (OSR; S). A hit pulls nearby enemies into the fight, each further link with half the hate (server setting, default 50%).
 
+## Trade transports
+
+- **Speeds** (AEG data, OSR measured; C). A character walks at 16 and runs at 50 units per second. Fast transports (horse types, lizard) run at 48, heavy ones (camel, ox, donkey, behemoth) at 36, later rows at 50; ordinary riding mounts run at 70 to 150. A forum ratio of 4:3 between horse and camel matches.
+- **No load or tier speed** (both emulators silent, no source; not found). Cargo sets only the trade scale (stars, raider waves, payout share). Heavy transports earn about a quarter fewer scale points per unit, so they carry about a third more before the next star. A transport's level tier changes health and the level requirement, not speed. Roads and jobs do not change speed.
+- **Following** (OSR; C). A led transport follows its owner at its own run speed; the owner cannot move more than 100 m away from it.
+
 ## Loot and groups
 
 - **One roll per kill** (AEG, OSR; C). The drop list is rolled once per kill; group size and members change nothing. Only party enemies and higher ranks raise chances and gold.
