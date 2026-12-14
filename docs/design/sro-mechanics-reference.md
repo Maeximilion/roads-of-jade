@@ -1,0 +1,65 @@
+# Silkroad Online mechanics reference
+
+Status: research for the owner's decisions 12 to 22 in [content research](../content-research.md), checked on 2026-12-14. Silkroad Online (2005) is a mechanic reference only: we adopt formulas and ratios, never its names, art, text, areas or data tables (CLAUDE.md hard rule 4). Nothing here is a value for our game until a decision or a balance pass says so.
+
+## Sources and confidence
+
+All binary-derived figures are for vSRO 1.188. No official documentation exists; retail values of other versions may differ.
+
+| Key | Source |
+| --- | --- |
+| OSR | OpenSRO emulator, commit `b459b3d12dc248b7ff8e455120563b965bb215da` ([repository](https://github.com/TheOpenSRO/OpenSRO)); its docs cite addresses in the original server and client executables |
+| AEG | AegisCore-SRO emulator, commit `076c63663a100e19053b86a72f1ea9c8a3b55bfe` ([repository](https://github.com/kahme247/AegisCore-SRO)) |
+| CDX | [srocodex.com](https://srocodex.com) mechanics pages (no version stated; may share research with OSR) |
+| FOR | silkroadforums.com threads from 2006 to 2012 (player measurements) |
+
+Confidence: **C** two independent sources agree, **S** one source, **X** sources conflict. A second agent re-opened every cited source; corrections are applied below.
+
+## Monster ranks
+
+| Rank | Health | Damage | Size | Experience | Drop passes, item cap | Gold | Conf. |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | --- |
+| Normal | x1 | x1 | x1 | x1 | 1, 8 | x1 | C |
+| Champion | x2 | x1 | x1.5 | x2 | 2, 9 | x1 | C |
+| Giant | x20 | x1 or x1.5 (X) | x3 | x15 | 5, 30 | x4 | C, damage X |
+| Party | x10 | x1.2 | x1, blue marker | x7.5 | slot chances about x9 | x9 | C, damage S |
+| Party Champion | x20 | x1.2 | x1.5 | x15 | as Champion, x9 | x9 | C |
+| Party Giant | x200 | x1.2 | x3 | x112.5 | 5, 30 | x36 | C, drops S |
+| Unique | authored per unique | authored | x1 | authored | 10 passes | x30 | C |
+
+Health and damage never scale with group size; only experience does.
+
+## Spawning
+
+- **Champion and Giant** (OSR, CDX; C). Every spawn rolls: 10/101 of spawns on a nest with the usual 10% setting become rank-rolled, and of those 15/101 become Giants. Result: Champion 8.4%, Giant 1.5% per spawn. No Giant at level 10 or below; it becomes a Champion. About a quarter of nests (0%) and species without a champion behaviour never roll.
+- **Party enemies** (OSR binary read, one 2012 forum report; S, X against AEG). A kill by a group that shares experience, with at least two members alive within 100 m, arms the spawn point. The next spawn there becomes a party enemy with 50/101 (49.5%). The point stays armed until a party enemy appears, so solo players meet party enemies where groups hunted earlier. At most one party enemy per arming kill. Level bands: none below 10, Party from 10, Party Champion from 20, Party Giant from 30. Shares per armed spawn at level 30 and above: Party 44.6%, Party Champion 4.2%, Party Giant 0.73%. AEG instead treats party enemies as authored rows.
+- **Respawn** (OSR, one private server's data; S). Ordinary spawn points refill one enemy per 1 to 3 s window. Uniques: 3 to 6 h after death at one of 6 to 13 places (CDX) against 20 to 37 min on that private server (X).
+
+## Attributes and health
+
+- **Attributes** (OSR, AEG, CDX; C). Start at level 1 with 20 Strength and 20 Intellect. Each level adds one of each automatically and three free points, each spent on Strength or Intellect; nothing else.
+- **Maximum health** (C): Strength x 10 x 1.02^(level - 1), plus flat item bonuses, then times (1 + the sum of percentage buffs). Mana is the same with Intellect. Level 1: 200 health. Level 80 without equipment: 4,732 (all Intellect), 10,372 (even split), 16,060 (all Strength).
+- **Armour gives no health** (C). It gives physical and magical defence; heavy has the most physical, cloth the most magical defence. Health comes from attributes, item options, skills and avatar options. Avatar options are shop power and excluded for us (hard rule 3).
+- **Strength and Intellect** also add physical and magical attack and defence (OSR; exact coefficients X between emulators).
+
+## Regeneration and potions
+
+- **Regeneration** (OSR, CDX; C). Every 4 s: 0.8% of maximum health and mana while standing still, 8% while sitting; nothing while walking, running or attacking; at least 1 point. Sitting down and standing up take 1.5 s each with no regeneration in between. A hit stands a sitting character up; moving or attacking stands the player up first.
+- **Fixed potions** (OSR, AEG; C). Grades by level; the amount is the grade value x (1 + attribute / 416) x 1.02^(level - 1), delivered in 5 equal steps over 4 s. Lock per potion kind (health, mana, vigor): 1.1 s for the Chinese side, 15.1 s for the European side. A refused use keeps the potion.
+- **Percentage potions** (C, values S): 20 to 100% of maximum, at once, 4.1 s lock that shares the kind's lock with fixed potions. Forum guides of 2007 to 2008 and a later iSRO guide give 3 to 5 s; the mobile version 3 s (8 s in the arena). No source gives 25 or 60 s; long locks belong to other items (purification pills 20 s, the berserk potion 180 s).
+- **Vigor potions** restore health and mana together and have their own lock (C): fixed vigor potions by grade, and vigor grains with 25% of both at once. In the official game the grains were shop items, which hard rule 3 excludes for us.
+- **Regeneration buffs from items** do not exist in the base game; only skills and avatar options raise the regeneration rate (C for the absence).
+
+## Aggro
+
+- **Target choice** (OSR binary read; S). Each species' behaviour row picks one rule: keep the first attacker, face the latest attacker, or by hate. Under hate the enemy tracks only its target and one challenger; a hit adds hate of about damage x 1.15, skills can add or remove hate. The challenger takes over with more hate or when the target has not hit for two attack intervals; a third attacker takes a seat only when it stands farther away than the target.
+- **Aggro link** (OSR; S). A hit pulls nearby enemies into the fight, each further link with half the hate (server setting, default 50%).
+
+## Loot and groups
+
+- **One roll per kill** (AEG, OSR; C). The drop list is rolled once per kill; group size and members change nothing. Only party enemies and higher ranks raise chances and gold.
+- **Ownership** (OSR; C for the timer). A drop is reserved for its owner for 30 s, then anyone may pick it up; untradeable items stay reserved. Drops lie about 180 s (measured; data says 10 to 40 s; X). Who becomes the item owner is not recovered by any source; the experience credit goes to the biggest hitter of the group with the most damage (OSR; S), and players commonly assume the same for items.
+- **Group types** (OSR, AEG, FOR; C). The founder sets two switches when forming the group, fixed for its life: experience free for all or shared, items free for all or shared. Shared experience allows 8 members, free for all 4.
+- **Shared items** (OSR; S). Whoever picks up passes the item in turn to the next member who is alive and within 100 m; a full inventory leaves it on the ground.
+- **Shared coins** (OSR, FOR; C). Split equally among members within 100 m of the pickup; the picker gets the remainder.
+- **Shared experience** (OSR, CDX; C). Members within 100 m share by level, including members who dealt no damage; bonus +10% per member after the first (Chinese side). Free-for-all groups pay each contributor by own damage, +3% per member.
