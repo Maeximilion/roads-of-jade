@@ -56,7 +56,7 @@ Recorded from the owner's answers in chat later on 2026-12-14, on travel in the 
 
 32. **The Jade Road's 10% speed bonus applies to players, mounts and caravans,** not to enemies, so pursuers gain nothing on the road.
 33. **Return scroll as in Silkroad Online plus an automatic rescue.** A cheap scroll from a merchant returns a player to the recall town after 30 s standing still; only death stops it; not within 15 s of combat and not with a loaded caravan. A player who falls through the map or reports or logs in at an invalid position goes back to the last valid ground position at once, without cost, without gain and without ending combat. The 30 s and 15 s are balance proposals.
-34. **Zone changes only out of combat, with the caravan.** No zone change within 15 s of combat. A trader's caravan within 30 m changes zone with its owner and both arrive at the defined entry point; without it the trader does not pass. The numbers are balance proposals.
+34. **Zone changes only out of combat, with the caravan.** No zone change within 15 s of combat. A trader's caravan within 30 m changes zone with its owner and both arrive at the defined entry point; without a loaded caravan the trader does not pass. An empty caravan left elsewhere, for example after a return scroll, does not hold its owner back, so nobody is locked in a zone. The numbers are balance proposals.
 
 ## 0. Summary
 

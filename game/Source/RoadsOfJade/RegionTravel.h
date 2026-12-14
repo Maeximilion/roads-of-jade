@@ -16,6 +16,12 @@ struct FTravelRules
     int32 RoadSpeedPercent = 110;
     // Allowance for latency when the server checks a reported move.
     int32 MoveTolerancePercent = 5;
+    // At most this much time counts toward one reported step, so idle time cannot be banked for a jump.
+    int32 MaxStepMs = 1000;
+    // Upward movement per second; falling is free.
+    int32 MaxClimbCmPerSecond = 400;
+    // The path of a step is checked for walkable ground at this spacing.
+    int32 PathSampleCm = 100;
     // No zone change and no return scroll within this time after combat.
     int32 CombatLockMs = 15000;
     // A player's caravan must be this close to change zone with its owner.

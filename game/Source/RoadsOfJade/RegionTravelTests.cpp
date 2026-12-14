@@ -57,6 +57,12 @@ bool FRegionRoadSpeedTest::RunTest(const FString& Parameters)
     Same(*this, TEXT("Twice the speed is refused on the road too"), Travel.Move(OnRoad, { 1800, 0, 100 }, 500, 2000),
         ETravelResult::TooFast);
 
+    // Idle time is not banked: after ten quiet seconds a step still counts as one second.
+    Same(*this, TEXT("No jump after waiting"), Travel.Move(OffRoad, { 520, 9000, 100 }, 500, 11000), ETravelResult::TooFast);
+    // Climbing is limited to 4 m per second; falling is free.
+    Same(*this, TEXT("No instant climb"), Travel.Move(OffRoad, { 520, 5000, 900 }, 500, 12000), ETravelResult::TooFast);
+    Same(*this, TEXT("A slope within the climb rate"), Travel.Move(OffRoad, { 520, 5100, 400 }, 500, 13000), ETravelResult::Accepted);
+
     // Route measurement for the scale test: the road leg is shorter in time by the bonus.
     const FRouteMeasure Road = MeasureRoute(Map, Huayin, { { -5000, 0, 100 }, { 5000, 0, 100 } }, 500);
     const FRouteMeasure Detour = MeasureRoute(Map, Huayin, { { -5000, 5000, 100 }, { 5000, 5000, 100 } }, 500);
@@ -84,13 +90,16 @@ bool FRegionZoneChangeTest::RunTest(const FString& Parameters)
     Same(*this, TEXT("Only a caravan can be refused, never a missing player"), Travel.ChangeZone(Caravan, West, 0),
         ETravelResult::UnknownTraveler);
     Same(*this, TEXT("The caravan is too far behind"), Travel.ChangeZone(Trader, West, 0), ETravelResult::CaravanTooFar);
-    Travel.Move(Caravan, { -9500, 2500, 100 }, 1000, 3000);
-    Travel.MarkCombat(Trader, 3000);
-    Same(*this, TEXT("No zone change within 15 s of combat"), Travel.ChangeZone(Trader, West, 17999), ETravelResult::InCombat);
-    Same(*this, TEXT("A walk away from the exit"), Travel.Move(Trader, { -8000, 0, 100 }, 500, 18000), ETravelResult::Accepted);
-    Same(*this, TEXT("Away from the exit area"), Travel.ChangeZone(Trader, West, 18000), ETravelResult::NotAtExit);
-    Same(*this, TEXT("Back at the exit"), Travel.Move(Trader, { -9500, 100, 100 }, 500, 21000), ETravelResult::Accepted);
-    Same(*this, TEXT("Trader and caravan change zone together"), Travel.ChangeZone(Trader, West, 21000), ETravelResult::Accepted);
+    for (int32 Step = 1; Step <= 5; ++Step)
+    {
+        Travel.Move(Caravan, { -9500, 5000 - Step * 500, 100 }, 1000, Step * 1000);
+    }
+    Travel.MarkCombat(Trader, 6000);
+    Same(*this, TEXT("No zone change within 15 s of combat"), Travel.ChangeZone(Trader, West, 20999), ETravelResult::InCombat);
+    Travel.MarkCombat(Caravan, 21000);
+    Same(*this, TEXT("Nor while the caravan itself is in combat"), Travel.ChangeZone(Trader, West, 35999), ETravelResult::InCombat);
+    Same(*this, TEXT("Trader and caravan change zone together, 15 s after the caravan's fight"),
+        Travel.ChangeZone(Trader, West, 36000), ETravelResult::Accepted);
     for (const int32 Id : { Trader, Caravan })
     {
         TestEqual(TEXT("Arrival in the next zone"), Travel.Find(Id)->Zone, Huazhou);
@@ -100,9 +109,21 @@ bool FRegionZoneChangeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The cargo is still loaded"), Travel.Find(Caravan)->bLoaded);
     TestEqual(TEXT("The owner is unchanged"), Travel.Find(Caravan)->OwnerId, Trader);
     TestEqual(TEXT("The owner still leads the caravan"), Travel.Find(Trader)->CaravanId, Caravan);
-    Travel.SetDefeated(Trader, true, 22000);
-    Same(*this, TEXT("A defeated player cannot move"), Travel.Move(Trader, { 9100, 0, 100 }, 500, 23000), ETravelResult::Defeated);
-    Same(*this, TEXT("A defeated player cannot change zone"), Travel.ChangeZone(Trader, East, 23000), ETravelResult::Defeated);
+    Travel.SetDefeated(Trader, true, 37000);
+    Same(*this, TEXT("A defeated player cannot move"), Travel.Move(Trader, { 9100, 0, 100 }, 500, 38000), ETravelResult::Defeated);
+    Same(*this, TEXT("A defeated player cannot change zone"), Travel.ChangeZone(Trader, East, 38000), ETravelResult::Defeated);
+
+    // Away from the exit, and a loaded caravan in another zone.
+    FRegionTravel Other(Map);
+    const int32 Hauler = Other.AddPlayer(Huayin, { -8000, 0, 100 }, 0);
+    Same(*this, TEXT("Away from the exit area"), Other.ChangeZone(Hauler, West, 0), ETravelResult::NotAtExit);
+    for (int32 Step = 1; Step <= 3; ++Step)
+    {
+        Other.Move(Hauler, { -8000 - Step * 500, 100, 100 }, 500, Step * 1000);
+    }
+    const int32 Loaded = Other.AddCaravan(Hauler, { -9500, 300, 100 }, true, 3000);
+    Other.Login(Loaded, Huazhou, { -9500, 300, 100 }, 3000);
+    Same(*this, TEXT("A loaded caravan in another zone blocks"), Other.ChangeZone(Hauler, West, 3000), ETravelResult::CaravanTooFar);
     return true;
 }
 
@@ -131,6 +152,14 @@ bool FRegionRescueTest::RunTest(const FString& Parameters)
     Same(*this, TEXT("A login in an unknown zone is rescued"), Travel.Login(Player, FName(TEXT("FixtureNowhere")), { 0, 0, 0 }, 6000),
         ETravelResult::Rescued);
     TestEqual(TEXT("At the last valid position of the known zone"), Travel.Find(Player)->Zone, Huayin);
+
+    // A step whose end lies on ground but whose path crosses a gap is rescued, not accepted.
+    FTravelMap Gap = Map;
+    Gap.Zones[0].Ground = { { { -10000, -10000 }, { -100, 10000 }, 0, 1000 }, { { 100, -10000 }, { 10000, 10000 }, 0, 1000 } };
+    FRegionTravel Over(Gap);
+    const int32 Jumper = Over.AddPlayer(Huayin, { -100, 0, 100 }, 0);
+    Same(*this, TEXT("No step across a gap"), Over.Move(Jumper, { 100, 0, 100 }, 500, 1000), ETravelResult::Rescued);
+    TestEqual(TEXT("Still on the near side"), Over.Find(Jumper)->PositionCm, FIntVector(-100, 0, 100));
     return true;
 }
 
@@ -182,6 +211,23 @@ bool FRegionReturnScrollTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Death ends the cast"), Free.Find(Walker)->bCasting);
     TestEqual(TEXT("A defeated player does not arrive"), Free.Find(Walker)->PositionCm, FIntVector(500, 2000, 100));
     Same(*this, TEXT("A defeated player cannot read a scroll"), Free.StartReturnScroll(Walker, 80000), ETravelResult::Defeated);
+
+    // An empty caravan left behind by the scroll does not lock its owner in the recall zone.
+    FRegionTravel Lock(Map);
+    const int32 Owner = Lock.AddPlayer(Huazhou, { 0, 0, 100 }, 0);
+    Lock.AddCaravan(Owner, { 0, 500, 100 }, false, 0);
+    Lock.SetReturnScrolls(Owner, 1);
+    Lock.SetRecallTown(Owner, Huayin);
+    Lock.StartReturnScroll(Owner, 0);
+    TestEqual(TEXT("No caravan can be added while the scroll works"), Lock.AddCaravan(Owner, { 0, 600, 100 }, true, 1000), 0);
+    Lock.AdvanceTo(30000);
+    for (int32 Step = 1; Step <= 24; ++Step)
+    {
+        Lock.Move(Owner, { -Step * 400, FMath::Max(0, 2000 - Step * 200), 100 }, 500, 30000 + Step * 1000);
+    }
+    Same(*this, TEXT("The owner passes the portal without the empty caravan"), Lock.ChangeZone(Owner, West, 54000),
+        ETravelResult::Accepted);
+    TestEqual(TEXT("The owner arrives in Huazhou"), Lock.Find(Owner)->Zone, Huazhou);
     return true;
 }
 }

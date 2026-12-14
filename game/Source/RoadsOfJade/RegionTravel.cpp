@@ -92,7 +92,8 @@ int32 FRegionTravel::AddCaravan(const int32 OwnerId, const FIntVector& PositionC
 {
     AdvanceTo(AtMs);
     const FTraveler* Owner = Find(OwnerId);
-    if (!Owner || Owner->Kind != ETravelerKind::Player || Owner->CaravanId != 0 || !Map.IsValidGround(Owner->Zone, PositionCm))
+    if (!Owner || Owner->Kind != ETravelerKind::Player || Owner->CaravanId != 0 || Owner->bCasting
+        || !Map.IsValidGround(Owner->Zone, PositionCm))
     {
         return 0;
     }
@@ -231,14 +232,27 @@ ETravelResult FRegionTravel::Move(const int32 TravelerId, const FIntVector& Posi
     }
     // The road bonus counts when the step starts or ends on the road.
     const bool bRoad = Map.IsOnRoad(Traveler->Zone, Traveler->PositionCm) || Map.IsOnRoad(Traveler->Zone, PositionCm);
+    const double Seconds = FMath::Min<int64>(NowMs - Traveler->LastMoveMs, Rules.MaxStepMs) / 1000.0;
     const double Allowed = static_cast<double>(BaseSpeedCmPerSecond) * (bRoad ? Rules.RoadSpeedPercent : 100) / 100.0
-        * (100 + Rules.MoveTolerancePercent) / 100.0 * (NowMs - Traveler->LastMoveMs) / 1000.0;
-    if (HorizontalDistance(Traveler->PositionCm, PositionCm) > Allowed)
+        * (100 + Rules.MoveTolerancePercent) / 100.0 * Seconds;
+    const double Distance = HorizontalDistance(Traveler->PositionCm, PositionCm);
+    if (Distance > Allowed || PositionCm.Z - Traveler->PositionCm.Z > Rules.MaxClimbCmPerSecond * Seconds)
     {
         return ETravelResult::TooFast;
     }
     Traveler->LastMoveMs = NowMs;
-    if (!Map.IsValidGround(Traveler->Zone, PositionCm))
+    // Every sample along the step must be walkable, so a step cannot cross a gap.
+    bool bPathOnGround = Map.IsValidGround(Traveler->Zone, PositionCm);
+    const int32 Samples = FMath::Max(1, static_cast<int32>(Distance / FMath::Max(1, Rules.PathSampleCm)));
+    for (int32 Index = 1; bPathOnGround && Index < Samples; ++Index)
+    {
+        const double T = static_cast<double>(Index) / Samples;
+        const FIntVector From = Traveler->PositionCm;
+        bPathOnGround = Map.IsValidGround(Traveler->Zone, FIntVector(
+            From.X + FMath::RoundToInt32((PositionCm.X - From.X) * T), From.Y + FMath::RoundToInt32((PositionCm.Y - From.Y) * T),
+            From.Z + FMath::RoundToInt32((PositionCm.Z - From.Z) * T)));
+    }
+    if (!bPathOnGround)
     {
         // Through the map or off the walkable ground: back to the last valid ground, no gain, combat unchanged.
         Traveler->PositionCm = Traveler->SafePositionCm;
@@ -283,9 +297,20 @@ ETravelResult FRegionTravel::ChangeZone(const int32 PlayerId, const FName Portal
         return ETravelResult::InCombat;
     }
     FTraveler* Caravan = FindMutable(Player->CaravanId);
-    if (Caravan && (Caravan->Zone != Player->Zone || HorizontalDistance(Caravan->PositionCm, Player->PositionCm) > Rules.CaravanReachCm))
+    const bool bCaravanNear = Caravan && Caravan->Zone == Player->Zone
+        && HorizontalDistance(Caravan->PositionCm, Player->PositionCm) <= Rules.CaravanReachCm;
+    if (Caravan && !bCaravanNear)
     {
-        return ETravelResult::CaravanTooFar;
+        // A loaded caravan must come along; an empty one left behind (after a return scroll) stays where it is.
+        if (Caravan->bLoaded)
+        {
+            return ETravelResult::CaravanTooFar;
+        }
+        Caravan = nullptr;
+    }
+    if (Caravan && (InCombat(*Caravan) || Caravan->bDefeated))
+    {
+        return ETravelResult::InCombat;
     }
     // Owner and caravan arrive together at the defined entry point.
     Place(*Player, Portal->ToZone, Portal->EntryCm);
