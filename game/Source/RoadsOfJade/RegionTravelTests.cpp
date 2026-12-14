@@ -69,6 +69,8 @@ bool FRegionRoadSpeedTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Route length"), Road.LengthCm, int64{10000});
     TestEqual(TEXT("Road time 10000 / 550 cm per second"), Road.TravelMs, int64{18182});
     TestEqual(TEXT("Off-road time 10000 / 500 cm per second"), Detour.TravelMs, int64{20000});
+    const FRouteMeasure OntoRoad = MeasureRoute(Map, Huayin, { { 0, 0, 100 }, { 0, 500, 100 } }, 500);
+    TestEqual(TEXT("A segment leaving the road gets the bonus, as a move does"), OntoRoad.TravelMs, int64{909});
     return true;
 }
 
@@ -160,6 +162,11 @@ bool FRegionRescueTest::RunTest(const FString& Parameters)
     const int32 Jumper = Over.AddPlayer(Huayin, { -100, 0, 100 }, 0);
     Same(*this, TEXT("No step across a gap"), Over.Move(Jumper, { 100, 0, 100 }, 500, 1000), ETravelResult::Rescued);
     TestEqual(TEXT("Still on the near side"), Over.Find(Jumper)->PositionCm, FIntVector(-100, 0, 100));
+    FTravelMap Narrow = Map;
+    Narrow.Zones[0].Ground = { { { -10000, -10000 }, { -75, 10000 }, 0, 1000 }, { { 75, -10000 }, { 10000, 10000 }, 0, 1000 } };
+    FRegionTravel Short(Narrow);
+    const int32 Hopper = Short.AddPlayer(Huayin, { -75, 0, 100 }, 0);
+    Same(*this, TEXT("A step of 150 cm checks its middle too"), Short.Move(Hopper, { 75, 0, 100 }, 500, 1000), ETravelResult::Rescued);
     return true;
 }
 

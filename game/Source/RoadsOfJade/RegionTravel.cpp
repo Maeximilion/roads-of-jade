@@ -243,7 +243,8 @@ ETravelResult FRegionTravel::Move(const int32 TravelerId, const FIntVector& Posi
     Traveler->LastMoveMs = NowMs;
     // Every sample along the step must be walkable, so a step cannot cross a gap.
     bool bPathOnGround = Map.IsValidGround(Traveler->Zone, PositionCm);
-    const int32 Samples = FMath::Max(1, static_cast<int32>(Distance / FMath::Max(1, Rules.PathSampleCm)));
+    // Rounded up, so no two checks lie farther apart than the sample spacing.
+    const int32 Samples = FMath::Max(1, FMath::CeilToInt32(Distance / FMath::Max(1, Rules.PathSampleCm)));
     for (int32 Index = 1; bPathOnGround && Index < Samples; ++Index)
     {
         const double T = static_cast<double>(Index) / Samples;
@@ -388,7 +389,8 @@ FRouteMeasure MeasureRoute(const FTravelMap& Map, const FName Zone, const TArray
     for (int32 Index = 1; Index < Points.Num(); ++Index)
     {
         const double Length = HorizontalDistance(Points[Index - 1], Points[Index]);
-        const bool bRoad = Map.IsOnRoad(Zone, Points[Index - 1]) && Map.IsOnRoad(Zone, Points[Index]);
+        // The same rule as a move: the bonus counts when the segment starts or ends on the road.
+        const bool bRoad = Map.IsOnRoad(Zone, Points[Index - 1]) || Map.IsOnRoad(Zone, Points[Index]);
         Result.LengthCm += FMath::RoundToInt64(Length);
         TravelMs += Length * 1000.0 * 100.0 / (static_cast<double>(BaseSpeedCmPerSecond) * (bRoad ? Rules.RoadSpeedPercent : 100));
     }
