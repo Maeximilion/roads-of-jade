@@ -13,23 +13,38 @@ Every level, health value, damage value, timer, quantity and rate below is a bal
 - **Idempotent grants.** Each reward a kill entitles a player to is granted at most once: one grant key per kill, player and reward source, also after duplicate or late events, a reconnect or a full inventory.
 - **Original.** Every enemy is our own design. A creature drawn from a classical source keeps its documented traits; the rest is designed here.
 
-How loot and experience are split in a group is open in [#142](https://github.com/Maeximilion/roads-of-jade/issues/142): personal loot or a transparent group pool, and shared or individual experience. This catalog proposes personal rolls for every eligible participant, so that a player who engaged first keeps their loot and experience when others help. The named Unique's party main find (#54) is a configured exception.
+**Personal loot** (owner decision 11 in [content research](content-research.md)). Every eligible participant gets their own loot and experience, so a player who engaged first keeps both when others help. A drop that its owner does not pick up becomes free for any player after 2 minutes (balance proposal). The named Unique's party main find (#54) is a configured exception. A group has up to five players (owner decision 10, [#142](https://github.com/Maeximilion/roads-of-jade/issues/142)); group encounters are tuned for four.
 
 ## Catalog
 
-The stable tier IDs are `Normal`, `Champion`, `Giant`, `Unique`, `Party`, `PartyChampion` and `PartyGiant`. Following [the game brief](game.md), Normal enemies come first, Champion, Giant and Unique encounters enter with progression, and the three party tiers appear infrequently in later areas. Huayin (from level 1), Huazhou (recommended from 30) and Chang'an (recommended from 55) are guidance, not lockouts.
+The stable tier IDs are `Normal`, `Champion`, `Giant`, `Unique`, `Party`, `PartyChampion` and `PartyGiant`. Following [the game brief](game.md), Normal enemies come first, Champion, Giant and Unique encounters enter with progression, and the three party tiers appear infrequently. Each tier appears only from its unlock level (owner decision 13), so new players meet only Normal enemies and the entry Unique. Huayin (from level 1), Huazhou (recommended from 30) and Chang'an (recommended from 55) are guidance, not lockouts. The China level cap is 80 (owner decision 9).
 
 | Tier | Role | Intended situation | Spawn rule | Loot profile | Readability |
 | --- | --- | --- | --- | --- | --- |
 | `Normal` | Everyday road and field enemy; teaches the kit | One player with any starter build | Spawn zones near the road with several candidate positions; one or two enemies per zone; random respawn window of 60 to 120 s | Coins and common materials; small chance of common equipment | Default silhouette of its family; one wind-up sound per attack |
 | `Champion` | A tougher variant of a Normal family that tests build and play | One player who uses armor, guard and focus well | Takes the place of a Normal spawn with a 5% chance, or uses fixed rare points; at most one per spawn zone; respawn window of 10 to 20 min | More coins than Normal; a guaranteed common material; a chance of uncommon | Family silhouette plus a distinct marker (banner, armor plates or colouring); a heavier attack sound |
-| `Giant` | A large creature that rewards the right build | One player with a fitting build (heavy armor or Fire); two players for the others | One per area at fixed, checked landmarks; respawn window of 45 to 90 min | A guaranteed uncommon item; a chance of rare; large crafting materials (hide, bone, horn) | Large silhouette that reads at distance; a ground-shake cue before each swing |
+| `Giant` | A large creature that rewards the right build | One player with a fitting build and recovery; two players for the others | One per area at fixed, checked landmarks; respawn window of 45 to 90 min | A guaranteed uncommon item; a chance of rare; large crafting materials (hide, bone, horn) | Large silhouette that reads at distance; a ground-shake cue before each swing |
 | `Unique` | A named world creature with its own spawn, loot and story | Entry level: one player with the starter kit; companion waves draw others in | One active at a time per Unique in the China region; spawns from a checked set of reachable places; a world message names the search area | Configured per Unique, not from the tier table (see [Ershu](#unique-ershu)) | Its own silhouette and its own named attack signals |
-| `Party` | A group-sized enemy for later areas | A group of four (planning assumption) | Off-road camps in Huazhou and Chang'an areas; respawn window of 15 to 30 min | One quality step above `Normal` | Camp banner and group marker visible before the pull |
-| `PartyChampion` | The leader of a camp; asks for roles | A group of four with one player holding aggro | One per camp, replacing the camp leader with a 10% chance; respawn window of 30 to 60 min | One quality step above `Champion` | Leader marker plus the `Champion` marker; a distinct call before heavy attacks |
-| `PartyGiant` | A rare group hunt in later areas | A group of four with a heavily armoured aggro holder | One per later area at checked landmarks; respawn window of 2 to 4 h | One quality step above `Giant`; rare crafting materials | `Giant` readability plus a group marker |
+| `Party` | A group-sized enemy | A group of four or five | Off-road camps in areas of level 10 and above; respawn window of 15 to 30 min | One quality step above `Normal` | Camp banner and group marker visible before the pull |
+| `PartyChampion` | The leader of a camp; asks for roles | A group of four or five with one player holding aggro | One per camp, replacing the camp leader with a 10% chance; respawn window of 30 to 60 min | One quality step above `Champion` | Leader marker plus the `Champion` marker; a distinct call before heavy attacks |
+| `PartyGiant` | A rare group hunt | A group of four or five with a heavily armoured aggro holder | One per area of level 30 and above at checked landmarks; respawn window of 2 to 4 h | One quality step above `Giant`; rare crafting materials | `Giant` readability plus a group marker |
 
-Event encounters reuse these tiers ([content research](content-research.md), section 3: mostly reskins, at most one new mesh set and one new boss behaviour per event). The draft danger weights of the standing proposal ([content research](content-research.md), part 3) use these tier IDs: Normal 1, Party 2, Champion 3, Giant 5, Party-Champion 6, Party-Giant 10, and Unique 10 only for a Unique without its own contribution meter (the Ershu has one, #54). Those weights predate this catalog and need re-rating against it: here a `Party` enemy outlasts every solo build, yet its weight is below `Champion`. This catalog proposes that NPC raiders and noise-drawn bandits, which interrupt runs, use `Normal` and `Champion` IDs for danger, budget and loot instead of an eighth tier; the owner decides this mapping.
+Event encounters reuse these tiers ([content research](content-research.md), section 3: mostly reskins, at most one new mesh set and one new boss behaviour per event). The draft danger weights of the standing proposal ([content research](content-research.md), part 3) use these tier IDs: Normal 1, Party 2, Champion 3, Giant 5, Party-Champion 6, Party-Giant 10, and Unique 10 only for a Unique without its own contribution meter (the Ershu has one, #54). Those weights predate this catalog and need re-rating against it: here a `Party` enemy outlasts every solo build, yet its weight is below `Champion`. NPC raiders and noise-drawn bandits, which interrupt runs, use the `Normal` and `Champion` IDs for danger, budget and loot, not an eighth tier (owner decision 14). The higher a caravan's cargo value, the more raiders appear and the higher the chance of `Party` and `PartyChampion` raiders, always within the unlock levels.
+
+### Scaling targets
+
+Owner decision 12 takes the tier scaling of Silkroad Online as a mechanic reference: a Champion is larger than a Normal enemy, a Giant larger than a Champion, and health, damage and experience scale by tier. Only the ratios are adopted; names, art and areas of that game are not. The values below are multipliers on a Normal enemy of the same level. The reference values come from public game-data research (srocodex.com and open-source server emulators, cross-checked with player measurements); where sources disagreed, the table takes the value most of them share. The `Unique` has its own values.
+
+| Tier | Unlock level | Health | Damage | Size | Experience |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Normal` | 1 | ×1 | ×1 | ×1 | ×1 |
+| `Champion` | 10 | ×2 | ×1 | ×1.5 | ×2 |
+| `Giant` | 11 | ×20 | ×1.5 | ×3 | ×15 |
+| `Party` | 10 | ×10 | ×1.2 | ×1, plus the group marker | ×7.5 |
+| `PartyChampion` | 20 | ×20 | ×1.2 | ×1.5 | ×15 |
+| `PartyGiant` | 30 | ×200 | ×1.2 | ×3 | ×112.5 |
+
+Health does not scale with the number of group members. These are targets: today's kit (flat 100 health, no healing, no potions) cannot carry a ×20 Giant or a ×200 Party Giant. The kit gains player health by level and healing potions and regeneration first (see the hand-over), and the paper fights are recomputed with these targets then.
 
 ### Rewards and levels
 
@@ -38,18 +53,18 @@ Balance proposal. Coins are integers in the smallest unit. A party tier pays eac
 | Tier | Level band | Coins per kill | Drops |
 | --- | --- | ---: | --- |
 | `Normal` | Every area, at its level | 10 | Common material 60%, common equipment 2% |
-| `Champion` | Every area, at its level plus 2 | 30 | Common material 100%, uncommon 25% |
-| `Giant` | From level 15, at area level plus 5 | 80 | Uncommon 100%, rare 10%, large material 100% |
+| `Champion` | From level 10, at area level plus 2 | 30 | Common material 100%, uncommon 25% |
+| `Giant` | From level 11, at area level plus 5 | 80 | Uncommon 100%, rare 10%, large material 100% |
 | `Unique` (Ershu) | Entry, levels 1 to 15 | 50 | See [Ershu](#unique-ershu) |
-| `Party` | From level 30 (Huazhou) | 40 | Uncommon 30% |
-| `PartyChampion` | From level 30 (Huazhou) | 100 | Uncommon 100%, rare 10% |
-| `PartyGiant` | From level 55 (Chang'an) | 200 | Rare 50%, rare material 100% |
+| `Party` | From level 10 | 40 | Uncommon 30% |
+| `PartyChampion` | From level 20 | 100 | Uncommon 100%, rare 10% |
+| `PartyGiant` | From level 30 | 200 | Rare 50%, rare material 100% |
 
 ## Paper fights
 
 ### Setup
 
-Each fight uses one enemy whose health, damage and interval are the balance proposal for its tier. The enemy stands in melee contact: enemies do not move yet, and chasing belongs to MMO-G03-04. Players have the flat 100 health of today's rules and no healing. Each player uses the abilities below in priority order whenever the global cooldown is free. Self buffs are used only when none is active. Players never move, so no cast is interrupted.
+These fights use prototype values that today's kit can carry, not the scaling targets above; they are recomputed once player health by level and recovery exist. Each fight uses one enemy whose health, damage and interval are the prototype value for its tier. The enemy stands in melee contact: enemies do not move yet, and chasing belongs to MMO-G03-04. Players have the flat 100 health of today's rules and no healing. Each player uses the abilities below in priority order whenever the global cooldown is free. Self buffs are used only when none is active. Players never move, so no cast is interrupted.
 
 | Build | Armor | Priority |
 | --- | --- | --- |
@@ -126,8 +141,8 @@ Translated literally: "There is a beast there. It is shaped like a rat, with a h
 | Attack signal | A double howl, like a dog's. Then the tail lifts and spreads, and a trail runs through the millet towards the target before the glide strike. The howl carries the warning without effects; the trail and the tail carry it without sound. |
 | Companions | Two announced waves of Normal-tier field rats. Their number grows when more players engage (#54 tests more than eight). |
 | Paper values | 150 health, 10 damage every 2 s. A level 1 character with only the starter kit wins in light armor: hengdao in 10 s with 60 health left, bow in 17 s with 20 health left. The companion waves add to this; their values come with #54. |
-| Spawn | One active Ershu at a time in the China region, on a checked set of reachable places on the Millet Slope. A world message names the search area. Respawn window of 90 to 150 min, so a player with one evening hour has a fair chance. The open frequency question of [#100](https://github.com/Maeximilion/roads-of-jade/issues/100) decides the final value. |
-| Loot | Guaranteed coins and general loot for every eligible participant. Ershu meat as an ingredient for a later medicine lifeskill, after the source, where eating it prevents a swollen belly and wards off poisons; it grants no combat power. A keepsake: either a class-neutral cosmetic from the chest or collectable fragments for a chosen keepsake; #100 asks for expected wins and a bad-luck bound for both and leaves the choice open. The special chests, MVP award and party main find of #54 are configured there. |
+| Spawn | One active Ershu at a time in the China region, on a checked set of reachable places on the Millet Slope. A world message names the search area. Respawn 3 to 6 hours after its defeat (owner decision 15). |
+| Loot | Guaranteed coins and general loot for every eligible participant. Ershu meat as an ingredient for a later medicine lifeskill, after the source, where eating it prevents a swollen belly and wards off poisons; it grants no combat power. A keepsake in both forms (owner decision 15, [#100](https://github.com/Maeximilion/roads-of-jade/issues/100)): a rare class-neutral cosmetic straight from the chest, and fragments from every win that guarantee it after a fixed number of wins as bad-luck protection. The special chests, MVP award and party main find of #54 are configured there. |
 
 ## Hand-over to MMO-G03-04 and later packages
 
@@ -139,16 +154,16 @@ Today's rules lack these parts, which the catalog assumes. Items that the accept
 | Movement, chase, leash and reset to the initial state | Melee contact in the paper fights, kiting, the reset rule | MMO-G03-04 |
 | Spawn zones, candidate positions and respawn windows | Spawn rules | MMO-G03-04 |
 | Regional encounter budget | Keeping the roads readable | Added criterion in #25 or a later package |
-| Loot rows keyed by tier and level, with data-driven test cases for scaling and pickup eligibility; a separate loot configuration per named Unique (Ershu); idempotent grant keys; optionally an event condition and a UTC window ([content research](content-research.md), section 12) | Loot profiles and rewards | MMO-G03-04; persistence in G04 |
+| Loot rows keyed by tier and level, with data-driven test cases for scaling and pickup eligibility; a separate loot configuration per named Unique (Ershu); idempotent grant keys; drop ownership that expires after 2 minutes | Loot profiles and rewards | MMO-G03-04; persistence in G04 |
+| Loot rows with an event condition, a UTC window and an idempotency key, tested at the window edges | Event loot (owner decision 16) | Added criterion in #25 |
+| Player health by level, healing potions and regeneration | The scaling targets | Added criterion in #25 (owner decision 12) |
 | Contribution events per encounter and phase: source, target and actual effect; intended attack before armor and threat taken, separate from health loss; interrupts and intercepts; effective healing, consumed shields, buff effects, cleanses and revives, each attributed once; the reward decision traceable after a reset, reconnect, repeated kill report and full inventory | Loot eligibility in groups, the Unique chests of #54, the standing proposal | MMO-G03-04 (the event types; healing itself comes later) |
 | Telegraphed attacks with wind-up time | Readability of Champion, Giant, Unique and party tiers | Wind-up timing in the enemy data: added criterion in #25; the signals: MMO-G03-06 |
-| Threat beyond the first hit, healing or recovery, a party concept | Longer group fights, party tiers in later areas | Later packages; group size is open in #142 |
+| Threat beyond the first hit, a party of up to five | Longer group fights, party tiers | Later packages |
 | Level effects on health and damage | Level bands per tier | [#50](https://github.com/Maeximilion/roads-of-jade/issues/50) |
 
-## Open questions for the owner
+## Owner decisions and open points
 
-- **Group size and loot split** ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)). The party tiers assume four players. Personal loot or a group pool, and shared or individual experience, are open.
-- **Level model (F26).** #50 records China 80 as agreed with the owner, while [the game brief](game.md) still shows 60 with overlevels; F26 asks to confirm it and align the documents. This sets the level bands of the tiers.
-- **Raider mapping.** Whether NPC raiders and noise-drawn bandits use the `Normal` and `Champion` IDs, as proposed above.
-- **Ershu spawn frequency and keepsake form** ([#100](https://github.com/Maeximilion/roads-of-jade/issues/100)).
-- **Event loot rows.** Whether #25 takes the event-condition loot rows proposed in [content research](content-research.md), section 12, as an added acceptance criterion under route A of F18.
+The owner answered the open questions of this catalog on 2026-12-14 (decisions 9 to 16 in [content research](content-research.md)): China cap 80, groups of up to five, personal loot that frees up after a short time, Silkroad Online's tier scaling and unlock levels as targets, raiders on the `Normal` and `Champion` tiers scaled by cargo value, the Ershu's 3 to 6 hour respawn with both keepsake forms, and event loot rows in MMO-G03-04.
+
+Still open: the danger weights of the standing proposal need re-rating against these tiers; the 2 minute drop release and all values marked as proposals wait for playtests.
