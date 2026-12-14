@@ -183,9 +183,10 @@ void FCombatEncounter::SpawnEnemy(FCombatant& Enemy)
     }
     else
     {
-        const FSpawnRoll Roll = RollSpawnTier(Zone.Level, ZoneArmed[Enemy.ZoneIndex], Content.Rates, Random);
-        Enemy.Tier = Roll.Tier;
-        ZoneArmed[Enemy.ZoneIndex] &= !Roll.bPartyRolled;
+        Enemy.Tier = RollSpawnTier(Zone.Level, ZoneArmed[Enemy.ZoneIndex], Content.Rates, Random).Tier;
+        // The arming holds until a party enemy appears (owner decision 18).
+        ZoneArmed[Enemy.ZoneIndex] &= Enemy.Tier != EEncounterTier::Party && Enemy.Tier != EEncounterTier::PartyChampion
+            && Enemy.Tier != EEncounterTier::PartyGiant;
     }
     const FEncounterTierRules& Tier = GetTierRules(Enemy.Tier);
     Enemy.Level = Zone.Level;
@@ -700,8 +701,10 @@ bool FCombatEncounter::SetPotions(const int32 PlayerId, const FName PotionId, co
     return true;
 }
 
-void FCombatEncounter::SetEventActive(const FName Event, const bool bActive)
+void FCombatEncounter::SetEventActive(const FName Event, const bool bActive, const int64 AtMs)
 {
+    // Kills already due happen under the old state.
+    AdvanceTo(AtMs);
     if (bActive)
     {
         ActiveEvents.Add(Event);
@@ -748,12 +751,11 @@ ECombatResult FCombatEncounter::UsePotion(const int32 PlayerId, const FName Poti
         Queued += Step.Amount;
     }
     SyncFocus(*Player, NowMs);
-    const bool bHealthFull = Player->Health + Queued >= Player->MaxHealth;
-    if ((Potion->Kind == EPotionKind::Health || Potion->Kind == EPotionKind::HealthPercent) && bHealthFull)
-    {
-        return ECombatResult::HealthFull;
-    }
-    if (Potion->Kind == EPotionKind::Vigor && bHealthFull && Player->Focus >= Rules.MaxFocus)
+    // Queued grade steps count only against another grade potion.
+    const bool bHealthFull = Player->Health >= Player->MaxHealth;
+    if ((Potion->Kind == EPotionKind::Health && Player->Health + Queued >= Player->MaxHealth)
+        || (Potion->Kind == EPotionKind::HealthPercent && bHealthFull)
+        || (Potion->Kind == EPotionKind::Vigor && bHealthFull && Player->Focus >= Rules.MaxFocus))
     {
         return ECombatResult::HealthFull;
     }
@@ -1138,21 +1140,6 @@ FCombatant* FCombatEncounter::FindNextTarget(const FCombatant& Enemy)
     return Best;
 }
 
-int32 FCombatEncounter::TopHateHolder(const FCombatant& Enemy) const
-{
-    int32 Best = 0;
-    int64 BestHate = 0;
-    for (const TPair<int32, int64>& Entry : Enemy.Hate)
-    {
-        if (Entry.Value > BestHate || (Entry.Value == BestHate && Entry.Key < Best))
-        {
-            Best = Entry.Key;
-            BestHate = Entry.Value;
-        }
-    }
-    return Best;
-}
-
 // Hate as in Silkroad Online (owner decision 24): a target seat and one challenger seat.
 void FCombatEncounter::AddHate(FCombatant& Enemy, const FCombatant& Player, const int32 Damage)
 {
@@ -1192,7 +1179,8 @@ void FCombatEncounter::AddHate(FCombatant& Enemy, const FCombatant& Player, cons
         Enemy.TargetLastHitMs = NowMs;
         return;
     }
-    if (Enemy.ChallengerId == 0 || Enemy.ChallengerId == Player.Id)
+    // A challenger who left, died or ran beyond the leash no longer holds the seat.
+    if (Enemy.ChallengerId == Player.Id || !CanChase(Enemy, Find(Enemy.ChallengerId)))
     {
         Enemy.ChallengerId = Player.Id;
         Enemy.ChallengerLastHitMs = NowMs;
@@ -1339,7 +1327,13 @@ void FCombatEncounter::RecordKill(FCombatant& Enemy)
         {
             TotalHate += Entry.Value;
         }
-        const int32 AggroHolder = Enemy.AggroId.IsSet() ? Enemy.AggroId.GetValue() : TopHateHolder(Enemy);
+        // The enemy turns from an absent target only on its next swing; the kill already looks past it.
+        const FCombatant* Holder = Enemy.AggroId.IsSet() ? Find(Enemy.AggroId.GetValue()) : nullptr;
+        if (!CanChase(Enemy, Holder))
+        {
+            Holder = FindNextTarget(Enemy);
+        }
+        const int32 AggroHolder = Holder ? Holder->Id : 0;
         const bool bLapsed = Enemy.ClaimAwaySinceMs >= 0 && NowMs - Enemy.ClaimAwaySinceMs > Rules.ClaimLapseMs;
         const bool bLowHate = Enemy.Hate.FindRef(Enemy.ClaimId) * 100 < TotalHate * Rules.ClaimMinHatePercent;
         Kill.ClaimId = (bLapsed || bLowHate) && AggroHolder != 0 ? AggroHolder : Enemy.ClaimId;

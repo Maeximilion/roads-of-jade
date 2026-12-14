@@ -475,8 +475,13 @@ bool FEncounterHateTest::RunTest(const FString& Parameters)
         TestFalse(TEXT("The party enemy disarms the spawn point"), Fight.IsSpawnPointArmed(Fight.Find(Enemy)->ZoneIndex));
     }
     {
-        // Claim holder and aggro holder differ: staged pickup.
-        FCombatEncounter Fight(GetBaseCombatRules(), Content, 12);
+        // Claim holder and aggro holder differ: staged pickup, on two guaranteed rows.
+        FEncounterContent TwoRows = Content;
+        TwoRows.Loot = {
+            { FName(TEXT("Normal.Coin")), FName(TEXT("Normal")), 1, 80, Coin, 1000, 10 },
+            { FName(TEXT("Normal.Gem.Fixture")), FName(TEXT("Normal")), 1, 80, FName(TEXT("Gem")), 1000, 1 },
+        };
+        FCombatEncounter Fight(GetBaseCombatRules(), TwoRows, 12);
         const int32 Tagger = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
         const int32 Tank = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
         const int32 Other = Fight.AddPlayer(NewCharacter(Hengdao), { 0, -100 });
@@ -508,12 +513,101 @@ bool FEncounterHateTest::RunTest(const FString& Parameters)
         }
         TestEqual(TEXT("The tank is the second owner"), Drop->SecondOwnerId, Tank);
         const int32 DropId = Drop->Id;
+        const int32 GemId = FindDrop(Fight, Tagger, FName(TEXT("Gem")))->Id;
         const int64 KillMs = Kill.TimeMs;
         Same(*this, TEXT("The tank waits for the first stage"), Fight.PickUpDrop(Tank, DropId, KillMs + 59999), ECombatResult::DropNotFree);
         Same(*this, TEXT("Others wait for both stages"), Fight.PickUpDrop(Other, DropId, KillMs + 60000), ECombatResult::DropNotFree);
         Same(*this, TEXT("The claim holder's stage is over"), Fight.PickUpDrop(Tagger, DropId, KillMs + 60000), ECombatResult::DropNotFree);
-        Same(*this, TEXT("Others still wait in the second stage"), Fight.PickUpDrop(Other, DropId, KillMs + 119999), ECombatResult::DropNotFree);
-        Same(*this, TEXT("The drop is free after both stages"), Fight.PickUpDrop(Other, DropId, KillMs + 120000), ECombatResult::Accepted);
+        Same(*this, TEXT("Others still wait in the second stage"), Fight.PickUpDrop(Other, GemId, KillMs + 119999), ECombatResult::DropNotFree);
+        Same(*this, TEXT("The aggro holder picks up in the second stage"), Fight.PickUpDrop(Tank, DropId, KillMs + 119999), ECombatResult::Accepted);
+        Same(*this, TEXT("The drop is free after both stages"), Fight.PickUpDrop(Other, GemId, KillMs + 120000), ECombatResult::Accepted);
+    }
+    {
+        // A challenger who left frees the seat; an absent target is not the aggro holder at the kill.
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, 16);
+        const int32 A = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 B = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 C = Fight.AddPlayer(NewCharacter(Hengdao), { 100, 0 });
+        const int32 Enemy = Fight.AddSpawnZone(Zone(Brute, 12, { { 200, 0 } }))[0];
+        for (const int32 Member : { A, B, C })
+        {
+            Fight.SelectTarget(Member, Enemy, 0);
+        }
+        Fight.StartAbility(A, HengdaoCut, 0);
+        Fight.StartAbility(B, HengdaoCut, 0);
+        Fight.RemoveFromZone(B, 500);
+        Fight.StartAbility(C, RisingSlash, 1000);
+        Fight.AdvanceTo(1500);
+        TestEqual(TEXT("A nearer attacker with more hate takes the seat a departed challenger held"),
+            Fight.Find(Enemy)->AggroId.Get(0), C);
+
+        FCombatEncounter Late(GetBaseCombatRules(), Content, 17);
+        const int32 Target = Late.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 Finisher = Late.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 PostId = Late.AddSpawnZone(Zone(Post, 12, { { 200, 0 } }))[0];
+        Late.SelectTarget(Target, PostId, 0);
+        Late.SelectTarget(Finisher, PostId, 0);
+        Late.StartAbility(Target, HengdaoCut, 0);
+        Late.StartAbility(Finisher, HengdaoCut, 100);
+        Late.RemoveFromZone(Target, 500);
+        Late.StartAbility(Finisher, HengdaoCut, 1100);
+        if (TestEqual(TEXT("The post falls before its next swing"), Late.GetKills().Num(), 1))
+        {
+            TestEqual(TEXT("The claim stays with the briefly absent first attacker"), Late.GetKills()[0].ClaimId, Target);
+            TestEqual(TEXT("The aggro holder at the kill is the present fighter"), Late.GetKills()[0].AggroHolderId, Finisher);
+        }
+
+        // A party roll that the level turns into a plain Champion keeps the spawn point armed.
+        const FEncounterContent ChampionParty = TrainingContent(Rates(1000, 0, 0, 1000));
+        FCombatEncounter Armed(GetBaseCombatRules(), ChampionParty, 18);
+        const int32 First = Armed.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 Second = Armed.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 Camp = Armed.AddSpawnZone(Zone(Post, 15, { { 200, 0 } }))[0];
+        Armed.SelectTarget(First, Camp, 0);
+        Armed.SelectTarget(Second, Camp, 0);
+        for (int64 AtMs = 0; AtMs <= 20000 && !Armed.Find(Camp)->IsDefeated(); AtMs += 1000)
+        {
+            Armed.StartAbility(First, HengdaoCut, AtMs);
+            Armed.StartAbility(Second, HengdaoCut, AtMs);
+        }
+        Armed.AdvanceTo(Armed.Find(Camp)->RespawnAtMs);
+        TestEqual(TEXT("Party Champion is locked at 15: a plain Champion appears"), Armed.Find(Camp)->Tier, EEncounterTier::Champion);
+        TestTrue(TEXT("The arming holds until a party enemy appears"), Armed.IsSpawnPointArmed(Armed.Find(Camp)->ZoneIndex));
+    }
+    {
+        // A Unique pays every eligible participant personally, a helper included, and nobody else.
+        FCombatEncounter Fight(GetBaseCombatRules(), GetChinaEncounterContent(), 19);
+        const int32 A = Fight.AddPlayer(NewCharacter(Hengdao, 5), { 0, 0 });
+        const int32 B = Fight.AddPlayer(NewCharacter(Hengdao, 5), { 0, 100 });
+        const int32 Healer = Fight.AddPlayer(NewCharacter(Bow, 5), { -1000, 0 });
+        const int32 Bystander = Fight.AddPlayer(NewCharacter(Bow, 5), { 0, -200 });
+        const int32 Unique = Fight.AddSpawnZone(Zone(Ershu, 1, { { 200, 0 } }, 1, true))[0];
+        Fight.SelectTarget(A, Unique, 0);
+        Fight.SelectTarget(B, Unique, 0);
+        bool bHealed = false;
+        for (int64 AtMs = 0; AtMs <= 30000 && !Fight.Find(Unique)->IsDefeated(); AtMs += 1000)
+        {
+            Fight.StartAbility(A, HengdaoCut, AtMs);
+            Fight.StartAbility(B, HengdaoCut, AtMs);
+            if (!bHealed && AtMs >= 3000)
+            {
+                bHealed = Fight.RecordSupport({ TEXT("fixture-unique-heal"), EContributionKind::Healing, Healer,
+                    Fight.Find(Unique)->AggroId.Get(0), Unique, 10 }, AtMs) == ECombatResult::Accepted;
+            }
+        }
+        TestTrue(TEXT("The helper's healing was accepted"), bHealed);
+        if (TestEqual(TEXT("The Unique falls"), Fight.GetKills().Num(), 1))
+        {
+            TestTrue(TEXT("Both fighters and the helper are eligible"), Fight.GetKills()[0].Eligible == TArray<int32>{ A, B, Healer });
+            for (const int32 Member : { A, B, Healer })
+            {
+                TestEqual(TEXT("Full Unique experience for each"), ExperienceOf(Fight, Member), 60);
+                TestEqual(TEXT("A personal keepsake fragment for each"), CountItem(Fight, Member, FName(TEXT("ErshuKeepsakeFragment"))), 1);
+            }
+            TestEqual(TEXT("The bystander gets nothing"), ExperienceOf(Fight, Bystander), 0);
+            TestNotNull(TEXT("Personal keys name the player"), Fight.GetDrops().FindByPredicate([&](const FLootDrop& Drop)
+                { return Drop.Key == FString::Printf(TEXT("%d:1:%d:Ershu.ErshuKeepsakeFragment"), Unique, Healer); }));
+        }
     }
     {
         // Claim lapse: away for more than 60 s passes the claim to the aggro holder; 59 s does not.
@@ -615,7 +709,7 @@ bool FEncounterEventLootTest::RunTest(const FString& Parameters)
     for (const auto& Case : Cases)
     {
         FCombatEncounter Fight(GetBaseCombatRules(), Content, 5, Case.KillUtc - 1000);
-        Fight.SetEventActive(Festival, Case.bActive);
+        Fight.SetEventActive(Festival, Case.bActive, 0);
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
         const int32 Enemy = Fight.AddSpawnZone(Zone(Dummy, 1, { { 100, 0 } }))[0];
         Fight.SelectTarget(Player, Enemy, 0);
@@ -635,10 +729,20 @@ bool FEncounterEventLootTest::RunTest(const FString& Parameters)
                 FString::Printf(TEXT("%d:1:Normal.Lantern.Fixture"), Enemy));
         }
         // Switching the event on after the kill and repeating the report changes nothing.
-        Fight.SetEventActive(Festival, true);
+        Fight.SetEventActive(Festival, true, Fight.GetNowMs());
         TestEqual(TEXT("A late report cannot add event loot"), Fight.GrantKillRewards(Enemy, 1), 0);
         TestEqual(TEXT("Lanterns unchanged"), CountItem(Fight, Player, Lantern), Case.Lanterns);
     }
+
+    // A kill already due before the event is switched off still counts as during the event.
+    FCombatEncounter Fight(GetBaseCombatRules(), Content, 6, StartUtc);
+    Fight.SetEventActive(Festival, true, 0);
+    const int32 Archer = Fight.AddPlayer(NewCharacter(Bow), FIntPoint::ZeroValue);
+    const int32 Enemy = Fight.AddSpawnZone(Zone(Dummy, 1, { { 1000, 0 } }))[0];
+    Fight.SelectTarget(Archer, Enemy, 0);
+    Fight.StartAbility(Archer, BowShot, 0);
+    Fight.SetEventActive(Festival, false, 1600);
+    TestEqual(TEXT("The shot that landed at 1.5 s earns the lantern"), CountItem(Fight, Archer, Lantern), 1);
     return true;
 }
 
@@ -694,19 +798,38 @@ bool FEncounterPlayerHealthTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("One potion is left"), Fight.Find(Player)->Potions.FindRef(HealthPotion1), 1);
     }
     {
-        // Percentage and vigor potions have their own locks of 25 s and 60 s.
+        // Vigor restores health and focus; each kind has its own lock; queued grade steps do not block a grain.
         FCombatEncounter Fight;
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
-        int64 AtMs = 0;
-        TakeHits(Fight, Player, 3, AtMs);
-        Fight.SetPotions(Player, HealthGrain, 2);
+        const int32 Attacker = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 10000, 50, 250, 1000 });
+        Fight.SetPotions(Player, HealthGrain, 3);
         Fight.SetPotions(Player, VigorGrain, 2);
-        const int32 Hurt = Fight.Find(Player)->Health;
-        Same(*this, TEXT("A grain heals at once"), Fight.UsePotion(Player, HealthGrain, AtMs), ECombatResult::Accepted);
-        TestEqual(TEXT("25% of 320"), Fight.Find(Player)->Health, Hurt + 80);
-        Same(*this, TEXT("The grain lock holds 25 s"), Fight.UsePotion(Player, HealthGrain, AtMs + 24999), ECombatResult::PotionCooldown);
-        Same(*this, TEXT("Vigor has its own lock"), Fight.UsePotion(Player, VigorGrain, AtMs + 25000), ECombatResult::Accepted);
-        Same(*this, TEXT("The vigor lock holds 60 s"), Fight.UsePotion(Player, VigorGrain, AtMs + 84999), ECombatResult::PotionCooldown);
+        Fight.SelectTarget(Player, Attacker, 0);
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        Fight.StartAbility(Player, RisingSlash, 2000);
+        Same(*this, TEXT("Vigor is drunk"), Fight.UsePotion(Player, VigorGrain, 2500), ECombatResult::Accepted);
+        TestEqual(TEXT("Vigor heals 25% of 320"), Fight.Find(Player)->Health, 300);
+        TestEqual(TEXT("Vigor restores 25% of focus, capped"), Fight.Find(Player)->Focus, 100);
+        Same(*this, TEXT("A grain during the vigor lock"), Fight.UsePotion(Player, HealthGrain, 2501), ECombatResult::Accepted);
+        Same(*this, TEXT("The vigor lock holds"), Fight.UsePotion(Player, VigorGrain, 2502), ECombatResult::PotionCooldown);
+        Same(*this, TEXT("The grain lock holds"), Fight.UsePotion(Player, HealthGrain, 2502), ECombatResult::PotionCooldown);
+        Fight.RemoveFromZone(Attacker, 3000);
+        Same(*this, TEXT("Still locked one moment before 25 s"), Fight.UsePotion(Player, HealthGrain, 27500), ECombatResult::PotionCooldown);
+        Same(*this, TEXT("The grain lock ends after 25 s"), Fight.UsePotion(Player, HealthGrain, 27501), ECombatResult::Accepted);
+        Same(*this, TEXT("Vigor at full health and focus is refused"), Fight.UsePotion(Player, VigorGrain, 62500), ECombatResult::HealthFull);
+
+        FCombatEncounter Queue;
+        const int32 Drinker = Queue.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        int64 AtMs = 0;
+        TakeHits(Queue, Drinker, 2, AtMs);
+        Queue.SetPotions(Drinker, HealthPotion1, 5);
+        Queue.SetPotions(Drinker, HealthGrain, 1);
+        for (int32 Index = 0; Index < 5; ++Index)
+        {
+            Queue.UsePotion(Drinker, HealthPotion1, AtMs + Index * 1100);
+        }
+        Same(*this, TEXT("A grain is not blocked by queued grade steps"),
+            Queue.UsePotion(Drinker, HealthGrain, AtMs + 4500), ECombatResult::Accepted);
     }
     {
         // The regeneration potion doubles the regeneration rate.

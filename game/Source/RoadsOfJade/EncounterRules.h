@@ -81,7 +81,7 @@ struct FSpawnRates
 struct FSpawnRoll
 {
     EEncounterTier Tier = EEncounterTier::Normal;
-    // The party roll succeeded, even where the level turned it into a plain tier; this disarms the spawn point.
+    // The party roll succeeded, even where the level turned it into a plain tier.
     bool bPartyRolled = false;
 };
 

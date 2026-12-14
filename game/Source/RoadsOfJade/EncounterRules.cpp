@@ -27,7 +27,7 @@ FSpawnRoll RollSpawnTier(const int32 Level, const bool bArmed, const FSpawnRates
     EEncounterTier Plain = RankRoll < Rates.GiantPermille ? EEncounterTier::Giant
         : RankRoll < Rates.GiantPermille + Rates.ChampionPermille ? EEncounterTier::Champion
         : EEncounterTier::Normal;
-    while (!Unlocked(Plain))
+    while (Plain != EEncounterTier::Normal && !Unlocked(Plain))
     {
         Plain = Plain == EEncounterTier::Giant ? EEncounterTier::Champion : EEncounterTier::Normal;
     }

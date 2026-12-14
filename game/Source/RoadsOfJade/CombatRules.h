@@ -390,7 +390,7 @@ public:
     void AdvanceTo(int64 NowMs);
     bool SetPotions(int32 PlayerId, FName PotionId, int32 Count);
     bool IsSpawnPointArmed(int32 ZoneIndex) const { return ZoneArmed.IsValidIndex(ZoneIndex) && ZoneArmed[ZoneIndex]; }
-    void SetEventActive(FName Event, bool bActive);
+    void SetEventActive(FName Event, bool bActive, int64 NowMs);
     ECombatResult RecordSupport(const FSupportReport& Report, int64 NowMs);
     // Decides the rewards of one kill once; a duplicate or late report returns 0.
     int32 GrantKillRewards(int32 EnemyId, int32 Life);
@@ -429,7 +429,6 @@ private:
     void SyncHealth(FCombatant& Player, int64 AtMs) const;
     void Heal(FCombatant& Player, FName PotionId, int32 Amount);
     void AddHate(FCombatant& Enemy, const FCombatant& Player, int32 Damage);
-    int32 TopHateHolder(const FCombatant& Enemy) const;
     void RefreshClaims(const FCombatant& Player);
     void SpawnEnemy(FCombatant& Enemy);
     void StartNewLife(FCombatant& Enemy);
