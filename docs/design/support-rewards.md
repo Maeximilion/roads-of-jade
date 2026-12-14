@@ -1,6 +1,6 @@
 # Support rewards
 
-Status: design, 2026-12-14. Owner decisions 26 to 31, 36 to 39 and 41 in [content research](../content-research.md) are settled; the rest is a proposal. Nothing here is built yet: it needs the support line, the group system ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) and the power limits ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
+Status: design, 2026-12-14. Owner decisions 26 to 31, 36 to 39 and 41 to 47 in [content research](../content-research.md) are settled; the rest is a proposal. Nothing here is built yet: it needs the support line, the group system ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) and the power limits ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
 
 ## Why
 
@@ -22,12 +22,12 @@ Three independent designs (a bonus pool, support as hate, a merit ledger) were e
 ## Decided by the owner on 2026-12-15
 
 - **Where the support line sits:** decisions 29 to 31. Each line is capped at the character level, lines combine freely, and the support line is a mastery line like the others; full commitment means two thirds of its own maximum.
-- **PvP healing** (decision 36): a separate capped reward, paid as job experience. The recommendation was no reward.
+- **PvP healing** (decisions 36 and 42 to 44): a separate capped reward, paid as experience for the healer's own active job, only in job PvP and only for healing a player of the healer's own side. The cap is 25% of the job experience the healed player earns from the same fight, for healing damage an opposing job player actually dealt. There is no automatic collusion lock: the server logs each job PvP fight, reports conspicuous patterns, and a human decides the sanction. The recommendation was no reward.
 - **Revives after a wipe where the enemy survived** (decision 37): not paid.
-- **Mastery changes outside combat** (decisions 38 and 39): as in Silkroad Online, only at a town NPC, level by level, for coins and a gathered item, with a part of the skill points returned and no cooldown; the shop sells a reset item with a full refund.
+- **Mastery changes outside combat** (decisions 38 and 39): as in Silkroad Online, only at a town NPC, level by level, for coins and a gathered item, with no cooldown; the shop sells a reset item. Decisions 45 to 47: every rank returns and the price is the hurdle; the gathered item drops from enemies near the player's own level and is bound to the character; the shop item resets a whole line at once without coins and without the gathered item.
 - **Unique eligibility** (decision 41): credited help or damage of at least 1% of the Unique's maximum health, built with [#54](https://github.com/Maeximilion/roads-of-jade/issues/54). Today a single support report makes a player eligible for a Unique's full personal loot and experience.
 
 ## Open for the owner
 
-- PvP healing: the cap, whose job experience it pays and the guard against two players healing each other's staged damage.
-- Mastery resets: the coin cost, the gathered item and the returned share of skill points; the shop item's price and whether it also replaces the coin cost and the gathered item ([MMO-G07-01](https://github.com/Maeximilion/roads-of-jade/issues/50)).
+- The price of the shop reset item ([MMO-G07-01](https://github.com/Maeximilion/roads-of-jade/issues/50)); the repository defines no shop currency yet.
+- Balance values for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55): the 25% share of PvP healing, and the coins and gathered items per reset rank.
