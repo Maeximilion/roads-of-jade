@@ -557,6 +557,22 @@ bool FEncounterHateTest::RunTest(const FString& Parameters)
             TestEqual(TEXT("The aggro holder at the kill is the present fighter"), Late.GetKills()[0].AggroHolderId, Finisher);
         }
 
+        // The killing blow that gives the challenger more hate also moves the target seat.
+        FCombatEncounter Lethal(GetBaseCombatRules(), Content, 20);
+        const int32 Opener = Lethal.AddPlayer(NewCharacter(Hengdao), { 0, 0 });
+        const int32 Closer = Lethal.AddPlayer(NewCharacter(Hengdao), { 0, 100 });
+        const int32 LethalPost = Lethal.AddSpawnZone(Zone(Post, 12, { { 200, 0 } }))[0];
+        Lethal.SelectTarget(Opener, LethalPost, 0);
+        Lethal.SelectTarget(Closer, LethalPost, 0);
+        Lethal.StartAbility(Opener, HengdaoCut, 0);
+        Lethal.StartAbility(Closer, HengdaoCut, 100);
+        Lethal.StartAbility(Closer, HengdaoCut, 1100);
+        if (TestEqual(TEXT("The second cut of the closer kills"), Lethal.GetKills().Num(), 1))
+        {
+            TestEqual(TEXT("The opener keeps the claim"), Lethal.GetKills()[0].ClaimId, Opener);
+            TestEqual(TEXT("The closer's lethal hate makes it the aggro holder"), Lethal.GetKills()[0].AggroHolderId, Closer);
+        }
+
         // A party roll that the level turns into a plain Champion keeps the spawn point armed.
         const FEncounterContent ChampionParty = TrainingContent(Rates(1000, 0, 0, 1000));
         FCombatEncounter Armed(GetBaseCombatRules(), ChampionParty, 18);
@@ -613,11 +629,14 @@ bool FEncounterHateTest::RunTest(const FString& Parameters)
         // Claim lapse: away for more than 60 s passes the claim to the aggro holder; 59 s does not.
         FCombatRules NoHateFloor = GetBaseCombatRules();
         NoHateFloor.ClaimMinHatePercent = 0;
-        const struct { const TCHAR* What; int64 AwayMs; bool bRemove; bool bKeeps; } Cases[] = {
-            { TEXT("Gone for 59 s keeps the claim"), 59000, true, true },
-            { TEXT("Gone for 61 s loses the claim"), 61000, true, false },
-            { TEXT("Beyond the leash for 59 s keeps the claim"), 59000, false, true },
-            { TEXT("Beyond the leash for 61 s loses the claim"), 61000, false, false },
+        // ReturnMs: 0 stays away until the kill; otherwise the player comes back that long after leaving.
+        const struct { const TCHAR* What; int64 AwayMs; bool bRemove; bool bKeeps; int64 ReturnMs; } Cases[] = {
+            { TEXT("Gone for 59 s keeps the claim"), 59000, true, true, 0 },
+            { TEXT("Gone for 61 s loses the claim"), 61000, true, false, 0 },
+            { TEXT("Beyond the leash for 59 s keeps the claim"), 59000, false, true, 0 },
+            { TEXT("Beyond the leash for 61 s loses the claim"), 61000, false, false, 0 },
+            { TEXT("Back after 59 s keeps the claim"), 65000, true, true, 59000 },
+            { TEXT("Back after 61 s does not regain the claim"), 65000, true, false, 61000 },
         };
         for (const auto& Case : Cases)
         {
@@ -636,6 +655,10 @@ bool FEncounterHateTest::RunTest(const FString& Parameters)
             else
             {
                 Fight.MoveCombatant(Tagger, { -5000, 0 }, 500);
+            }
+            if (Case.ReturnMs > 0)
+            {
+                Fight.ReconnectPlayer(Tagger, NewCharacter(Hengdao), 500 + Case.ReturnMs);
             }
             Fight.StartAbility(Killer, HengdaoCut, 500 + Case.AwayMs);
             if (!TestEqual(Case.What, Fight.GetKills().Num(), 1))

@@ -221,6 +221,7 @@ void FCombatEncounter::StartNewLife(FCombatant& Enemy)
     Enemy.ChallengerId = 0;
     Enemy.ClaimId = 0;
     Enemy.ClaimAwaySinceMs = -1;
+    Enemy.bClaimLapsed = false;
     const int32 EnemyId = Enemy.Id;
     Contributions.RemoveAll([EnemyId](const FContribution& Entry) { return Entry.EnemyId == EnemyId; });
 }
@@ -1153,7 +1154,8 @@ void FCombatEncounter::AddHate(FCombatant& Enemy, const FCombatant& Player, cons
         Enemy.ClaimId = Player.Id;
         RefreshClaims(Player);
     }
-    if (Enemy.AttackIntervalMs <= 0 || Enemy.IsDefeated())
+    // The killing blow still moves the seats, so the kill records the right aggro holder.
+    if (Enemy.AttackIntervalMs <= 0)
     {
         return;
     }
@@ -1212,6 +1214,7 @@ void FCombatEncounter::RefreshClaims(const FCombatant& Player)
             || (Enemy.LeashRangeCm > 0 && !WithinRange(Enemy.HomeCm, Player.PositionCm, Enemy.LeashRangeCm));
         if (!bAway)
         {
+            Enemy.bClaimLapsed |= Enemy.ClaimAwaySinceMs >= 0 && NowMs - Enemy.ClaimAwaySinceMs > Rules.ClaimLapseMs;
             Enemy.ClaimAwaySinceMs = -1;
         }
         else if (Enemy.ClaimAwaySinceMs < 0)
@@ -1334,7 +1337,8 @@ void FCombatEncounter::RecordKill(FCombatant& Enemy)
             Holder = FindNextTarget(Enemy);
         }
         const int32 AggroHolder = Holder ? Holder->Id : 0;
-        const bool bLapsed = Enemy.ClaimAwaySinceMs >= 0 && NowMs - Enemy.ClaimAwaySinceMs > Rules.ClaimLapseMs;
+        const bool bLapsed = Enemy.bClaimLapsed
+            || (Enemy.ClaimAwaySinceMs >= 0 && NowMs - Enemy.ClaimAwaySinceMs > Rules.ClaimLapseMs);
         const bool bLowHate = Enemy.Hate.FindRef(Enemy.ClaimId) * 100 < TotalHate * Rules.ClaimMinHatePercent;
         Kill.ClaimId = (bLapsed || bLowHate) && AggroHolder != 0 ? AggroHolder : Enemy.ClaimId;
         Kill.AggroHolderId = AggroHolder;

@@ -349,6 +349,8 @@ struct FCombatant
     // The first attacker of this life and since when the claim holder is away (dead, gone or beyond the leash).
     int32 ClaimId = 0;
     int64 ClaimAwaySinceMs = -1;
+    // The claim holder was away for longer than the lapse time; coming back does not undo it.
+    bool bClaimLapsed = false;
     EEncounterTier Tier = EEncounterTier::Normal;
     int32 Level = 1;
     FName LootProfile;
