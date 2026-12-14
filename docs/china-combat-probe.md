@@ -82,11 +82,12 @@ $expected = @(
     'ChinaCombat.Allocation', 'ChinaCombat.ArmorTrial', 'ChinaCombat.BuffLifecycle',
     'ChinaCombat.JobsAndArmor', 'ChinaCombat.SoloWeaponChoices',
     'Combat.BaseFight', 'Combat.CastAndInterruption', 'Combat.RejectedCommands',
-    'Combat.TargetSelection', 'ZoneCommands.StateTransitions'
+    'Combat.TargetSelection', 'Encounter.EventLoot', 'Encounter.GroupLoot', 'Encounter.PlayerHealth',
+    'Encounter.SoloLifecycle', 'Encounter.TierData', 'ZoneCommands.StateTransitions'
 ) | ForEach-Object { "RoadsOfJade.$_" }
 if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
     ($results.tests | Where-Object state -ne 'Success')) {
-    throw 'Expected all 13 project tests to succeed'
+    throw 'Expected all 18 project tests to succeed'
 }
 ```
 

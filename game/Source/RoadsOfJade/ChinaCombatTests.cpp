@@ -195,12 +195,15 @@ bool FChinaArmorTest::RunTest(const FString& Parameters)
         { EArmorProtection::Medium, 7000, 63 },
         { EArmorProtection::Heavy, 9000, 54 },
     };
+    // The probe compared armor at the prototype's flat 100 health.
+    FCombatRules FlatHealth = GetBaseCombatRules();
+    FlatHealth.PlayerHealthPerLevel = 0;
     for (const auto& Result : Expected)
     {
         Profile.TryEquipArmor(Result.Armor);
-        const auto RunFight = [this, &Profile]()
+        const auto RunFight = [this, &Profile, &FlatHealth]()
         {
-            FCombatEncounter Fight;
+            FCombatEncounter Fight(FlatHealth);
             const int32 Player = Fight.AddPlayer(Profile, FIntPoint::ZeroValue);
             const int32 Enemy = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 600, 20, 250, 1000 });
             Fight.SelectTarget(Player, Enemy, 0);

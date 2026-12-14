@@ -26,11 +26,38 @@ int32 ScaleDamage(const int32 Damage, const int32 Percent)
         ? static_cast<int32>(FMath::Clamp<int64>(int64{Damage} * Percent / 100, 1, MAX_int32))
         : 0;
 }
+
+int32 ScalePercent(const int32 Value, const int32 Percent)
+{
+    return static_cast<int32>(FMath::Clamp<int64>(int64{Value} * Percent / 100, 0, MAX_int32));
+}
+
+// Steps towards a target and stops at StopCm from it.
+FIntPoint MoveToward(const FIntPoint From, const FIntPoint To, const int64 StepCm, const int32 StopCm)
+{
+    const double Distance = FMath::Sqrt(static_cast<double>(DistanceSquared(From, To)));
+    const double Travel = FMath::Min(static_cast<double>(StepCm), Distance - StopCm);
+    if (Travel <= 0.0)
+    {
+        return From;
+    }
+    const double Ratio = Travel / Distance;
+    return {
+        From.X + static_cast<int32>(FMath::RoundToDouble((static_cast<double>(To.X) - From.X) * Ratio)),
+        From.Y + static_cast<int32>(FMath::RoundToDouble((static_cast<double>(To.Y) - From.Y) * Ratio)),
+    };
+}
 }
 
 const FCombatAbility* FCombatRules::FindAbility(const FName Id) const
 {
     return Abilities.FindByPredicate([Id](const FCombatAbility& Ability) { return Ability.Id == Id; });
+}
+
+int32 FCombatRules::GetPlayerMaxHealth(const int32 Level) const
+{
+    return static_cast<int32>(FMath::Clamp<int64>(
+        PlayerMaxHealth + int64{FMath::Max(Level, 1) - 1} * PlayerHealthPerLevel, 1, MAX_int32));
 }
 
 const FCombatRules& GetBaseCombatRules()
@@ -70,9 +97,10 @@ int32 FCombatEncounter::AddPlayer(const FCharacterProfile& Profile, const FIntPo
     Player.Id = Combatants.Num();
     Player.Kind = ECombatantKind::Player;
     Player.PositionCm = PositionCm;
-    Player.Health = Rules.PlayerMaxHealth;
     Player.Origin = Profile.GetOrigin();
     ApplyProfile(Player, Profile);
+    Player.Health = Player.MaxHealth;
+    Player.NextRegenMs = NowMs + Rules.HealthRegenIntervalMs;
     Player.Focus = Rules.MaxFocus;
     Player.FocusUpdatedMs = NowMs;
     return Player.Id;
@@ -85,7 +113,9 @@ int32 FCombatEncounter::AddNonPlayer(const FNonPlayerSetup& Setup)
     // A client must never be able to add a player through this path.
     Other.Kind = Setup.Kind == ECombatantKind::Player ? ECombatantKind::Object : Setup.Kind;
     Other.PositionCm = Setup.PositionCm;
-    Other.Health = FMath::Max(1, Setup.MaxHealth);
+    Other.HomeCm = Setup.PositionCm;
+    Other.MaxHealth = FMath::Max(1, Setup.MaxHealth);
+    Other.Health = Other.MaxHealth;
     if (Other.Kind == ECombatantKind::Enemy && Setup.AttackIntervalMs > 0 && Setup.AttackDamage > 0)
     {
         Other.AttackDamage = Setup.AttackDamage;
@@ -93,6 +123,77 @@ int32 FCombatEncounter::AddNonPlayer(const FNonPlayerSetup& Setup)
         Other.AttackIntervalMs = Setup.AttackIntervalMs;
     }
     return Other.Id;
+}
+
+TArray<int32> FCombatEncounter::AddSpawnZone(const FSpawnZone& Zone)
+{
+    const auto Unlocked = [&Zone](const EEncounterTier Tier) { return Zone.Level >= GetTierRules(Tier).UnlockLevel; };
+    TArray<int32> Ids;
+    if (!Content.FindFamily(Zone.Family) || !Unlocked(Zone.Tier) || Zone.MaxActive < 1
+        || Zone.MaxActive > TSet<FIntPoint>(Zone.Candidates).Num() || Zone.UpgradePermille < 0 || Zone.UpgradePermille > 1000
+        || (Zone.UpgradePermille > 0 && !Unlocked(Zone.UpgradeTier)))
+    {
+        return Ids;
+    }
+    const int32 ZoneIndex = Zones.Add(Zone);
+    for (int32 Index = 0; Index < Zone.MaxActive; ++Index)
+    {
+        FCombatant& Enemy = Combatants.AddDefaulted_GetRef();
+        Enemy.Id = Combatants.Num();
+        Enemy.Kind = ECombatantKind::Enemy;
+        Enemy.ZoneIndex = ZoneIndex;
+        SpawnEnemy(Enemy);
+        Ids.Add(Enemy.Id);
+    }
+    return Ids;
+}
+
+void FCombatEncounter::SpawnEnemy(FCombatant& Enemy)
+{
+    const FSpawnZone& Zone = Zones[Enemy.ZoneIndex];
+    const FEnemyFamily& Family = *Content.FindFamily(Zone.Family);
+    const bool bUpgrade = Zone.UpgradePermille > 0 && Random.RandRange(0, 999) < Zone.UpgradePermille;
+    Enemy.Tier = bUpgrade ? Zone.UpgradeTier : Zone.Tier;
+    const FEncounterTierRules& Tier = GetTierRules(Enemy.Tier);
+    Enemy.Level = Zone.Level;
+    Enemy.MaxHealth = FMath::Max(1, ScalePercent(Family.Health, Tier.HealthPercent));
+    Enemy.Health = Enemy.MaxHealth;
+    Enemy.AttackDamage = ScaleDamage(Family.Damage, Tier.DamagePercent);
+    Enemy.AttackRangeCm = Family.AttackRangeCm;
+    Enemy.AttackIntervalMs = Family.AttackIntervalMs;
+    Enemy.MoveCmPerSecond = Family.MoveCmPerSecond;
+    Enemy.LeashRangeCm = Family.LeashRangeCm;
+    Enemy.Experience = ScalePercent(Family.Experience, Tier.ExperiencePercent);
+    Enemy.LootProfile = Enemy.Tier == EEncounterTier::Unique ? Family.Id : Tier.Id;
+    Enemy.AggroId.Reset();
+    Enemy.RespawnAtMs = 0;
+
+    // Every other live enemy of the zone keeps its candidate place.
+    TArray<FIntPoint> Free = Zone.Candidates.FilterByPredicate([this, &Enemy](const FIntPoint Candidate)
+    {
+        return !Combatants.ContainsByPredicate([&Enemy, Candidate](const FCombatant& Other)
+            { return Other.Id != Enemy.Id && Other.ZoneIndex == Enemy.ZoneIndex && !Other.IsDefeated() && Other.HomeCm == Candidate; });
+    });
+    Enemy.HomeCm = Free[Random.RandRange(0, Free.Num() - 1)];
+    Enemy.PositionCm = Enemy.HomeCm;
+    Events.Add({ NowMs, ECombatEventType::Spawned, Enemy.Id, Enemy.Id, Tier.Id, Enemy.Level, ECombatResult::Accepted });
+}
+
+void FCombatEncounter::StartNewLife(FCombatant& Enemy)
+{
+    ++Enemy.Life;
+    Enemy.Phase = 0;
+    const int32 EnemyId = Enemy.Id;
+    Contributions.RemoveAll([EnemyId](const FContribution& Entry) { return Entry.EnemyId == EnemyId; });
+}
+
+void FCombatEncounter::ResetEnemy(FCombatant& Enemy)
+{
+    Enemy.AggroId.Reset();
+    Enemy.Health = Enemy.MaxHealth;
+    Enemy.PositionCm = Enemy.HomeCm;
+    StartNewLife(Enemy);
+    Events.Add({ NowMs, ECombatEventType::Reset, Enemy.Id, Enemy.Id, NAME_None, 0, ECombatResult::Accepted });
 }
 
 const FCombatant* FCombatEncounter::Find(const int32 Id) const
@@ -125,6 +226,8 @@ void FCombatEncounter::ApplyProfile(FCombatant& Player, const FCharacterProfile&
 {
     static const FName China(TEXT("China"));
     Player.Weapon = Profile.GetWeapon();
+    Player.MaxHealth = Rules.GetPlayerMaxHealth(Profile.Progress.Level);
+    Player.Health = FMath::Min(Player.Health, Player.MaxHealth);
     Player.Armor = Profile.GetOrigin() == China && Profile.GetArmor().IsSet()
         ? Rules.ChinaArmor.FindRef(Profile.GetArmor().GetValue())
         : FCombatArmorModifiers{};
@@ -196,6 +299,26 @@ void FCombatEncounter::SyncFocus(FCombatant& Player, const int64 AtMs) const
         : Player.FocusUpdatedMs + Gained * Rules.FocusRegenIntervalMs;
 }
 
+void FCombatEncounter::SyncHealth(FCombatant& Player, const int64 AtMs) const
+{
+    if (Player.Kind != ECombatantKind::Player || Player.IsDefeated())
+    {
+        return;
+    }
+    if (Player.Health < Player.MaxHealth && AtMs >= Player.NextRegenMs)
+    {
+        const int64 Ticks = (AtMs - Player.NextRegenMs) / Rules.HealthRegenIntervalMs + 1;
+        const int64 PerTick = FMath::Max(1, ScalePercent(Player.MaxHealth, Rules.HealthRegenPercent));
+        Player.Health = static_cast<int32>(FMath::Min<int64>(Player.MaxHealth, Player.Health + Ticks * PerTick));
+        Player.NextRegenMs += Ticks * Rules.HealthRegenIntervalMs;
+    }
+    if (Player.Health >= Player.MaxHealth)
+    {
+        // Ticks never pile up at full health.
+        Player.NextRegenMs = AtMs + Rules.HealthRegenIntervalMs;
+    }
+}
+
 void FCombatEncounter::AdvanceTo(int64 TargetMs)
 {
     TargetMs = FMath::Max(TargetMs, NowMs);
@@ -220,6 +343,14 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
                 NextMs = Combatant.NextAttackMs;
             }
         }
+        for (FCombatant& Combatant : Combatants)
+        {
+            if (Combatant.RespawnAtMs > 0 && Combatant.RespawnAtMs < NextMs)
+            {
+                Next = &Combatant;
+                NextMs = Combatant.RespawnAtMs;
+            }
+        }
         if (!Next)
         {
             break;
@@ -231,9 +362,14 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
             Next->bCasting = false;
             ResolveCast(*Next, *Rules.FindAbility(Next->CastAbility), Next->CastTargetId);
         }
-        else
+        else if (Next->AggroId.IsSet() && Next->NextAttackMs == NextMs)
         {
             ResolveEnemyAttack(*Next);
+        }
+        else
+        {
+            StartNewLife(*Next);
+            SpawnEnemy(*Next);
         }
     }
 
@@ -243,6 +379,7 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         if (Combatant.Kind == ECombatantKind::Player)
         {
             SyncFocus(Combatant, NowMs);
+            SyncHealth(Combatant, NowMs);
             if (Combatant.ActiveBuff.IsSet() && NowMs >= Combatant.ActiveBuff->EndsMs)
             {
                 Combatant.ActiveBuff.Reset();
@@ -474,6 +611,195 @@ ECombatResult FCombatEncounter::CancelCast(const int32 CasterId, const int64 AtM
     return ECombatResult::Accepted;
 }
 
+bool FCombatEncounter::SetPotions(const int32 PlayerId, const int32 Count)
+{
+    FCombatant* Player = FindMutable(PlayerId);
+    if (!Player || Player->Kind != ECombatantKind::Player || Count < 0)
+    {
+        return false;
+    }
+    Player->Potions = Count;
+    return true;
+}
+
+void FCombatEncounter::SetEventActive(const FName Event, const bool bActive)
+{
+    if (bActive)
+    {
+        ActiveEvents.Add(Event);
+    }
+    else
+    {
+        ActiveEvents.Remove(Event);
+    }
+}
+
+ECombatResult FCombatEncounter::UsePotion(const int32 PlayerId, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    FCombatant* Player = FindCommandablePlayer(PlayerId);
+    if (!Player)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    if (Player->IsDefeated())
+    {
+        return ECombatResult::CasterDefeated;
+    }
+    if (Player->Potions <= 0)
+    {
+        return ECombatResult::NoPotion;
+    }
+    if (NowMs < Player->PotionReadyMs)
+    {
+        return ECombatResult::PotionCooldown;
+    }
+    if (Player->Health >= Player->MaxHealth)
+    {
+        return ECombatResult::HealthFull;
+    }
+    const int32 Healed = FMath::Min(
+        FMath::Max(1, ScalePercent(Player->MaxHealth, Rules.PotionHealPercent)), Player->MaxHealth - Player->Health);
+    Player->Health += Healed;
+    --Player->Potions;
+    Player->PotionReadyMs = NowMs + Rules.PotionCooldownMs;
+    SyncHealth(*Player, NowMs);
+    Events.Add({ NowMs, ECombatEventType::Healed, PlayerId, PlayerId, FName(TEXT("HealthPotion")), Healed, ECombatResult::Accepted });
+    return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::PickUpDrop(const int32 PlayerId, const int32 DropId, const int64 AtMs, const bool bInventoryFull)
+{
+    AdvanceTo(AtMs);
+    const FCombatant* Player = FindCommandablePlayer(PlayerId);
+    if (!Player)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    if (Player->IsDefeated())
+    {
+        return ECombatResult::CasterDefeated;
+    }
+    FLootDrop* Drop = Drops.FindByPredicate([DropId](const FLootDrop& Entry) { return Entry.Id == DropId; });
+    if (!Drop)
+    {
+        return ECombatResult::UnknownDrop;
+    }
+    if (Drop->TakenBy != 0)
+    {
+        return ECombatResult::DropTaken;
+    }
+    if (Drop->OwnerId != PlayerId && NowMs < Drop->FreeMs)
+    {
+        return ECombatResult::DropNotFree;
+    }
+    if (!WithinRange(Player->PositionCm, Drop->PositionCm, Rules.PickupRangeCm))
+    {
+        return ECombatResult::TargetOutOfRange;
+    }
+    if (bInventoryFull)
+    {
+        return ECombatResult::InventoryFull;
+    }
+    Drop->TakenBy = PlayerId;
+    Events.Add({ NowMs, ECombatEventType::PickedUp, PlayerId, DropId, Drop->Item, Drop->Quantity, ECombatResult::Accepted });
+    return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::RecordSupport(const FSupportReport& Report, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    const bool bBeneficiaryKind = Report.Kind != EContributionKind::Interrupt && Report.Kind != EContributionKind::Intercept;
+    if (Report.Key.IsEmpty() || Report.Kind == EContributionKind::Damage || Report.Kind == EContributionKind::ThreatTaken
+        || Report.Amount <= 0 || (bBeneficiaryKind && Report.BeneficiaryId == Report.SourceId))
+    {
+        return ECombatResult::InvalidReport;
+    }
+    if (SupportKeys.Contains(Report.Key))
+    {
+        return ECombatResult::DuplicateReport;
+    }
+    const FCombatant* Source = FindCommandablePlayer(Report.SourceId);
+    if (!Source)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    if (Source->IsDefeated())
+    {
+        return ECombatResult::CasterDefeated;
+    }
+    const FCombatant* Enemy = Find(Report.EnemyId);
+    if (!Enemy || Enemy->Kind != ECombatantKind::Enemy)
+    {
+        return ECombatResult::UnknownTarget;
+    }
+    if (Enemy->bGone)
+    {
+        return ECombatResult::TargetGone;
+    }
+    if (Enemy->IsDefeated())
+    {
+        return ECombatResult::TargetDefeated;
+    }
+    const bool bEngaged = bBeneficiaryKind
+        ? Contributions.ContainsByPredicate([&Report](const FContribution& Entry)
+            {
+                return Entry.EnemyId == Report.EnemyId && Entry.Kind == EContributionKind::ThreatTaken
+                    && Entry.TargetId == Report.BeneficiaryId && Entry.Actual > 0;
+            })
+        : Enemy->AggroId.IsSet();
+    if (!bEngaged)
+    {
+        return ECombatResult::NotEngaged;
+    }
+    SupportKeys.Add(Report.Key);
+    Contributions.Add({ Enemy->Id, Enemy->Life, Enemy->Phase, Report.SourceId, Report.BeneficiaryId, Report.Kind,
+        Report.Amount, Report.Amount });
+    return ECombatResult::Accepted;
+}
+
+int32 FCombatEncounter::GrantKillRewards(const int32 EnemyId, const int32 Life)
+{
+    FKillRecord* Kill = Kills.FindByPredicate(
+        [EnemyId, Life](const FKillRecord& Entry) { return Entry.EnemyId == EnemyId && Entry.Life == Life; });
+    if (!Kill || Kill->bRewardsDecided)
+    {
+        return 0;
+    }
+    Kill->bRewardsDecided = true;
+    // The kill time decides event windows, so a late report cannot change the outcome.
+    const int64 UtcMs = StartUtcMs + Kill->TimeMs;
+    int32 Granted = 0;
+    for (const int32 PlayerId : Kill->Eligible)
+    {
+        const FString Prefix = FString::Printf(TEXT("%d:%d:%d:"), EnemyId, Life, PlayerId);
+        if (Kill->Experience > 0)
+        {
+            ExperienceGrants.Add({ Prefix + TEXT("Experience"), PlayerId, Kill->Experience });
+            ++Granted;
+        }
+        for (const FLootRow& Row : Content.Loot)
+        {
+            if (Row.Profile != Kill->LootProfile || Kill->Level < Row.MinLevel || Kill->Level > Row.MaxLevel
+                || (!Row.Event.IsNone() && !ActiveEvents.Contains(Row.Event))
+                || (Row.EndUtcMs > 0 && (UtcMs < Row.StartUtcMs || UtcMs >= Row.EndUtcMs)))
+            {
+                continue;
+            }
+            const FString Key = Prefix + Row.Id.ToString();
+            // Seeded by the grant key: a replayed decision rolls the same result.
+            FRandomStream Roll(static_cast<int32>(HashCombine(GetTypeHash(Seed), GetTypeHash(Key))));
+            if (Roll.RandRange(0, 999) < Row.ChancePermille)
+            {
+                Drops.Add({ Drops.Num() + 1, Key, PlayerId, Row.Item, Row.Quantity, Kill->PositionCm,
+                    Kill->TimeMs + Rules.DropReleaseMs });
+                ++Granted;
+            }
+        }
+    }
+    return Granted;
+}
+
 void FCombatEncounter::MoveCombatant(const int32 Id, const FIntPoint PositionCm, const int64 AtMs)
 {
     AdvanceTo(AtMs);
@@ -545,19 +871,66 @@ void FCombatEncounter::ResolveCast(FCombatant& Caster, const FCombatAbility& Abi
     {
         Damage = ScaleDamage(Damage, Buff->WeaponDamagePercent);
     }
-    ApplyDamage(Caster, *FindMutable(TargetId), Ability.Id, Damage);
+    ApplyDamage(Caster, *FindMutable(TargetId), Ability.Id, Damage, Damage);
+}
+
+bool FCombatEncounter::CanChase(const FCombatant& Enemy, const FCombatant* Target) const
+{
+    return Target && !Target->bGone && !Target->IsDefeated()
+        && (Enemy.LeashRangeCm <= 0 || WithinRange(Enemy.HomeCm, Target->PositionCm, Enemy.LeashRangeCm));
+}
+
+// shortcut: first-hit aggro with the strongest remaining damage dealer as fallback; real threat comes later.
+FCombatant* FCombatEncounter::FindNextContributor(const FCombatant& Enemy)
+{
+    TMap<int32, int64> DamageBySource;
+    for (const FContribution& Entry : Contributions)
+    {
+        if (Entry.EnemyId == Enemy.Id && Entry.Kind == EContributionKind::Damage)
+        {
+            DamageBySource.FindOrAdd(Entry.SourceId) += Entry.Actual;
+        }
+    }
+    FCombatant* Best = nullptr;
+    int64 BestDamage = 0;
+    for (const TPair<int32, int64>& Entry : DamageBySource)
+    {
+        FCombatant* Candidate = FindMutable(Entry.Key);
+        if (Entry.Value > 0 && CanChase(Enemy, Candidate) && !Candidate->bHidden
+            && (!Best || Entry.Value > BestDamage || (Entry.Value == BestDamage && Candidate->Id < Best->Id)))
+        {
+            Best = Candidate;
+            BestDamage = Entry.Value;
+        }
+    }
+    return Best;
 }
 
 void FCombatEncounter::ResolveEnemyAttack(FCombatant& Enemy)
 {
     Enemy.NextAttackMs += Enemy.AttackIntervalMs;
     FCombatant* Target = FindMutable(Enemy.AggroId.GetValue());
-    if (!Target || Target->bGone || Target->IsDefeated())
+    if (!CanChase(Enemy, Target))
     {
-        Enemy.AggroId.Reset();
+        Target = FindNextContributor(Enemy);
+        if (!Target)
+        {
+            ResetEnemy(Enemy);
+            return;
+        }
+        Enemy.AggroId = Target->Id;
+    }
+    if (Target->bHidden)
+    {
         return;
     }
-    if (Target->bHidden || !WithinRange(Enemy.PositionCm, Target->PositionCm, Enemy.AttackRangeCm))
+    // shortcut: the enemy moves on its attack cadence in a straight line; navigation comes with the region map.
+    if (Enemy.MoveCmPerSecond > 0 && !WithinRange(Enemy.PositionCm, Target->PositionCm, Enemy.AttackRangeCm))
+    {
+        Enemy.PositionCm = MoveToward(Enemy.PositionCm, Target->PositionCm,
+            int64{Enemy.MoveCmPerSecond} * Enemy.AttackIntervalMs / 1000, FMath::Max(0, Enemy.AttackRangeCm - 2));
+    }
+    if (!WithinRange(Enemy.PositionCm, Target->PositionCm, Enemy.AttackRangeCm))
     {
         return;
     }
@@ -566,14 +939,30 @@ void FCombatEncounter::ResolveEnemyAttack(FCombatant& Enemy)
     {
         Damage = ScaleDamage(Damage, Buff->IncomingDamagePercent);
     }
-    ApplyDamage(Enemy, *Target, NAME_None, Damage);
+    ApplyDamage(Enemy, *Target, NAME_None, Damage, Enemy.AttackDamage);
 }
 
-void FCombatEncounter::ApplyDamage(FCombatant& Source, FCombatant& Target, const FName AbilityId, const int32 Amount)
+void FCombatEncounter::ApplyDamage(
+    FCombatant& Source, FCombatant& Target, const FName AbilityId, const int32 Amount, const int32 Intended)
 {
+    SyncHealth(Target, NowMs);
     const int32 Dealt = FMath::Min(Amount, Target.Health);
     Target.Health -= Dealt;
     Events.Add({ NowMs, ECombatEventType::Hit, Source.Id, Target.Id, AbilityId, Dealt, ECombatResult::Accepted });
+    if (Target.Kind == ECombatantKind::Player)
+    {
+        Target.NextRegenMs = NowMs + Rules.HealthRegenDelayMs;
+    }
+    if (Source.Kind == ECombatantKind::Player && Target.Kind == ECombatantKind::Enemy)
+    {
+        Contributions.Add({ Target.Id, Target.Life, Target.Phase, Source.Id, Target.Id, EContributionKind::Damage,
+            Intended, Dealt });
+    }
+    else if (Source.Kind == ECombatantKind::Enemy && Target.Kind == ECombatantKind::Player)
+    {
+        Contributions.Add({ Source.Id, Source.Life, Source.Phase, Source.Id, Target.Id, EContributionKind::ThreatTaken,
+            Intended, Dealt });
+    }
 
     if (Target.AttackIntervalMs > 0 && !Target.AggroId.IsSet() && !Target.IsDefeated())
     {
@@ -589,6 +978,31 @@ void FCombatEncounter::ApplyDamage(FCombatant& Source, FCombatant& Target, const
         {
             Interrupt(Target, ECombatResult::CasterDefeated);
         }
+        if (Target.Kind == ECombatantKind::Enemy)
+        {
+            RecordKill(Target);
+        }
+    }
+}
+
+void FCombatEncounter::RecordKill(FCombatant& Enemy)
+{
+    FKillRecord& Kill = Kills.Add_GetRef({ Enemy.Id, Enemy.Life, Enemy.Tier, Enemy.Level, Enemy.LootProfile,
+        Enemy.Experience, Enemy.PositionCm, NowMs });
+    // Own effective damage or accepted support counts; group membership and the last hit add nothing.
+    for (const FContribution& Entry : Contributions)
+    {
+        if (Entry.EnemyId == Enemy.Id && Entry.Kind != EContributionKind::ThreatTaken && Entry.Actual > 0)
+        {
+            Kill.Eligible.AddUnique(Entry.SourceId);
+        }
+    }
+    Kill.Eligible.Sort();
+    GrantKillRewards(Enemy.Id, Enemy.Life);
+    if (Enemy.ZoneIndex != INDEX_NONE)
+    {
+        const FEncounterTierRules& Tier = GetTierRules(Enemy.Tier);
+        Enemy.RespawnAtMs = NowMs + Random.RandRange(Tier.RespawnMinMs, Tier.RespawnMaxMs);
     }
 }
 

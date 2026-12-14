@@ -16,6 +16,7 @@ The owner accepted the scope of the closed multiplayer prototype on 2 December 2
 - [G02 client frame-time benchmark](docs/reference-scene-benchmark.md)
 - [Target combat rules and base kit](docs/target-combat.md)
 - [China encounter tiers](docs/china-encounter-tiers.md)
+- [Authoritative PvE encounters](docs/pve-encounters.md)
 
 ## Repository layout
 

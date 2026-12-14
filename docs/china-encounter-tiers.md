@@ -146,7 +146,7 @@ Translated literally: "There is a beast there. It is shaped like a rat, with a h
 
 ## Hand-over to MMO-G03-04 and later packages
 
-Today's rules lack these parts, which the catalog assumes. Items that the acceptance criteria of #25 do not cover need an added criterion there (route A of F18) or a later package.
+The catalog assumed these parts, which the rules lacked when it was written. Items that the acceptance criteria of #25 do not cover need an added criterion there (route A of F18) or a later package. MMO-G03-04 built the rows assigned to it and the four added criteria; the [PvE encounter rules](pve-encounters.md) describe the result. The wind-up timing did not become a criterion of #25 and stays open with the signals.
 
 | Missing today | Needed for | Package |
 | --- | --- | --- |
