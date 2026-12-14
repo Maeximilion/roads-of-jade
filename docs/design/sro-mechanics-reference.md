@@ -46,8 +46,8 @@ Health and damage never scale with group size; only experience does.
 
 - **Regeneration** (OSR, CDX; C). Every 4 s: 0.8% of maximum health and mana while standing still, 8% while sitting; nothing while walking, running or attacking; at least 1 point. Sitting down and standing up take 1.5 s each with no regeneration in between. A hit stands a sitting character up; moving or attacking stands the player up first.
 - **Fixed potions** (OSR, AEG; C). Grades by level; the amount is the grade value x (1 + attribute / 416) x 1.02^(level - 1), delivered in 5 equal steps over 4 s. Lock per potion kind (health, mana, vigor): 1.1 s for the Chinese side, 15.1 s for the European side. A refused use keeps the potion.
-- **Percentage potions** (C, values S): 20 to 100% of maximum, at once, 4.1 s lock.
-- **Vigor potions** restore health and mana together and have their own lock (C).
+- **Percentage potions** (C, values S): 20 to 100% of maximum, at once, 4.1 s lock that shares the kind's lock with fixed potions. Forum guides of 2007 to 2008 and a later iSRO guide give 3 to 5 s; the mobile version 3 s (8 s in the arena). No source gives 25 or 60 s; long locks belong to other items (purification pills 20 s, the berserk potion 180 s).
+- **Vigor potions** restore health and mana together and have their own lock (C): fixed vigor potions by grade, and vigor grains with 25% of both at once. In the official game the grains were shop items, which hard rule 3 excludes for us.
 - **Regeneration buffs from items** do not exist in the base game; only skills and avatar options raise the regeneration rate (C for the absence).
 
 ## Loot and groups
