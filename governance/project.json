@@ -175,6 +175,12 @@
         "date": "2026-12-11",
         "reference": "https://github.com/Maeximilion/roads-of-jade/pull/163"
       }
+    },
+    "MMO-G03-03": {
+      "accepted": {
+        "date": "2026-12-14",
+        "reference": "https://github.com/Maeximilion/roads-of-jade/pull/166"
+      }
     }
   }
 }
