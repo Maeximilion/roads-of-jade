@@ -50,10 +50,15 @@ Health and damage never scale with group size; only experience does.
 - **Vigor potions** restore health and mana together and have their own lock (C): fixed vigor potions by grade, and vigor grains with 25% of both at once. In the official game the grains were shop items, which hard rule 3 excludes for us.
 - **Regeneration buffs from items** do not exist in the base game; only skills and avatar options raise the regeneration rate (C for the absence).
 
+## Aggro
+
+- **Target choice** (OSR binary read; S). Each species' behaviour row picks one rule: keep the first attacker, face the latest attacker, or by hate. Under hate the enemy tracks only its target and one challenger; a hit adds hate of about damage x 1.15, skills can add or remove hate. The challenger takes over with more hate or when the target has not hit for two attack intervals; a third attacker takes a seat only when it stands farther away than the target.
+- **Aggro link** (OSR; S). A hit pulls nearby enemies into the fight, each further link with half the hate (server setting, default 50%).
+
 ## Loot and groups
 
 - **One roll per kill** (AEG, OSR; C). The drop list is rolled once per kill; group size and members change nothing. Only party enemies and higher ranks raise chances and gold.
-- **Ownership** (OSR; C for the timer). A drop is reserved for its owner for 30 s, then anyone may pick it up; untradeable items stay reserved. Drops lie about 180 s (measured; data says 10 to 40 s; X). Who becomes the owner (most damage or last hit) is not recovered by any source.
+- **Ownership** (OSR; C for the timer). A drop is reserved for its owner for 30 s, then anyone may pick it up; untradeable items stay reserved. Drops lie about 180 s (measured; data says 10 to 40 s; X). Who becomes the item owner is not recovered by any source; the experience credit goes to the biggest hitter of the group with the most damage (OSR; S), and players commonly assume the same for items.
 - **Group types** (OSR, AEG, FOR; C). The founder sets two switches when forming the group, fixed for its life: experience free for all or shared, items free for all or shared. Shared experience allows 8 members, free for all 4.
 - **Shared items** (OSR; S). Whoever picks up passes the item in turn to the next member who is alive and within 100 m; a full inventory leaves it on the ground.
 - **Shared coins** (OSR, FOR; C). Split equally among members within 100 m of the pickup; the picker gets the remainder.
