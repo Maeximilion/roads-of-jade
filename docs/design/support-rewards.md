@@ -1,6 +1,6 @@
 # Support rewards
 
-Status: design, 2026-12-14. Owner decisions 26 to 28 in [content research](../content-research.md) are settled; the rest is a proposal. Nothing here is built yet: it needs the support line, the group system ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) and the power limits ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
+Status: design, 2026-12-14. Owner decisions 26 to 31 in [content research](../content-research.md) are settled; the rest is a proposal. Nothing here is built yet: it needs the support line, the group system ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) and the power limits ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
 
 ## Why
 
@@ -21,7 +21,7 @@ Three independent designs (a bonus pool, support as hate, a merit ledger) were e
 
 ## Open for the owner
 
-- **Where the support line sits.** Today a China character has 3 ranks per level up to level 60, one weapon line and up to two elements, and no cap per line. Silkroad Online caps each line at the character level, so three lines can be full, and lets the player pick any three of seven, two weapons included. With a cap per line, decision 28's "two thirds of the possible ranks" means two thirds of the support line's own maximum. Options: the support line in an element slot (recommended, like Force), or a third line type; a cap per line at the character level; a third China weapon line, for example a Tang-era polearm, as a separate content decision.
+- **Where the support line sits:** settled by decisions 29 to 31. Each line is capped at the character level, lines combine freely, and the support line is a mastery line like the others; full commitment means two thirds of its own maximum.
 - PvP healing: no support reward (recommended; caravan protection pays through the Hunter's escort work, #38 and #39) or a separate capped reward.
 - Revives after a wipe where the enemy survived: not paid (recommended) or a capped grant per death.
 - Mastery changes outside combat: only in a city with a cooldown (recommended) or freely.

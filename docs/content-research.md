@@ -44,7 +44,13 @@ Recorded from the owner's answers in chat later on 2026-12-14, on rewarding supp
 
 26. **Support counts toward strangers, capped.** Effective help (healing, shields, cleanses, revives, interrupts and intercepts against damage an enemy actually dealt) earns a share of experience also when the helped player is not in the helper's group. Toward a player outside the helper's group that share is at most 25% of the helped player's share, and help never takes the loot claim. Within a group the group's sharing applies (#142). The 25% is a balance proposal.
 27. **A support pool on top of each kill.** Every kill with experience creates an extra 20% of that experience for the committed supporters of the kill, never deducted from anyone else; help up to 60 s after the kill (180 s for revives) counts toward it. The 20% is a balance proposal.
-28. **Rewards scale with commitment to support.** Players who learned a few support skills on the side earn almost nothing; the reward rises linearly with the support line's ranks and is full from two thirds of the possible ranks, measured at its lowest during each fight. Where the support line sits in the China mastery budget is still open (see the design note).
+28. **Rewards scale with commitment to support.** Players who learned a few support skills on the side earn almost nothing; the reward rises linearly with the support line's ranks and is full from two thirds of the possible ranks, measured at its lowest during each fight. Decisions 29 to 31 settle where the support line sits.
+
+Recorded from the owner's answers in chat later on 2026-12-14, on the China mastery system:
+
+29. **Each mastery line is capped at the character level,** as in Silkroad Online. With 3 ranks per level, three lines can be full. Decision 28's "two thirds of the possible ranks" is measured against the support line's own maximum. How the budget grows from level 60 to the China cap of 80 belongs to #50.
+30. **Lines combine freely,** as in Silkroad Online: weapons, elements and the support line in any mix, two weapon lines included; only the budget and the cap per line limit a build. This replaces "one weapon line plus up to two elements" of the China combat rules probe.
+31. **China gets a third weapon line,** a Tang-era polearm (for example the qiang spear or the ji halberd), as its own content topic with research and provenance in a later package. The support line is a mastery line like the others, modelled on Silkroad Online's Force line.
 
 ## 0. Summary
 
