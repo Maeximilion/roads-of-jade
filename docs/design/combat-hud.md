@@ -37,7 +37,7 @@ Five beads on a red cord are the bar of the unleashing.
 ## Bars
 
 - **Main bar:** four pages of ten slots. F1 to F4 or the page buttons switch.
-- **Own bar:** ten more slots. The player drags it by its grip; it always stays fully inside the screen. Options: vertical or horizontal, one or two lines, size (80, 100, 120%), transparent, lock slots, lock bar. An arrow folds it. "Lock slots" covers both bars, so nothing is dragged out of a slot in a fight.
+- **Own bar:** ten more slots. The player drags it by its grip; it always stays fully inside the screen. Options: vertical or horizontal, one or two lines, size (80, 100, 120%), transparent, lock slots, lock bar. An arrow folds it. "Lock slots" covers both bars: nothing is dragged out of a slot or dropped into one, also not from the ability window. A drag keeps the slot it started from, even when the page changes meanwhile.
 - **Content:** abilities, consumables and actions such as sitting or the return scroll come from the ability window (K) by dragging. Dropping on a used slot swaps the two, also between bars; content from the window replaces what was there. Dropping beside the bars empties the slot.
 - **Use:** key or left click. Clicking and dragging are told apart by a distance of 6 pixels.
 - **Saved:** slot content per character, position and options of the own bar. The draft keeps them locally; where the game stores them is open.
