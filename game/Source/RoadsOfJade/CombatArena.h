@@ -1,0 +1,125 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ActionBars.h"
+#include "CombatRules.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "CombatArena.generated.h"
+
+class SCombatHud;
+class UCameraComponent;
+class UMaterialInterface;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+// Placeholder test arena for judging the feel and readability of the combat HUD (docs/combat-arena.md). Engine
+// primitives only: no models, no imported assets, no sound.
+
+UCLASS()
+class ACombatArenaPawn : public APawn
+{
+    GENERATED_BODY()
+
+public:
+    ACombatArenaPawn();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+
+    FVector2D MoveInput = FVector2D::ZeroVector;
+
+private:
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> Body;
+
+    UPROPERTY()
+    TObjectPtr<UCameraComponent> Camera;
+};
+
+UCLASS()
+class ACombatArenaMode : public AGameModeBase
+{
+    GENERATED_BODY()
+
+public:
+    ACombatArenaMode();
+    virtual void StartPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+
+    // Commands arrive as IDs and are decided here, on the authority.
+    RoadsOfJade::ECombatResult UseContent(FName Content);
+    RoadsOfJade::ECombatResult Unleash();
+
+    const RoadsOfJade::FCombatEncounter* GetEncounter() const { return Encounter.Get(); }
+    int32 GetPlayerId() const { return PlayerId; }
+    int64 GetNowMs() const;
+    // Everything the ability window offers: the character's abilities, its potions and sitting.
+    TArray<FName> GetWindowContent() const;
+    FVector GetCombatantLocation(int32 Id) const;
+
+    static const FName SitAction;
+
+private:
+    void StartFight(int32 Orbs);
+    void SpawnOpponent();
+    AActor* SpawnPrimitive(UStaticMesh* Mesh, FVector Location, FVector Scale, FLinearColor Color);
+
+    TUniquePtr<RoadsOfJade::FCombatEncounter> Encounter;
+    int32 PlayerId = 0;
+    int32 OpponentId = 0;
+    double NextOpponentAt = -1.0;
+    double RestartAt = -1.0;
+
+    UPROPERTY()
+    TObjectPtr<AActor> Opponent;
+
+    UPROPERTY()
+    TObjectPtr<UStaticMesh> Cube;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> ShapeMaterial;
+};
+
+UCLASS()
+class ACombatArenaController : public APlayerController
+{
+    GENERATED_BODY()
+
+public:
+    ACombatArenaController();
+    virtual void BeginPlay() override;
+    virtual void EndPlay(EEndPlayReason::Type Reason) override;
+    virtual void SetupInputComponent() override;
+    virtual void PlayerTick(float DeltaTime) override;
+
+    const ACombatArenaMode* GetArena() const;
+    // A key or a click on a slot.
+    void UseSlot(RoadsOfJade::FActionSlotRef Slot);
+    void SaveBars() const;
+
+    RoadsOfJade::FActionBars Bars;
+
+private:
+    UFUNCTION(Server, Reliable)
+    void ServerUse(FName Content);
+
+    UFUNCTION(Server, Reliable)
+    void ServerUnleash();
+
+    UFUNCTION(Client, Reliable)
+    void ClientRefused(FName Content, uint8 Reason);
+
+    void OnDigit(FKey Key);
+    void OnPage(FKey Key);
+    void OnUnleash();
+    void OnAbilityWindow();
+    // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
+    void RunCheckStep();
+
+    TSharedPtr<SCombatHud> Hud;
+    FString CheckFolder;
+    double NextCheckStep = 0.0;
+    int32 CheckSteps = 0;
+    int32 CheckShots = 0;
+};

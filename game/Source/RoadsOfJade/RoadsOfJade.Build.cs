@@ -6,5 +6,6 @@ public class RoadsOfJade : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine" });
+        PrivateDependencyModuleNames.AddRange(new[] { "InputCore", "Json", "Slate", "SlateCore" });
     }
 }

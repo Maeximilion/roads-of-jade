@@ -34,7 +34,7 @@ The server refuses the command without a full bar, while seated or changing post
 
 ## Not yet
 
-- The client half: Tab binding, HUD bar, orb flight, transformation, shockwave, enemy wind-up animation, sound and effects, and the effect levels for the player's own, the group's and other characters. They need drafts the owner approves and a place to fight.
+- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight and the attack signs: transformation, shockwave, enemy wind-up animation, sound and effects, and the effect levels for the player's own, the group's and other characters.
 - The readability tests with people: low preset, reduced volume, competing effects, raid sample.
 - Support credit for orbs on ordinary enemies: with groups ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)).
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.

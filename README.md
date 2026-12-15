@@ -19,6 +19,7 @@ The owner accepted the scope of the closed multiplayer prototype on 2 December 2
 - [Authoritative PvE encounters](docs/pve-encounters.md)
 - [Region travel rules](docs/region-travel.md)
 - [Combat signals and the unleashing](docs/combat-signals.md)
+- [Combat test arena (placeholder)](docs/combat-arena.md)
 
 ## Repository layout
 
