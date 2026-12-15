@@ -85,6 +85,12 @@ Recorded from the owner's answers in chat on 2026-12-15, on the unleashing and e
 51. **The shockwave of the transformation is show and signal only,** without damage or push.
 52. **Enemy attacks as in Silkroad Online: announced, and they never miss.** Protection comes from skills, not from walking away. Stronger enemies have their own skills with their own wind-up times. Small, fast animals strike faster and weaker, heavy ones slower and harder, balanced so that neither feels too fast or too slow. The numbers are balance proposals.
 
+Recorded from the owner's answers in chat later on 2026-12-15, on the [combat HUD](design/combat-hud.md) of MMO-G03-06:
+
+53. **Classic HUD layout as in Silkroad Online:** the player and the target at the top left, the main bar at the bottom centre with ten slots on four pages (F1 to F4). The alternative with everything close to the character was not chosen. The arrangement follows the genre; icons, frames and effects are original work.
+54. **A bar of the player's own, as in Silkroad Online:** ten more slots that the player moves, turns, folds, locks and fills freely. It is used with Alt and a digit, because Space, the key Silkroad Online uses for it, is our jump key. Unlike there, its position is saved.
+55. **The second HUD draft is the template for the game:** the cord of five orbs that becomes the clock of the unleashing, the ring and teeth signs for enemy attacks, outlined guard abilities instead of marked ground, and reasons in words for refused actions. The art itself is not part of the approval.
+
 ## 0. Summary
 
 Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].
