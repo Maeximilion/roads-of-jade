@@ -55,6 +55,16 @@ Health and damage never scale with group size; only experience does.
 - **Target choice** (OSR binary read; S). Each species' behaviour row picks one rule: keep the first attacker, face the latest attacker, or by hate. Under hate the enemy tracks only its target and one challenger; a hit adds hate of about damage x 1.15, skills can add or remove hate. The challenger takes over with more hate or when the target has not hit for two attack intervals; a third attacker takes a seat only when it stands farther away than the target.
 - **Aggro link** (OSR; S). A hit pulls nearby enemies into the fight, each further link with half the hate (server setting, default 50%).
 
+## Berserk and avoiding blows
+
+Added on 2026-12-15 for the unleashing of MMO-G03-06; read once, without the second agent of the other sections.
+
+- **Bar** (OSR, AEG, CDX; C). Five points, stored with the character. Activation needs and spends all five, at once and without a channel. AEG also accepts fewer points for a shorter time.
+- **Earning** (OSR, AEG; C for the numbers, X for the trigger). 8% for one point, giant 40%, elite 16%, a unique fills all five. From six levels above the monster the chance falls by 0.25 points per level to 0.25%. No gain while berserk. Both emulators roll once for the player who lands the killing blow; CDX describes a roll on every hit.
+- **Effect** (OSR, AEG, CDX; C). 60 s, damage times 2; walking and running speed times 2 (AEG, CDX). No source limits it in PvP. No shockwave found.
+- **No miss** (OSR, CDX; C). Attack and parry rate move the damage inside its range. A block, from a shield or other bonuses, cancels a blow. Walls take blows until worn down, and knockdown or knockback stops an attacker.
+- **Monster skills** (CDX; S). Up to ten per monster, drawn by weight, on a timer or at a share of health, each with preparing, casting and action time.
+
 ## Trade transports
 
 - **Speeds** (AEG data, OSR measured; C). A character walks at 16 and runs at 50 units per second. Fast transports (horse types, lizard) run at 48, heavy ones (camel, ox, donkey, behemoth) at 36, later rows at 50; ordinary riding mounts run at 70 to 150. A forum ratio of 4:3 between horse and camel matches.

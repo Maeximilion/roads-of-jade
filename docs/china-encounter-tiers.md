@@ -140,13 +140,13 @@ Translated literally: "There is a beast there. It is shaped like a rat, with a h
 | Silhouette | Goat-sized, with a rat's overall shape and low, crouching posture. A hare's head with a blunt muzzle and very long upright ears (its name). The body and long slender legs of a milu deer. A broad flat tail it spreads like a sail. The ears and the spread tail separate it from every Normal rodent at distance. |
 | Attack signal | A double howl, like a dog's. Then the tail lifts and spreads, and a trail runs through the millet towards the target before the glide strike. The howl carries the warning without effects; the trail and the tail carry it without sound. |
 | Companions | Two announced waves of Normal-tier field rats. Their number grows when more players engage (#54 tests more than eight). |
-| Paper values | 150 health, 10 damage every 2 s. A level 1 character with only the starter kit wins in light armor: hengdao in 10 s with 60 health left, bow in 17 s with 20 health left. The companion waves add to this; their values come with #54. |
+| Paper values | 150 health, 10 damage every 2 s. A level 1 character with only the starter kit wins in light armor: hengdao in 10 s with 50 health left, bow in 17 s with 20 health left. The companion waves add to this; their values come with #54. |
 | Spawn | One active Ershu at a time in the China region, on a checked set of reachable places on the Millet Slope. A world message names the search area. Respawn 3 to 6 hours after its defeat (owner decision 15). |
 | Loot | Guaranteed coins and general loot for every eligible participant. Ershu meat as an ingredient for a later medicine lifeskill, after the source, where eating it prevents a swollen belly and wards off poisons; it grants no combat power. A keepsake in both forms (owner decision 15, [#100](https://github.com/Maeximilion/roads-of-jade/issues/100)): a rare class-neutral cosmetic straight from the chest, and fragments from every win that guarantee it after a fixed number of wins as bad-luck protection. The special chests, MVP award and party main find of #54 are configured there. |
 
 ## Hand-over to MMO-G03-04 and later packages
 
-The catalog assumed these parts, which the rules lacked when it was written. Items that the acceptance criteria of #25 do not cover need an added criterion there (route A of F18) or a later package. MMO-G03-04 built the rows assigned to it and the four added criteria; the [PvE encounter rules](pve-encounters.md) describe the result. The wind-up timing did not become a criterion of #25 and stays open with the signals.
+The catalog assumed these parts, which the rules lacked when it was written. Items that the acceptance criteria of #25 do not cover need an added criterion there (route A of F18) or a later package. MMO-G03-04 built the rows assigned to it and the four added criteria; the [PvE encounter rules](pve-encounters.md) describe the result. The wind-up timing did not become a criterion of #25; [combat signals](combat-signals.md) describes it.
 
 | Missing today | Needed for | Package |
 | --- | --- | --- |
@@ -158,7 +158,7 @@ The catalog assumed these parts, which the rules lacked when it was written. Ite
 | Loot rows with an event condition, a UTC window and an idempotency key, tested at the window edges | Event loot (owner decision 16) | Added criterion in #25 |
 | Player health by level, healing potions and regeneration | The scaling targets | Added criterion in #25 (owner decision 12) |
 | Contribution events per encounter and phase: source, target and actual effect; intended attack before armor and threat taken, separate from health loss; interrupts and intercepts; effective healing, consumed shields, buff effects, cleanses and revives, each attributed once; the reward decision traceable after a reset, reconnect, repeated kill report and full inventory | Loot eligibility in groups, the Unique chests of #54, the standing proposal | MMO-G03-04 (the event types; healing itself comes later) |
-| Telegraphed attacks with wind-up time | Readability of Champion, Giant, Unique and party tiers | Wind-up timing in the enemy data: added criterion in #25; the signals: MMO-G03-06 |
+| Telegraphed attacks with wind-up time | Readability of Champion, Giant, Unique and party tiers | Wind-up timing and server events: built in MMO-G03-06 ([combat signals](combat-signals.md)); animation, sound and effects follow there |
 | Threat beyond the first hit, a party of up to five | Longer group fights, party tiers | Later packages |
 | Level effects on health and damage | Level bands per tier | [#50](https://github.com/Maeximilion/roads-of-jade/issues/50) |
 

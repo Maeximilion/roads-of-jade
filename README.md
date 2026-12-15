@@ -18,6 +18,7 @@ The owner accepted the scope of the closed multiplayer prototype on 2 December 2
 - [China encounter tiers](docs/china-encounter-tiers.md)
 - [Authoritative PvE encounters](docs/pve-encounters.md)
 - [Region travel rules](docs/region-travel.md)
+- [Combat signals and the unleashing](docs/combat-signals.md)
 
 ## Repository layout
 

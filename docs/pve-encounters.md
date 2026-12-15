@@ -10,7 +10,7 @@ The server owns each step. Clients send IDs only.
 | --- | --- |
 | Spawn | A spawn zone names a family, an area level, candidate places and how many enemies are active at once; a Unique zone always spawns its Unique. Each ordinary spawn rolls its tier: Champion about 8.4% and Giant about 1.5% (decision 19), and a party enemy with a very small base chance of 0.5% for everyone or 49.5% on a spawn point that a group kill armed (decision 18). A tier locked at the level falls back to the next lower one: a Party Giant below 30 becomes a Giant, a Giant at 10 a Champion, a Champion below 10 a Normal. A party enemy disarms the spawn point; a party roll that the level turns into a plain tier keeps it armed. Each enemy takes a free candidate place; the server refuses a zone with fewer distinct places than active enemies. |
 | Aggro by hate | Each hit adds hate of the damage times 1.15 (decision 24). The enemy keeps a target and one challenger. The challenger takes over with more hate, or when the target has not hit the enemy for two attack intervals; a third attacker takes over only from farther away than the target. When the target dies, leaves or runs beyond the leash, the enemy turns to the present player with the most hate; with nobody left it resets. |
-| Chase | An enemy out of reach moves in a straight line towards its target on its attack cadence and attacks once in range. Navigation follows with the region map. |
+| Chase | An enemy out of reach moves in a straight line towards its target on its attack cadence and attacks once in range. Each attack is announced by a wind-up, and tiers above Normal have their family's skill ([combat signals](combat-signals.md)). Navigation follows with the region map. |
 | Leash and reset | Each family has a leash range around the enemy's place. A reset returns the enemy to its place at full health and starts a new life; hate, claim and contributions of the old life no longer count. |
 | Defeat | The kill is recorded with enemy, life, tier, level, loot profile, place, time, claim holder, aggro holder and each player's hate, and the rewards are decided once. A kill by two or more players with hate arms the spawn point; until groups exist (#142) that stands in for a group kill. The enemy respawns at a free place within its tier's window: Normal 1 to 2 min, Champion 10 to 20 min, Giant 45 to 90 min, Party 15 to 30 min, Party Champion 30 to 60 min, Party Giant 2 to 4 h and Unique 3 to 6 h. |
 
@@ -18,7 +18,7 @@ Tier stats are percentages of the family's Normal values: health 200, 2,000, 1,0
 
 | Family | Health | Damage | Interval | Reach | Move | Leash | Experience |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `FieldRat` | 60 | 8 | 2 s | 2.5 m | 4 m/s | 25 m | 10 |
+| `FieldRat` | 60 | 6 | 1.5 s | 2.5 m | 4 m/s | 25 m | 10 |
 | `RoadBandit` | 70 | 9 | 2 s | 2.5 m | 4.5 m/s | 30 m | 12 |
 | `Ershu` (Unique) | 150 | 10 | 2 s | 2.5 m | 5 m/s | 30 m | 60 |
 
@@ -58,7 +58,7 @@ The server logs each contribution with enemy, life, phase, source, target, kind,
 
 - Support hate, the support pool and the support line ([support rewards](design/support-rewards.md)); group sharing by the founder's choice ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)); attributes and mana ([#50](https://github.com/Maeximilion/roads-of-jade/issues/50)).
 - The regional encounter budget and raider scaling by cargo value.
-- Enemy wind-up timing and the attack signals of [#27](https://github.com/Maeximilion/roads-of-jade/issues/27); taunt skills and their safeguard against hate exploits.
+- Taunt skills and their safeguard against hate exploits.
 - Persistence of grants, drops, potion counts and keepsake fragment counts, drop despawn and the inventory: G04.
 - The playable Ershu fight, its companion waves and chests: [#54](https://github.com/Maeximilion/roads-of-jade/issues/54).
 

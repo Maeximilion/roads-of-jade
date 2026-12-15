@@ -69,6 +69,27 @@ struct FPotion
     int32 DurationMs = 0;
 };
 
+// The unleashing: killed enemies fill the orbs, a full bar transforms the character for a while. Earning, strength
+// and duration follow Silkroad Online's berserk; the channel is ours (owner decisions 48 to 51). Prototype values.
+struct FUnleashRules
+{
+    int32 MaxOrbs = 5;
+    int32 ChannelMs = 1500;
+    int32 DurationMs = 60000;
+    int32 DamagePercent = 200;
+    int32 MoveSpeedPercent = 200;
+    // Chance of one orb per kill and participant, in hundredths of a percent.
+    int32 OrbChance = 800;
+    int32 GiantOrbFactor = 5;
+    // Each level the player is further above the enemy than the grace lowers the chance, down to the minimum.
+    int32 GraceLevels = 5;
+    int32 ChancePerLevel = 25;
+    int32 MinOrbChance = 25;
+    // Participation: share of the hate on an ordinary enemy, of the maximum health of a Unique.
+    int32 MinHatePercent = 10;
+    int32 MinUniquePercent = 1;
+};
+
 struct FCombatRules
 {
     TArray<FCombatAbility> Abilities;
@@ -96,6 +117,7 @@ struct FCombatRules
     int32 DropStageMs = 60000;
     int32 PickupRangeCm = 300;
     TArray<FPotion> Potions;
+    FUnleashRules Unleash{};
 
     const FCombatAbility* FindAbility(FName Id) const;
     const FPotion* FindPotion(FName Id) const;
@@ -144,6 +166,8 @@ enum class ECombatResult : uint8
     DropTaken,
     DropNotFree,
     InventoryFull,
+    AlreadyUnleashed,
+    NotEnoughOrbs,
     // Reasons a server support report is refused.
     InvalidReport,
     DuplicateReport,
@@ -167,6 +191,14 @@ enum class ECombatEventType : uint8
     Healed,
     // TargetId carries the drop ID, AbilityId the item and Amount the quantity.
     PickedUp,
+    // An enemy announces its attack on TargetId: AbilityId carries the skill, none for the basic strike, and Amount
+    // the time to the strike. A Hit or a CastInterrupted with the same IDs ends it.
+    AttackWindUp,
+    // An orb flies from the enemy SourceId to the player TargetId; Amount is the player's new count.
+    OrbGained,
+    UnleashChannel,
+    Unleashed,
+    UnleashEnded,
 };
 
 struct FCombatEvent
@@ -288,6 +320,13 @@ struct FLootDrop
     int32 TakenBy = 0;
 };
 
+enum class EUnleashState : uint8
+{
+    None,
+    Channel,
+    Active,
+};
+
 struct FHealStep
 {
     FName PotionId;
@@ -332,11 +371,25 @@ struct FCombatant
     int64 PotionReadyMs[static_cast<uint8>(EPotionKind::Count)] = {};
     TArray<FHealStep> HealQueue;
     int64 NextHealStepMs = 0;
+    int32 Orbs = 0;
+    EUnleashState UnleashState = EUnleashState::None;
+    // End of the channel or of the unleashing.
+    int64 UnleashEndsMs = 0;
 
     // Enemies
     int32 AttackDamage = 0;
     int32 AttackRangeCm = 0;
     int32 AttackIntervalMs = 0;
+    int32 WindUpMs = 0;
+    TArray<FEnemySkill> Skills;
+    // Attacks started in this life.
+    int32 AttackCount = 0;
+    // The announced attack; its target is locked when the wind-up starts.
+    bool bWindingUp = false;
+    FName WindUpSkill;
+    int32 WindUpTargetId = 0;
+    int32 WindUpDamage = 0;
+    int64 WindUpEndsMs = 0;
     // The target seat; only enemies that attack hold one.
     TOptional<int32> AggroId;
     int64 NextAttackMs = 0;
@@ -391,6 +444,10 @@ public:
     bool ReconnectPlayer(int32 Id, const FCharacterProfile& Profile, int64 NowMs);
     void AdvanceTo(int64 NowMs);
     bool SetPotions(int32 PlayerId, FName PotionId, int32 Count);
+    // Loads the stored orbs of the character.
+    bool SetOrbs(int32 PlayerId, int32 Count);
+    // Speed on foot for the movement check; a mount or caravan keeps its own speed.
+    int32 GetMoveSpeedPercent(int32 PlayerId) const;
     bool IsSpawnPointArmed(int32 ZoneIndex) const { return ZoneArmed.IsValidIndex(ZoneIndex) && ZoneArmed[ZoneIndex]; }
     void SetEventActive(FName Event, bool bActive, int64 NowMs);
     ECombatResult RecordSupport(const FSupportReport& Report, int64 NowMs);
@@ -404,6 +461,7 @@ public:
     ECombatResult StartAbility(int32 CasterId, FName AbilityId, int64 NowMs);
     ECombatResult CancelCast(int32 CasterId, int64 NowMs);
     ECombatResult UsePotion(int32 PlayerId, FName PotionId, int64 NowMs);
+    ECombatResult Unleash(int32 PlayerId, int64 NowMs);
     ECombatResult Sit(int32 PlayerId, int64 NowMs);
     ECombatResult Stand(int32 PlayerId, int64 NowMs);
     // bInventoryFull comes from the server's inventory, never from the client.
@@ -439,7 +497,14 @@ private:
     bool CanChase(const FCombatant& Enemy, const FCombatant* Target) const;
     void RecordKill(FCombatant& Enemy);
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
-    void ResolveEnemyAttack(FCombatant& Enemy);
+    void StartEnemyAttack(FCombatant& Enemy);
+    void ResolveEnemyStrike(FCombatant& Enemy);
+    void CancelWindUp(FCombatant& Enemy, ECombatResult Reason);
+    void AdvanceUnleash(FCombatant& Player);
+    void EndUnleash(FCombatant& Player, ECombatResult Reason);
+    void GrantOrbs(const FKillRecord& Kill);
+    // Seeded by the key: a replayed decision rolls the same result.
+    bool RollChance(const FString& Key, int32 Chance, int32 OutOf) const;
     void ApplyDamage(FCombatant& Source, FCombatant& Target, FName AbilityId, int32 Amount, int32 Intended);
     void Interrupt(FCombatant& Caster, ECombatResult Reason);
 
