@@ -128,7 +128,10 @@ class SessionStartSyncTest(unittest.TestCase):
             self.assertIn("branch=untrusted-pr", msg)
 
     def test_sync_timeout_bounds_grandchild_and_still_reports_status(self):
-        helper = "import subprocess, sys\nsubprocess.check_output([sys.executable, '-c', 'import time; time.sleep(8)'])\n"
+        helper = (
+            "import subprocess, sys, tempfile\n"
+            "subprocess.check_output([sys.executable, '-c', 'import time; time.sleep(6)'], cwd=tempfile.gettempdir())\n"
+        )
         with tempfile.TemporaryDirectory() as temp:
             _, first, _ = self._setup_remote_and_clones(Path(temp))
             with mock.patch.object(session_start_sync, "_trusted_sync_helper", return_value=helper), \
