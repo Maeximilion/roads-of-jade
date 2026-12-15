@@ -65,6 +65,13 @@ Added on 2026-12-15 for the unleashing of MMO-G03-06; read once, without the sec
 - **No miss** (OSR, CDX; C). Attack and parry rate move the damage inside its range. A block, from a shield or other bonuses, cancels a blow. Walls take blows until worn down, and knockdown or knockback stops an attacker.
 - **Monster skills** (CDX; S). Up to ten per monster, drawn by weight, on a timer or at a share of health, each with preparing, casting and action time.
 
+## Quick slots
+
+Added on 2026-12-15 for the HUD of MMO-G03-06; read once.
+
+- **Main bar** (OSR; CDX for the pages). Four pages of ten slots, F1 to F4 switch, 1 to 0 use. The server stores the slots.
+- **Additional bar** (OSR; S). Ten further slots, used with Space held and a digit or by right click. Options: vertical or horizontal, one or two lines, transparent, lock slots, lock bar; it can be folded and dragged. Its options are kept on the player's computer, its position only for the session.
+
 ## Trade transports
 
 - **Speeds** (AEG data, OSR measured; C). A character walks at 16 and runs at 50 units per second. Fast transports (horse types, lizard) run at 48, heavy ones (camel, ox, donkey, behemoth) at 36, later rows at 50; ordinary riding mounts run at 70 to 150. A forum ratio of 4:3 between horse and camel matches.
