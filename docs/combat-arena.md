@@ -40,6 +40,10 @@ The own bar's options are orientation, lines, size (80, 100, 120%), transparent,
 
 `-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then cuts, a guard against the skill, the unleashing), opens both windows, switches to the 125% HUD with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. Add `-RenderOffscreen` to run it without a window. It changes nothing in the saved bars.
 
+## Tests
+
+The bar model and the route from slot content to a command (`ActionBars.h`) run without a world. Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) with the filter `RoadsOfJade.ActionBars`; six tests are expected. `AssignSwapClear`, `Locks` and `Pages` cover filling, swapping between bars, clearing, both locks and a drag that keeps its source across a page change. `OwnBarPlacement` drags the own bar past every edge and grows it, and it stays inside the screen. `SaveAndLoad` round-trips the saved file and feeds it damaged text, unknown content and out-of-range or mistyped fields. `UseContent` sends sitting, standing, a refused potion, an unknown ID and an unknown caster to the encounter.
+
 ## Open
 
 - Real icons, frames, typeface, animation, effects, sound and the effect levels (own, group, others).
