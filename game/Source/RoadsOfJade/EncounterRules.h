@@ -36,6 +36,16 @@ struct FEncounterTierRules
 
 const FEncounterTierRules& GetTierRules(EEncounterTier Tier);
 
+// An announced attack of a stronger enemy; a Normal enemy only uses its basic strike.
+struct FEnemySkill
+{
+    FName Id;
+    int32 WindUpMs;
+    int32 DamagePercent;
+    // Every Nth attack of one life uses this skill; with several due, the first in the list.
+    int32 EveryNth;
+};
+
 // Normal-tier values of one enemy family. A Unique family carries its own values.
 struct FEnemyFamily
 {
@@ -48,6 +58,9 @@ struct FEnemyFamily
     // Distance from home beyond which the enemy gives up its target.
     int32 LeashRangeCm;
     int32 Experience;
+    // The basic strike's announcement; the interval runs from strike to strike and is never shorter.
+    int32 WindUpMs = 0;
+    TArray<FEnemySkill> Skills;
 };
 
 struct FLootRow

@@ -195,6 +195,8 @@ void FCombatEncounter::SpawnEnemy(FCombatant& Enemy)
     Enemy.AttackDamage = ScaleDamage(Family.Damage, Tier.DamagePercent);
     Enemy.AttackRangeCm = Family.AttackRangeCm;
     Enemy.AttackIntervalMs = Family.AttackIntervalMs;
+    Enemy.WindUpMs = FMath::Min(Family.WindUpMs, Family.AttackIntervalMs);
+    Enemy.Skills = Enemy.Tier == EEncounterTier::Normal ? TArray<FEnemySkill>{} : Family.Skills;
     Enemy.MoveCmPerSecond = Family.MoveCmPerSecond;
     Enemy.LeashRangeCm = Family.LeashRangeCm;
     Enemy.Experience = ScalePercent(Family.Experience, Tier.ExperiencePercent);
@@ -217,6 +219,7 @@ void FCombatEncounter::StartNewLife(FCombatant& Enemy)
 {
     ++Enemy.Life;
     Enemy.Phase = 0;
+    Enemy.AttackCount = 0;
     Enemy.Hate.Reset();
     Enemy.ChallengerId = 0;
     Enemy.ClaimId = 0;
@@ -382,15 +385,32 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
     TargetMs = FMath::Max(TargetMs, NowMs);
     for (;;)
     {
-        // Earliest due action; casts resolve before enemy swings at the same time, lower IDs first.
+        // Earliest due action; at the same time the unleashing changes first, then casts resolve before enemy
+        // strikes and strikes before new attacks, lower IDs first.
         FCombatant* Next = nullptr;
         int64 NextMs = TargetMs + 1;
+        for (FCombatant& Combatant : Combatants)
+        {
+            if (Combatant.UnleashState != EUnleashState::None && Combatant.UnleashEndsMs < NextMs)
+            {
+                Next = &Combatant;
+                NextMs = Combatant.UnleashEndsMs;
+            }
+        }
         for (FCombatant& Combatant : Combatants)
         {
             if (Combatant.bCasting && Combatant.CastEndsMs < NextMs)
             {
                 Next = &Combatant;
                 NextMs = Combatant.CastEndsMs;
+            }
+        }
+        for (FCombatant& Combatant : Combatants)
+        {
+            if (Combatant.bWindingUp && Combatant.WindUpEndsMs < NextMs)
+            {
+                Next = &Combatant;
+                NextMs = Combatant.WindUpEndsMs;
             }
         }
         for (FCombatant& Combatant : Combatants)
@@ -423,14 +443,22 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         }
 
         NowMs = NextMs;
-        if (Next->bCasting && Next->CastEndsMs == NextMs)
+        if (Next->UnleashState != EUnleashState::None && Next->UnleashEndsMs == NextMs)
+        {
+            AdvanceUnleash(*Next);
+        }
+        else if (Next->bCasting && Next->CastEndsMs == NextMs)
         {
             Next->bCasting = false;
             ResolveCast(*Next, *Rules.FindAbility(Next->CastAbility), Next->CastTargetId);
         }
+        else if (Next->bWindingUp && Next->WindUpEndsMs == NextMs)
+        {
+            ResolveEnemyStrike(*Next);
+        }
         else if (Next->AggroId.IsSet() && Next->NextAttackMs == NextMs)
         {
-            ResolveEnemyAttack(*Next);
+            StartEnemyAttack(*Next);
         }
         else if (!Next->HealQueue.IsEmpty() && Next->NextHealStepMs == NextMs)
         {
@@ -632,7 +660,7 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
     {
         return ECombatResult::AbilityNotEquipped;
     }
-    if (Caster->bCasting)
+    if (Caster->bCasting || Caster->UnleashState == EUnleashState::Channel)
     {
         return ECombatResult::AlreadyCasting;
     }
@@ -800,6 +828,79 @@ ECombatResult FCombatEncounter::UsePotion(const int32 PlayerId, const FName Poti
     return ECombatResult::Accepted;
 }
 
+bool FCombatEncounter::SetOrbs(const int32 PlayerId, const int32 Count)
+{
+    FCombatant* Player = FindMutable(PlayerId);
+    if (!Player || Player->Kind != ECombatantKind::Player || Count < 0 || Count > Rules.Unleash.MaxOrbs)
+    {
+        return false;
+    }
+    Player->Orbs = Count;
+    return true;
+}
+
+int32 FCombatEncounter::GetMoveSpeedPercent(const int32 PlayerId) const
+{
+    const FCombatant* Player = Find(PlayerId);
+    return Player && Player->UnleashState == EUnleashState::Active ? Rules.Unleash.MoveSpeedPercent : 100;
+}
+
+ECombatResult FCombatEncounter::Unleash(const int32 PlayerId, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    FCombatant* Player = FindCommandablePlayer(PlayerId);
+    if (!Player)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    if (Player->IsDefeated())
+    {
+        return ECombatResult::CasterDefeated;
+    }
+    if (Player->bSeated || NowMs < Player->PostureReadyMs)
+    {
+        return ECombatResult::Seated;
+    }
+    if (Player->UnleashState != EUnleashState::None)
+    {
+        return ECombatResult::AlreadyUnleashed;
+    }
+    if (Player->bCasting)
+    {
+        return ECombatResult::AlreadyCasting;
+    }
+    if (Player->Orbs < Rules.Unleash.MaxOrbs)
+    {
+        return ECombatResult::NotEnoughOrbs;
+    }
+    // Hits and movement do not stop the channel; only its end spends the orbs.
+    Player->UnleashState = EUnleashState::Channel;
+    Player->UnleashEndsMs = NowMs + Rules.Unleash.ChannelMs;
+    Events.Add({ NowMs, ECombatEventType::UnleashChannel, PlayerId, PlayerId, NAME_None, Rules.Unleash.ChannelMs,
+        ECombatResult::Accepted });
+    return ECombatResult::Accepted;
+}
+
+void FCombatEncounter::AdvanceUnleash(FCombatant& Player)
+{
+    if (Player.UnleashState == EUnleashState::Active)
+    {
+        EndUnleash(Player, ECombatResult::Accepted);
+        return;
+    }
+    Player.UnleashState = EUnleashState::Active;
+    Player.UnleashEndsMs = NowMs + Rules.Unleash.DurationMs;
+    Player.Orbs = 0;
+    Events.Add({ NowMs, ECombatEventType::Unleashed, Player.Id, Player.Id, NAME_None, Rules.Unleash.DurationMs,
+        ECombatResult::Accepted });
+}
+
+void FCombatEncounter::EndUnleash(FCombatant& Player, const ECombatResult Reason)
+{
+    Player.UnleashState = EUnleashState::None;
+    Events.Add({ NowMs, ECombatEventType::UnleashEnded, Player.Id, Player.Id, NAME_None, 0, Reason });
+}
+
 ECombatResult FCombatEncounter::Sit(const int32 PlayerId, const int64 AtMs)
 {
     AdvanceTo(AtMs);
@@ -816,7 +917,7 @@ ECombatResult FCombatEncounter::Sit(const int32 PlayerId, const int64 AtMs)
     {
         return ECombatResult::AlreadySeated;
     }
-    if (Player->bCasting)
+    if (Player->bCasting || Player->UnleashState == EUnleashState::Channel)
     {
         return ECombatResult::AlreadyCasting;
     }
@@ -938,6 +1039,64 @@ ECombatResult FCombatEncounter::RecordSupport(const FSupportReport& Report, cons
     return ECombatResult::Accepted;
 }
 
+bool FCombatEncounter::RollChance(const FString& Key, const int32 Chance, const int32 OutOf) const
+{
+    FRandomStream Roll(static_cast<int32>(HashCombine(GetTypeHash(Seed), GetTypeHash(Key))));
+    return Roll.RandRange(0, OutOf - 1) < Chance;
+}
+
+void FCombatEncounter::GrantOrbs(const FKillRecord& Kill)
+{
+    const FUnleashRules& Unleash = Rules.Unleash;
+    const bool bUnique = Kill.Tier == EEncounterTier::Unique;
+    // Everyone who took part rolls for themselves, so nobody has to race for the last hit.
+    TMap<int32, int64> Shares;
+    int64 Total = 0;
+    if (bUnique)
+    {
+        for (const FContribution& Entry : Contributions)
+        {
+            if (Entry.EnemyId == Kill.EnemyId && Entry.Life == Kill.Life && Entry.Kind != EContributionKind::ThreatTaken)
+            {
+                Shares.FindOrAdd(Entry.SourceId) += Entry.Actual;
+            }
+        }
+        Total = Find(Kill.EnemyId)->MaxHealth;
+    }
+    else
+    {
+        Shares = Kill.Hate;
+        for (const TPair<int32, int64>& Entry : Shares)
+        {
+            Total += Entry.Value;
+        }
+    }
+    Shares.KeySort(TLess<int32>());
+    for (const TPair<int32, int64>& Entry : Shares)
+    {
+        FCombatant* Player = FindMutable(Entry.Key);
+        if (Entry.Value <= 0 || Entry.Value * 100 < Total * (bUnique ? Unleash.MinUniquePercent : Unleash.MinHatePercent)
+            || !Player || Player->bGone || Player->IsDefeated() || Player->UnleashState == EUnleashState::Active
+            || Player->Orbs >= Unleash.MaxOrbs)
+        {
+            continue;
+        }
+        const int32 LevelsOver = FMath::Max(0, Player->Level - Kill.Level - Unleash.GraceLevels);
+        int32 Chance = FMath::Max(Unleash.MinOrbChance, Unleash.OrbChance - LevelsOver * Unleash.ChancePerLevel);
+        if (Kill.Tier == EEncounterTier::Giant || Kill.Tier == EEncounterTier::PartyGiant)
+        {
+            Chance *= Unleash.GiantOrbFactor;
+        }
+        // A Unique fills the whole bar.
+        if (bUnique || RollChance(FString::Printf(TEXT("%d:%d:%d:Orb"), Kill.EnemyId, Kill.Life, Player->Id), Chance, 10000))
+        {
+            Player->Orbs = bUnique ? Unleash.MaxOrbs : Player->Orbs + 1;
+            Events.Add({ NowMs, ECombatEventType::OrbGained, Kill.EnemyId, Player->Id, NAME_None, Player->Orbs,
+                ECombatResult::Accepted });
+        }
+    }
+}
+
 int32 FCombatEncounter::GrantKillRewards(const int32 EnemyId, const int32 Life)
 {
     FKillRecord* Kill = Kills.FindByPredicate(
@@ -947,6 +1106,7 @@ int32 FCombatEncounter::GrantKillRewards(const int32 EnemyId, const int32 Life)
         return 0;
     }
     Kill->bRewardsDecided = true;
+    GrantOrbs(*Kill);
     // The kill time decides event windows, so a late report cannot change the outcome.
     const int64 UtcMs = StartUtcMs + Kill->TimeMs;
     const auto Applies = [this, Kill, UtcMs](const FLootRow& Row)
@@ -954,12 +1114,6 @@ int32 FCombatEncounter::GrantKillRewards(const int32 EnemyId, const int32 Life)
         return Row.Profile == Kill->LootProfile && Kill->Level >= Row.MinLevel && Kill->Level <= Row.MaxLevel
             && (Row.Event.IsNone() || ActiveEvents.Contains(Row.Event))
             && (Row.EndUtcMs <= 0 || (UtcMs >= Row.StartUtcMs && UtcMs < Row.EndUtcMs));
-    };
-    // Seeded by the grant key: a replayed decision rolls the same result.
-    const auto Rolls = [this](const FString& Key, const int32 ChancePermille)
-    {
-        FRandomStream Roll(static_cast<int32>(HashCombine(GetTypeHash(Seed), GetTypeHash(Key))));
-        return Roll.RandRange(0, 999) < ChancePermille;
     };
     const FString KillKey = FString::Printf(TEXT("%d:%d:"), EnemyId, Life);
     int32 Granted = 0;
@@ -978,7 +1132,7 @@ int32 FCombatEncounter::GrantKillRewards(const int32 EnemyId, const int32 Life)
             for (const FLootRow& Row : Content.Loot)
             {
                 const FString Key = Prefix + Row.Id.ToString();
-                if (Applies(Row) && Rolls(Key, Row.ChancePermille))
+                if (Applies(Row) && RollChance(Key, Row.ChancePermille, 1000))
                 {
                     const int64 FreeMs = Kill->TimeMs + Rules.DropStageMs;
                     Drops.Add({ Drops.Num() + 1, Key, PlayerId, Row.Item, Row.Quantity, Kill->PositionCm, FreeMs, 0, FreeMs });
@@ -1019,7 +1173,7 @@ int32 FCombatEncounter::GrantKillRewards(const int32 EnemyId, const int32 Life)
     for (const FLootRow& Row : Content.Loot)
     {
         const FString Key = KillKey + Row.Id.ToString();
-        if (Applies(Row) && Rolls(Key, Row.ChancePermille))
+        if (Applies(Row) && RollChance(Key, Row.ChancePermille, 1000))
         {
             Drops.Add({ Drops.Num() + 1, Key, Kill->ClaimId, Row.Item, Row.Quantity, Kill->PositionCm, OwnerUntilMs,
                 Second, FreeMs });
@@ -1075,6 +1229,15 @@ void FCombatEncounter::RemoveFromZone(const int32 Id, const int64 AtMs)
     {
         Interrupt(*Combatant, ECombatResult::CastCancelled);
     }
+    if (Combatant->bWindingUp)
+    {
+        CancelWindUp(*Combatant, ECombatResult::CastCancelled);
+    }
+    // Leaving breaks the channel and keeps the orbs; a running unleashing runs out on the server clock.
+    if (Combatant->UnleashState == EUnleashState::Channel)
+    {
+        EndUnleash(*Combatant, ECombatResult::CastCancelled);
+    }
     Combatant->bGone = true;
     Combatant->AggroId.Reset();
     if (Combatant->Kind == ECombatantKind::Player)
@@ -1114,6 +1277,10 @@ void FCombatEncounter::ResolveCast(FCombatant& Caster, const FCombatAbility& Abi
     else if (const FCombatBuffEffect* Buff = FindActiveBuff(Caster))
     {
         Damage = ScaleDamage(Damage, Buff->WeaponDamagePercent);
+    }
+    if (Caster.UnleashState == EUnleashState::Active)
+    {
+        Damage = ScaleDamage(Damage, Rules.Unleash.DamagePercent);
     }
     ApplyDamage(Caster, *FindMutable(TargetId), Ability.Id, Damage, Damage);
 }
@@ -1172,7 +1339,8 @@ void FCombatEncounter::AddHate(FCombatant& Enemy, const FCombatant& Player, cons
     if (!Enemy.AggroId.IsSet())
     {
         TakeTargetSeat();
-        Enemy.NextAttackMs = NowMs + Enemy.AttackIntervalMs;
+        // The first strike lands one interval after the pull.
+        Enemy.NextAttackMs = NowMs + Enemy.AttackIntervalMs - Enemy.WindUpMs;
         return;
     }
     const int32 TargetId = Enemy.AggroId.GetValue();
@@ -1224,7 +1392,7 @@ void FCombatEncounter::RefreshClaims(const FCombatant& Player)
     }
 }
 
-void FCombatEncounter::ResolveEnemyAttack(FCombatant& Enemy)
+void FCombatEncounter::StartEnemyAttack(FCombatant& Enemy)
 {
     Enemy.NextAttackMs += Enemy.AttackIntervalMs;
     FCombatant* Target = FindMutable(Enemy.AggroId.GetValue());
@@ -1254,12 +1422,50 @@ void FCombatEncounter::ResolveEnemyAttack(FCombatant& Enemy)
     {
         return;
     }
-    int32 Damage = ScaleDamage(Enemy.AttackDamage, Target->Armor.IncomingDamagePercent);
-    if (const FCombatBuffEffect* Buff = FindActiveBuff(*Target))
+    const int32 Count = ++Enemy.AttackCount;
+    const FEnemySkill* Skill = Enemy.Skills.FindByPredicate(
+        [Count](const FEnemySkill& Entry) { return Entry.EveryNth > 0 && Count % Entry.EveryNth == 0; });
+    const int32 WindUpMs = Skill ? Skill->WindUpMs : Enemy.WindUpMs;
+    Enemy.WindUpSkill = Skill ? Skill->Id : NAME_None;
+    Enemy.WindUpDamage = Skill ? ScaleDamage(Enemy.AttackDamage, Skill->DamagePercent) : Enemy.AttackDamage;
+    Enemy.WindUpTargetId = Target->Id;
+    // The next basic strike lands one interval after this one.
+    Enemy.NextAttackMs = NowMs + WindUpMs + Enemy.AttackIntervalMs - Enemy.WindUpMs;
+    if (WindUpMs <= 0)
+    {
+        ResolveEnemyStrike(Enemy);
+        return;
+    }
+    Enemy.bWindingUp = true;
+    Enemy.WindUpEndsMs = NowMs + WindUpMs;
+    Events.Add({ NowMs, ECombatEventType::AttackWindUp, Enemy.Id, Target->Id, Enemy.WindUpSkill, WindUpMs,
+        ECombatResult::Accepted });
+}
+
+// As in Silkroad Online a strike never misses (owner decision 52): whoever was in reach when the wind-up started is
+// hit. Protection comes from skills; walking away does not help.
+void FCombatEncounter::ResolveEnemyStrike(FCombatant& Enemy)
+{
+    FCombatant& Target = *FindMutable(Enemy.WindUpTargetId);
+    if (Target.bGone || Target.IsDefeated() || Target.bHidden)
+    {
+        CancelWindUp(Enemy, Target.bGone ? ECombatResult::TargetGone
+            : Target.IsDefeated() ? ECombatResult::TargetDefeated : ECombatResult::TargetHidden);
+        return;
+    }
+    Enemy.bWindingUp = false;
+    int32 Damage = ScaleDamage(Enemy.WindUpDamage, Target.Armor.IncomingDamagePercent);
+    if (const FCombatBuffEffect* Buff = FindActiveBuff(Target))
     {
         Damage = ScaleDamage(Damage, Buff->IncomingDamagePercent);
     }
-    ApplyDamage(Enemy, *Target, NAME_None, Damage, Enemy.AttackDamage);
+    ApplyDamage(Enemy, Target, Enemy.WindUpSkill, Damage, Enemy.WindUpDamage);
+}
+
+void FCombatEncounter::CancelWindUp(FCombatant& Enemy, const ECombatResult Reason)
+{
+    Enemy.bWindingUp = false;
+    Events.Add({ NowMs, ECombatEventType::CastInterrupted, Enemy.Id, Enemy.WindUpTargetId, Enemy.WindUpSkill, 0, Reason });
 }
 
 void FCombatEncounter::ApplyDamage(
@@ -1300,6 +1506,14 @@ void FCombatEncounter::ApplyDamage(
         if (Target.bCasting)
         {
             Interrupt(Target, ECombatResult::CasterDefeated);
+        }
+        if (Target.bWindingUp)
+        {
+            CancelWindUp(Target, ECombatResult::CasterDefeated);
+        }
+        if (Target.UnleashState != EUnleashState::None)
+        {
+            EndUnleash(Target, ECombatResult::CasterDefeated);
         }
         if (Target.Kind == ECombatantKind::Player)
         {

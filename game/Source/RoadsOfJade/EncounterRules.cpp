@@ -48,11 +48,15 @@ const FEncounterContent& GetChinaEncounterContent()
     static const FEncounterContent Content = []
     {
         FEncounterContent Result;
-        // Id, health, damage, attack range, interval, move cm/s, leash, experience. Prototype values.
+        // Id, health, damage, attack range, interval, move cm/s, leash, experience, wind-up, skills. Prototype
+        // values: a small animal strikes faster and weaker, so damage per second stays comparable.
         Result.Families = {
-            { FName(TEXT("FieldRat")), 60, 8, 250, 2000, 400, 2500, 10 },
-            { FName(TEXT("RoadBandit")), 70, 9, 250, 2000, 450, 3000, 12 },
-            { FName(TEXT("Ershu")), 150, 10, 250, 2000, 500, 3000, 60 },
+            { FName(TEXT("FieldRat")), 60, 6, 250, 1500, 400, 2500, 10, 300,
+                { { FName(TEXT("FieldRatLeap")), 1000, 200, 4 } } },
+            { FName(TEXT("RoadBandit")), 70, 9, 250, 2000, 450, 3000, 12, 500,
+                { { FName(TEXT("RoadBanditCleave")), 1500, 200, 4 } } },
+            { FName(TEXT("Ershu")), 150, 10, 250, 2000, 500, 3000, 60, 500,
+                { { FName(TEXT("ErshuGlideStrike")), 1500, 200, 4 } } },
         };
 
         const auto Add = [&Result](const TCHAR* Profile, const TCHAR* Item, const int32 Permille, const int32 Quantity,

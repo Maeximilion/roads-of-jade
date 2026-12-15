@@ -214,9 +214,9 @@ bool FEncounterTierDataTest::RunTest(const FString& Parameters)
 
     // Spawned stats from the China families.
     const struct { FName Family; FSpawnRates Rates; int32 Level; bool bUnique; int32 Health, Damage, Experience; FName Loot; } Spawns[] = {
-        { FieldRat, Rates(0, 0, 0), 12, false, 60, 8, 10, FName(TEXT("Normal")) },
-        { FieldRat, Rates(1000, 0, 0), 12, false, 120, 8, 20, FName(TEXT("Champion")) },
-        { FieldRat, Rates(0, 1000, 0), 12, false, 1200, 12, 150, FName(TEXT("Giant")) },
+        { FieldRat, Rates(0, 0, 0), 12, false, 60, 6, 10, FName(TEXT("Normal")) },
+        { FieldRat, Rates(1000, 0, 0), 12, false, 120, 6, 20, FName(TEXT("Champion")) },
+        { FieldRat, Rates(0, 1000, 0), 12, false, 1200, 9, 150, FName(TEXT("Giant")) },
         { RoadBandit, Rates(0, 0, 1000), 12, false, 700, 10, 90, FName(TEXT("Party")) },
         { RoadBandit, Rates(1000, 0, 1000), 20, false, 1400, 10, 180, FName(TEXT("PartyChampion")) },
         { RoadBandit, Rates(0, 1000, 1000), 30, false, 14000, 10, 1350, FName(TEXT("PartyGiant")) },
@@ -312,10 +312,10 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     Same(*this, TEXT("The first cut lands"), Fight.StartAbility(Player, HengdaoCut, 1000), ECombatResult::Accepted);
     TestEqual(TEXT("The first hitter holds aggro"), Fight.Find(Rat)->AggroId.Get(0), Player);
     TestEqual(TEXT("The first hitter holds the loot claim"), Fight.Find(Rat)->ClaimId, Player);
-    Fight.MoveCombatant(Player, { -500, 0 }, 1500);
+    Fight.MoveCombatant(Player, { -400, 0 }, 1500);
     Fight.AdvanceTo(3000);
-    TestTrue(TEXT("The rat closes to attack range"), Fight.Find(Rat)->PositionCm.X < -200);
-    TestEqual(TEXT("The rat's first bite lands after the chase"), Fight.Find(Player)->Health, 312);
+    TestTrue(TEXT("The rat closes to attack range"), Fight.Find(Rat)->PositionCm.X < -100);
+    TestEqual(TEXT("The rat's first bite lands after the chase"), Fight.Find(Player)->Health, 314);
 
     // Leash: running far from the rat's place returns it to its initial state.
     Fight.MoveCombatant(Player, { -3000, 0 }, 3500);
@@ -328,14 +328,14 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A reset clears the hate"), Fight.Find(Rat)->Hate.IsEmpty());
 
     // Regeneration every 4 s: nothing in a tick after a move, 0.8% standing, 8% sitting after the posture change.
-    TestEqual(TEXT("The tick after a move restores nothing"), Fight.Find(Player)->Health, 312);
+    TestEqual(TEXT("The tick after a move restores nothing"), Fight.Find(Player)->Health, 314);
     Fight.AdvanceTo(8000);
-    TestEqual(TEXT("Standing still restores 0.8% of 320"), Fight.Find(Player)->Health, 314);
+    TestEqual(TEXT("Standing still restores 0.8% of 320"), Fight.Find(Player)->Health, 316);
     Same(*this, TEXT("The player sits down"), Fight.Sit(Player, 11000), ECombatResult::Accepted);
     Same(*this, TEXT("Sitting twice is refused"), Fight.Sit(Player, 11000), ECombatResult::AlreadySeated);
     Same(*this, TEXT("No ability while seated"), Fight.StartAbility(Player, HengdaoCut, 11500), ECombatResult::Seated);
     Fight.AdvanceTo(12000);
-    TestEqual(TEXT("A tick during the posture change restores nothing"), Fight.Find(Player)->Health, 314);
+    TestEqual(TEXT("A tick during the posture change restores nothing"), Fight.Find(Player)->Health, 316);
     Fight.AdvanceTo(16000);
     TestEqual(TEXT("Sitting restores 8% of 320, capped at the maximum"), Fight.Find(Player)->Health, 320);
     Same(*this, TEXT("The player stands up"), Fight.Stand(Player, 16500), ECombatResult::Accepted);
