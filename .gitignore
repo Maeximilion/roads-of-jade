@@ -23,3 +23,6 @@ Saved/
 __pycache__/
 *.pyc
 /game/Content/ReferenceBenchmark/
+
+# Claude Code personal settings stay local
+.claude/settings.local.json

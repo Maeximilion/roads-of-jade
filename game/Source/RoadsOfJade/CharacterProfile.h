@@ -22,6 +22,8 @@ struct FCharacterProgress
     TMap<FName, int32> Elements;
 };
 
+int32 GetChinaMasteryBudget(int32 Level);
+
 class FCharacterProfile
 {
 public:
@@ -31,6 +33,8 @@ public:
     bool TrySelectJob(ECharacterJob NewJob, const FCharacterRules& Rules = GetLaunchCharacterRules());
     bool TryEquipWeapon(FName NewWeapon, const FCharacterRules& Rules = GetLaunchCharacterRules());
     bool TryEquipArmor(EArmorProtection NewArmor);
+    bool TrySetChinaMasteries(const TMap<FName, int32>& WeaponMastery, const TMap<FName, int32>& Elements);
+    bool HasValidChinaMasteries() const;
 
     FName GetOrigin() const { return Origin; }
     ECharacterJob GetJob() const { return Job; }
@@ -41,6 +45,7 @@ public:
 
 private:
     explicit FCharacterProfile(FName InOrigin) : Origin(InOrigin) {}
+    bool AllowsChinaMasteries(const TMap<FName, int32>& WeaponMastery, const TMap<FName, int32>& Elements) const;
 
     FName Origin;
     ECharacterJob Job = ECharacterJob::None;
