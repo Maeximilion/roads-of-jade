@@ -249,7 +249,7 @@ struct FCombatHudPainter
     void Text(const FVector2D Position, const FText& Text, const float Size, const FLinearColor& Color, const float AlignX = 0.0f,
         const bool bBold = false)
     {
-        const FVector2D At = Position - FVector2D(Measure(Text, Size, bBold).X * AlignX, 0.0);
+        const FVector2D At = AlignX == 0.0f ? Position : Position - FVector2D(Measure(Text, Size, bBold).X * AlignX, 0.0);
         const FSlateFontInfo Info = Font(Size * U, bBold);
         FSlateDrawElement::MakeText(Out, ++Layer, Geometry.ToPaintGeometry(FVector2f(1.0f, 1.0f), FSlateLayoutTransform(FVector2f(At + FVector2D(U, U)))),
             Text, Info, ESlateDrawEffect::None, Ink.CopyWithNewOpacity(Ink.A * Color.A));
@@ -443,7 +443,7 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
             View.CooldownSeconds = SecondsLeft(Ready, Now);
         }
     }
-    else if (Content == ACombatArenaMode::SitAction)
+    else if (Content == SitAction)
     {
         View.bActive = Self->bSeated;
     }
@@ -1074,6 +1074,17 @@ FReply SCombatHud::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& E
         }
     }
     return FReply::Handled();
+}
+
+void SCombatHud::OnMouseCaptureLost(const FCaptureLostEvent& Event)
+{
+    // Alt+Tab or a focus change mid-drag: end it, keeping a bar move that already happened.
+    if (bPressed && Drag.bMoveBar)
+    {
+        Save();
+    }
+    bPressed = false;
+    Drag = FDrag();
 }
 
 FReply SCombatHud::OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event)

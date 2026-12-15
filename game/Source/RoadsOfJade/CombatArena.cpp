@@ -61,8 +61,6 @@ FIntPoint ToCm(const FVector& Location)
 }
 }
 
-const FName ACombatArenaMode::SitAction(TEXT("Sit"));
-
 ACombatArenaPawn::ACombatArenaPawn()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -169,6 +167,8 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
 void ACombatArenaMode::SpawnOpponent()
 {
     // A fresh Unique each time: it announces its skill on every fourth attack and fills the cord on a kill.
+    // shortcut: each dead one keeps its 3 to 6 hour respawn, so an arena open that long shows extra Ershus;
+    // replace with a reset of the same enemy once the arena outlives the placeholder.
     FSpawnZone Zone;
     Zone.Family = Ershu;
     Zone.Level = ArenaLevel;
@@ -242,18 +242,7 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
 
 ECombatResult ACombatArenaMode::UseContent(const FName Content)
 {
-    if (!Encounter)
-    {
-        return ECombatResult::UnknownCaster;
-    }
-    const int64 Now = GetNowMs();
-    if (Content == SitAction)
-    {
-        const FCombatant* Player = Encounter->Find(PlayerId);
-        return Player && Player->bSeated ? Encounter->Stand(PlayerId, Now) : Encounter->Sit(PlayerId, Now);
-    }
-    return GetBaseCombatRules().FindPotion(Content) ? Encounter->UsePotion(PlayerId, Content, Now)
-        : Encounter->StartAbility(PlayerId, Content, Now);
+    return Encounter ? UseBarContent(*Encounter, PlayerId, Content, GetNowMs()) : ECombatResult::UnknownCaster;
 }
 
 ECombatResult ACombatArenaMode::Unleash()
@@ -271,7 +260,7 @@ TArray<FName> ACombatArenaMode::GetWindowContent() const
             Content.Add(Potion.Key);
         }
     }
-    Content.Add(SitAction);
+    Content.Add(RoadsOfJade::SitAction);
     return Content;
 }
 

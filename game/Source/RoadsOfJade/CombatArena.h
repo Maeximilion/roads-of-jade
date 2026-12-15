@@ -58,8 +58,6 @@ public:
     TArray<FName> GetWindowContent() const;
     FVector GetCombatantLocation(int32 Id) const;
 
-    static const FName SitAction;
-
 private:
     void StartFight(int32 Orbs);
     void SpawnOpponent();

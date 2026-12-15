@@ -72,6 +72,19 @@ bool ReadNumber(const TSharedPtr<FJsonObject>& Json, const TCHAR* Field, T& Valu
 }
 }
 
+const FName SitAction(TEXT("Sit"));
+
+ECombatResult UseBarContent(FCombatEncounter& Encounter, const int32 PlayerId, const FName Content, const int64 NowMs)
+{
+    if (Content == SitAction)
+    {
+        const FCombatant* Player = Encounter.Find(PlayerId);
+        return Player && Player->bSeated ? Encounter.Stand(PlayerId, NowMs) : Encounter.Sit(PlayerId, NowMs);
+    }
+    return GetBaseCombatRules().FindPotion(Content) ? Encounter.UsePotion(PlayerId, Content, NowMs)
+        : Encounter.StartAbility(PlayerId, Content, NowMs);
+}
+
 bool FActionBars::SetPage(const int32 NewPage)
 {
     if (NewPage < 0 || NewPage >= Pages)

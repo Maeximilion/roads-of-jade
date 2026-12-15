@@ -208,6 +208,37 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Wrong type is damage"), bDamaged);
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FActionBarUseTest, "RoadsOfJade.ActionBars.UseContent", TestFlags)
+
+bool FActionBarUseTest::RunTest(const FString& Parameters)
+{
+    FCharacterProfile Character = FCharacterProfile::Create(FName(TEXT("China"))).GetValue();
+    verify(Character.TryEquipWeapon(FName(TEXT("Hengdao"))));
+    Character.Progress.Level = 12;
+    verify(Character.TrySetChinaMasteries({ { FName(TEXT("Hengdao")), 1 } }, {}));
+    FCombatEncounter Fight;
+    const int32 Player = Fight.AddPlayer(Character, FIntPoint::ZeroValue);
+    Fight.SetPotions(Player, Potion, 1);
+    const auto Use = [&](const FName Content, const int64 NowMs)
+    {
+        return static_cast<int32>(UseBarContent(Fight, Player, Content, NowMs));
+    };
+
+    // Each kind of content reaches its own command, and the server's refusals come back unchanged.
+    TestEqual(TEXT("Unknown content is refused"), Use(FName(TEXT("GoldenSword")), 0), static_cast<int32>(ECombatResult::UnknownAbility));
+    TestEqual(TEXT("A potion is drunk, refused at full health"), Use(Potion, 0), static_cast<int32>(ECombatResult::HealthFull));
+    TestEqual(TEXT("Potion kept"), Fight.Find(Player)->Potions.FindRef(Potion), 1);
+    TestEqual(TEXT("Sit down"), Use(SitAction, 0), static_cast<int32>(ECombatResult::Accepted));
+    TestTrue(TEXT("Seated"), Fight.Find(Player)->bSeated);
+    TestEqual(TEXT("An ability while seated is refused"), Use(Cut, 100), static_cast<int32>(ECombatResult::Seated));
+    TestEqual(TEXT("Sit again stands up"), Use(SitAction, 2000), static_cast<int32>(ECombatResult::Accepted));
+    TestFalse(TEXT("Standing"), Fight.Find(Player)->bSeated);
+    TestEqual(TEXT("An ability starts once standing"), Use(Guard, 4000), static_cast<int32>(ECombatResult::Accepted));
+    TestEqual(TEXT("Another player's ID is no caster"), static_cast<int32>(UseBarContent(Fight, Player + 1, Guard, 5000)),
+        static_cast<int32>(ECombatResult::UnknownCaster));
+    return true;
+}
 }
 
 #endif

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CombatRules.h"
 #include "Containers/Set.h"
 #include "Containers/UnrealString.h"
 #include "Math/Vector2D.h"
@@ -48,6 +49,13 @@ struct FOwnBarOptions
     // Top left corner as a share of the screen; negative until the player moves the bar.
     FVector2D Position{ -1.0, -1.0 };
 };
+
+// The action that sits down or stands up, in a slot like an ability.
+extern const FName SitAction;
+
+// Server side: decides what using a slot's content does. A potion ID drinks, sitting toggles, anything else starts
+// an ability; the encounter refuses unknown IDs and everything its rules forbid.
+ECombatResult UseBarContent(FCombatEncounter& Encounter, int32 PlayerId, FName Content, int64 NowMs);
 
 // The player's bars as plain data: four pages of ten main slots, ten own slots and the HUD options. Content is a
 // stable ID (ability, potion or action); the server decides what using it does.

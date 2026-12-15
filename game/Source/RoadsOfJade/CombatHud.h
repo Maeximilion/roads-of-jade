@@ -37,6 +37,7 @@ public:
     virtual FReply OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual FReply OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
+    virtual void OnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 
 private:
     enum class EHit : uint8
