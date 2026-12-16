@@ -127,6 +127,8 @@ private:
     FName ShakeContent;
     int64 ShakeStartMs = 0;
     int32 EventCursor = 0;
+    // Orbs already shown or on their way, so a new count sends only the missing ones.
+    int32 OrbsSeen = 0;
     const RoadsOfJade::FCombatEncounter* SeenEncounter = nullptr;
     TMap<int32, int64> WindUpStartMs;
     TArray<FFloatingNumber> Numbers;

@@ -211,7 +211,6 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
         }
     }
 
-    const FCombatant* Player = Encounter->Find(PlayerId);
     const FCombatant* Enemy = Encounter->Find(OpponentId);
     if (Enemy && Enemy->IsDefeated() && NextOpponentAt < 0.0)
     {
@@ -220,8 +219,10 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
     if (NextOpponentAt >= 0.0 && Seconds >= NextOpponentAt)
     {
         SpawnOpponent();
-        Enemy = Encounter->Find(OpponentId);
     }
+    // Look both up only now: a spawn grows the encounter's combatant array and moves its elements.
+    Enemy = Encounter->Find(OpponentId);
+    const FCombatant* Player = Encounter->Find(PlayerId);
     if (Player && Player->IsDefeated() && RestartAt < 0.0)
     {
         RestartAt = Seconds + RestartDelaySeconds;

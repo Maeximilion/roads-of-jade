@@ -357,6 +357,8 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
         EventCursor = 0;
         WindUpStartMs.Reset();
         Flights.Reset();
+        const FCombatant* Self = Player();
+        OrbsSeen = Self ? Self->Orbs : 0;
     }
     const int64 Now = NowMs();
     int64 NextFlightMs = Now;
@@ -386,11 +388,19 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
             Numbers.Add({ Event.TargetId, FText::Format(LOCTEXT("Healed", "+{0}"), Event.Amount), Jade, Now, 0.0f });
             break;
         case ECombatEventType::OrbGained:
-            if (Source)
+            // Amount is the new count: one orb flies per bead it fills, so a Unique sends all five one after the other.
+            if (Source && Player() && Event.TargetId == Player()->Id)
             {
-                Flights.Add({ FVector(Source->PositionCm.X, Source->PositionCm.Y, 40.0), Event.Amount - 1, NextFlightMs });
-                NextFlightMs += FlightStaggerMs;
+                for (int32 Bead = FMath::Min(OrbsSeen, Event.Amount - 1); Bead < Event.Amount; ++Bead)
+                {
+                    Flights.Add({ FVector(Source->PositionCm.X, Source->PositionCm.Y, 40.0), Bead, NextFlightMs });
+                    NextFlightMs += FlightStaggerMs;
+                }
+                OrbsSeen = Event.Amount;
             }
+            break;
+        case ECombatEventType::Unleashed:
+            OrbsSeen = Player() && Event.SourceId == Player()->Id ? 0 : OrbsSeen;
             break;
         default:
             break;
