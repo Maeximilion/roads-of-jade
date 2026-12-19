@@ -1,6 +1,6 @@
 # Combat test arena (placeholder)
 
-Part 2 of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) builds the approved [combat HUD](design/combat-hud.md) in C++ and a plain local arena to play one fight with it. **The arena is a placeholder for judging feel and readability.** Ground, player and enemy are engine primitives (a plane, a cylinder and a box); there are no models, no imported assets, no animation, no effects and no sound. The HUD draws boxes, lines and text; its icons are short words. None of this is art and none of it is final.
+Part 2 of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) builds a first combat HUD in C++ and a plain local arena to play one fight with it. The HUD follows the template of 2026-12-15; the [current template](design/combat-hud.md) of 2026-12-19 replaced it and is not built yet. **The arena is a placeholder for judging feel and readability.** Ground, player and enemy are engine primitives (a plane, a cylinder and a box); there are no models, no imported assets, no animation, no effects and no sound. The HUD draws boxes, lines and text; its icons are short words. None of this is art and none of it is final.
 
 ## Start
 
