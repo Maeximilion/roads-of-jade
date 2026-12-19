@@ -12,6 +12,7 @@ All binary-derived figures are for vSRO 1.188. No official documentation exists;
 | AEG | AegisCore-SRO emulator, commit `076c63663a100e19053b86a72f1ea9c8a3b55bfe` ([repository](https://github.com/kahme247/AegisCore-SRO)) |
 | CDX | [srocodex.com](https://srocodex.com) mechanics pages (no version stated; may share research with OSR) |
 | FOR | silkroadforums.com threads from 2006 to 2012 (player measurements) |
+| OSW | OpenSRO browser client and server for client version 1.150, commit `77bf2e0e1da31727d0b71d18d788280baa67d746` ([repository](https://github.com/opensro-dev/opensro)); its code cites addresses in the original client. A different project from OSR |
 
 Confidence: **C** two independent sources agree, **S** one source, **X** sources conflict. A second agent re-opened every cited source; corrections are applied below.
 
@@ -63,7 +64,7 @@ Added on 2026-12-15 for the unleashing of MMO-G03-06; read once, without the sec
 - **Earning** (OSR, AEG; C for the numbers, X for the trigger). 8% for one point, giant 40%, elite 16%, a unique fills all five. From six levels above the monster the chance falls by 0.25 points per level to 0.25%. No gain while berserk. Both emulators roll once for the player who lands the killing blow; CDX describes a roll on every hit.
 - **Effect** (OSR, AEG, CDX; C). 60 s, damage times 2; walking and running speed times 2 (AEG, CDX). No source limits it in PvP. No shockwave found.
 - **No miss** (OSR, CDX; C). Attack and parry rate move the damage inside its range. A block, from a shield or other bonuses, cancels a blow. Walls take blows until worn down, and knockdown or knockback stops an attacker.
-- **Monster skills** (CDX; S). Up to ten per monster, drawn by weight, on a timer or at a share of health, each with preparing, casting and action time.
+- **Monster skills** (CDX, OSR, OSW; C for the draw). Up to ten per monster, each with preparing, casting and action time. A skill bound to a condition comes first: once when health falls to a set share, or every set interval. Otherwise the next attack is drawn at random by weight, where a skill that reaches further past the target gains weight. No rule against the same skill twice in a row was found. A monster with one attack skill always uses it; of the eleven species around the first town, seven have one (OSR).
 
 ## Quick slots
 
@@ -71,6 +72,20 @@ Added on 2026-12-15 for the HUD of MMO-G03-06; read once.
 
 - **Main bar** (OSR; CDX for the pages). Four pages of ten slots, F1 to F4 switch, 1 to 0 use. The server stores the slots.
 - **Additional bar** (OSR; S). Ten further slots, used with Space held and a digit or by right click. Options: vertical or horizontal, one or two lines, transparent, lock slots, lock bar; it can be folded and dragged. Its options are kept on the player's computer, its position only for the session.
+
+## Interface
+
+Added on 2026-12-19 for the HUD template of MMO-G03-06; read once, in OSR at its later commit `c405cd89b5696bb19527510cab1ebfb405f3f877` and in OSW. Sizes belong to the original 1024x768 screen. This is structure and behaviour only; no image, name or text of the game was opened or taken.
+
+- **Own frame** (OSR, OSW; C). Top left, 212x70: a round portrait, name and level, health and mana as two bars of 124x12 with "current / maximum". The five berserk orbs stand in an arc at the portrait and light from the bottom up.
+- **Moving bars** (OSW; S). A bar moves a tenth of the remaining distance per step, so it starts fast and ends slowly. Until it arrives, the difference shows as a translucent part (alpha 96 of 255). Below 30% an animated warning plays at the bar.
+- **Berserk display** (OSR, OSW; C). At five orbs a round button appears, and a click on it starts the berserk like the key does. On the start each orb gets its own flame of twelve frames, faded in over 1 s, and the portrait and a glow fade in over 3 s. Every fifth of the duration the top-most orb and its flame fade out over 1 s. A white flash covers the screen for 0.2 s in and 0.5 s out (OSW). Flames show only while it lasts, not when the bar is merely full.
+- **Target** (OSR; S). Top centre, 7 from the top, 236 wide, with a taller piece for special monsters.
+- **Minimap** (OSR; S). Top right, a round opening in a frame of 140x184 with the region name and the coordinates.
+- **Bottom bar** (OSR, OSW; C). Centred and flush with the bottom, 800x68: experience as ten parts, one per tenth of a level, with its percent; level and skill points; the ten quick slots with the page; buttons for character, inventory, skills and the shop, and a menu that lists the other windows.
+- **Inventory** (OSR, OSW; C). One window with two panes: the bag with pages of 32 slots, four wide, on up to three page tabs, and the equipment around the character figure with a switch to the cosmetic slots. A slot beyond the bag's size is shown as locked. The colour of the coin amount changes with its size.
+- **Merchant** (OSR, OSW; C). Choosing the store in the talk window closes it and opens the store with the inventory beside it. Tabs on top, 30 goods a page, a field for the amount when buying, selling by dragging from the bag, a row of five slots for buying back, and repair buttons at a smith. A worn item cannot be sold (OSW).
+- **Shop** (OSR; S). The real-money shop is a window of its own, opened from the bottom bar after a confirmation.
 
 ## Trade transports
 

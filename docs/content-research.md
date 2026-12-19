@@ -91,6 +91,15 @@ Recorded from the owner's answers in chat later on 2026-12-15, on the [combat HU
 54. **A bar of the player's own, as in Silkroad Online:** ten more slots that the player moves, turns, folds, locks and fills freely. It is used with Alt and a digit, because Space, the key Silkroad Online uses for it, is our jump key. Unlike there, its position is saved.
 55. **The second HUD draft is the template for the game:** the cord of five orbs that becomes the clock of the unleashing, the ring and teeth signs for enemy attacks, outlined guard abilities instead of marked ground, and reasons in words for refused actions. The art itself is not part of the approval.
 
+Recorded from the owner's answers in chat on 2026-12-16 and 2026-12-19, after the first HUD in the test arena and two further drafts ([combat HUD](design/combat-hud.md), [reference](design/sro-mechanics-reference.md)):
+
+56. **An enemy's announced skill comes at random, as in Silkroad Online,** not on every fourth attack. Two or more skills in a row are allowed; the owner declined a rule against that. How often a skill comes stays a balance value.
+57. **The HUD keeps the structure of Silkroad Online, modernised in our own style, and looks like a mix of it and Black Desert Online:** floating bars and names instead of boxes, translucent windows, fine lines. The target moves to the top centre, which changes decision 53 in that point. The inventory and the merchant follow the same direction; only their structure is meant, their rules stay open. Every drawing, name and text is original work.
+58. **Arrangement A is the default:** health and focus at the portrait in the top left. Arrangement B, with both bars above the main bar, is a choice in the settings.
+59. **The default HUD is small, as in a classic MMO, and the player can change its size.** Group frames come later and need the room.
+60. **The unleashing shows at the portrait, not as a title:** the beads glow when the bar is full, burn while it lasts and go out one after the other. No text appears in the middle of the screen; the player notices it anyway.
+61. **The fourth HUD draft is the template for now** and replaces the second one of decision 55, whose cord, attack signs, outlined guard abilities and reasons in words stay. The art is not approved; a painted concept image is outstanding.
+
 ## 0. Summary
 
 Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].
