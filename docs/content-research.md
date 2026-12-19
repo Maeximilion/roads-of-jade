@@ -109,6 +109,7 @@ Recorded from the owner's answer in chat on 2026-12-20, after auto attack in the
 
 64. **On auto attack the character follows its target by itself, as in Silkroad Online.** The server moves it; whether the attack resumes by itself after the player's own step stays open.
 65. **Enemy attacks show no warning, as in Silkroad Online, neither light nor heavy ones; Uniques may keep it for their own attack patterns.** This changes decision 52 in the point "announced" (attacks still never miss and keep their wind-up time) and limits the attack signs and outlined guards of decision 55 to the skills of Uniques. The small ring for a basic strike is gone.
+66. **After the player's own step the auto attack does not resume by itself, as in Silkroad Online.** A move ends it, and a new command starts it again. This settles the point decision 64 left open; the game already behaves so.
 
 ## 0. Summary
 
