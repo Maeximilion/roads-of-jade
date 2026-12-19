@@ -91,10 +91,6 @@ Recorded from the owner's answers in chat later on 2026-12-15, on the [combat HU
 54. **A bar of the player's own, as in Silkroad Online:** ten more slots that the player moves, turns, folds, locks and fills freely. It is used with Alt and a digit, because Space, the key Silkroad Online uses for it, is our jump key. Unlike there, its position is saved.
 55. **The second HUD draft is the template for the game:** the cord of five orbs that becomes the clock of the unleashing, the ring and teeth signs for enemy attacks, outlined guard abilities instead of marked ground, and reasons in words for refused actions. The art itself is not part of the approval.
 
-Recorded from the owner's answer in chat on 2026-12-19, on the enemy attacks of MMO-G03-06 ([combat signals](combat-signals.md)):
-
-56. **Enemy skills come at random, as in Silkroad Online.** Each attack of a stronger enemy draws anew whether it is the skill; two or more skills in a row are allowed. This replaces the first build, where every fourth attack was the skill. The chance of 25% per attack keeps that average and is a balance proposal for #55.
-
 ## 0. Summary
 
 Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].

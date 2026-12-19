@@ -1,6 +1,6 @@
 # Combat HUD
 
-Status: approved template, 2026-12-15 (owner decisions 53 to 55 in [content research](../content-research.md)). It belongs to [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27); a placeholder build with plain shapes runs in the [combat test arena](../combat-arena.md). The owner approved an interactive 2D draft, which stays in the private design repository because it contains private images. Its icons, frames and effects are simple drawings and no target for the art. Sizes are pixels at 1920x1080.
+Status: approved template, 2026-12-15 (owner decisions 53 to 55 in [content research](../content-research.md)). Nothing here is built yet; it belongs to [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27). The owner approved an interactive 2D draft, which stays in the private design repository because it contains private images. Its icons, frames and effects are simple drawings and no target for the art. Sizes are pixels at 1920x1080.
 
 The HUD shows what the server decides. It sends IDs (slot content, target, `Unleash`) and shows the result; it never predicts damage, orbs or cooldowns that the server has not confirmed. Events and rules: [combat signals](../combat-signals.md), [PvE encounters](../pve-encounters.md).
 
