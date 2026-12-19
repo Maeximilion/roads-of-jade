@@ -152,7 +152,7 @@ void ACombatArenaPawn::Tick(const float DeltaSeconds)
         return;
     }
     const float Speed = WalkCmPerSecond * Arena->GetEncounter()->GetMoveSpeedPercent(Player->Id) / 100.0f;
-    const FVector2D Step = MoveInput.GetSafeNormal().GetRotated(CameraArm->GetComponentRotation().Yaw - CameraSideDegrees) * Speed * DeltaSeconds;
+    const FVector2D Step = MoveInput.GetSafeNormal().GetRotated(CameraArm->GetComponentRotation().Yaw) * Speed * DeltaSeconds;
     AddActorWorldOffset(FVector(Step.X, Step.Y, 0.0));
 }
 

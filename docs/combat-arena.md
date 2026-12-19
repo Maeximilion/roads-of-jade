@@ -77,7 +77,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
 | `RoadsOfJade.CombatHud` | 3 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, the auto attack option, who gets the mouse wheel, and the round button in both arrangements |
-| `RoadsOfJade.CombatArena` | 3 | Each new opponent becomes the target at any distance; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
+| `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
 

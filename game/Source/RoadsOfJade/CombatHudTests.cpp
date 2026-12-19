@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "CombatArena.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -260,6 +261,27 @@ bool FHudUnleashMouseTest::RunTest(const FString& Parameters)
         Rig.Click(Button);
         TestTrue(TEXT("The round button starts the unleashing"), Rig.Player().UnleashState == EUnleashState::Channel);
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaWalkTest, "RoadsOfJade.CombatArena.WalksAsTheCameraLooks", TestFlags)
+
+bool FArenaWalkTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    ACombatArenaPawn* Pawn = Rig.World->SpawnActor<ACombatArenaPawn>();
+    const UCameraComponent* Camera = Pawn->FindComponentByClass<UCameraComponent>();
+    const auto Walk = [Pawn](const FVector2D Input)
+    {
+        const FVector Before = Pawn->GetActorLocation();
+        Pawn->MoveInput = Input;
+        Pawn->Tick(0.1f);
+        return (Pawn->GetActorLocation() - Before).GetSafeNormal();
+    };
+    const FVector Forward = Walk(FVector2D(1.0, 0.0));
+    TestTrue(TEXT("W walks away from the camera"), Forward.Equals(Camera->GetForwardVector().GetSafeNormal2D(), 0.01));
+    const FVector Right = Walk(FVector2D(0.0, 1.0));
+    TestTrue(TEXT("D walks to the right of the picture"), Right.Equals(Camera->GetRightVector(), 0.01));
     return true;
 }
 }
