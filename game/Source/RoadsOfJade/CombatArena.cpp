@@ -1,5 +1,6 @@
 #include "CombatArena.h"
 
+#include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
 #include "CombatHud.h"
 #include "CombatHudText.h"
@@ -33,6 +34,8 @@ const FName Ershu(TEXT("Ershu"));
 constexpr int32 ArenaLevel = 12;
 // Walking pace of the placeholder pawn; the unleashing doubles it through the server's speed.
 constexpr float WalkCmPerSecond = 500.0f;
+// The pawn and the box stand with their feet here.
+constexpr double GroundZ = -90.0;
 constexpr double OpponentDelaySeconds = 5.0;
 constexpr double RestartDelaySeconds = 5.0;
 constexpr double CheckStepSeconds = 0.5;
@@ -158,12 +161,24 @@ void ACombatArenaMode::StartPlay()
     Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
     ShapeMaterial = LoadObject<UMaterialInterface>(nullptr, ShapeMaterialPath);
     UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-    SpawnPrimitive(Plane, FVector(0.0, 0.0, -90.0), FVector(60.0, 60.0, 1.0), FLinearColor(0.07f, 0.08f, 0.065f));
+    SpawnPrimitive(Plane, FVector(0.0, 0.0, GroundZ), FVector(60.0, 60.0, 1.0), FLinearColor(0.07f, 0.08f, 0.065f));
     // One light from behind the camera so the faces turned to the player are lit.
     ADirectionalLight* Light = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-50.0f, 210.0f, 0.0f));
     Light->GetComponent()->SetMobility(EComponentMobility::Movable);
     Light->GetComponent()->SetIntensity(6.0f);
     Opponent = SpawnPrimitive(Cube, FVector::ZeroVector, FVector(1.1, 1.1, 1.4), FLinearColor(0.8f, 0.15f, 0.08f));
+    // -RojArenaStandIns=<object path>: a UArenaStandIns asset of this computer, usually in a content plugin outside the
+    // repository that the engine switch -PLUGIN=<file> adds.
+    FString Path;
+    if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaStandIns="), Path))
+    {
+        const UArenaStandIns* StandIns = LoadObject<UArenaStandIns>(nullptr, *Path);
+        UE_CLOG(!StandIns, LogCombatArena, Warning, TEXT("No stand-ins at %s; the engine primitives stay"), *Path);
+        if (StandIns)
+        {
+            ShowStandIns(*StandIns);
+        }
+    }
     StartFight(0);
     // Begin play only now: the controller reads the fight to set up its bars.
     Super::StartPlay();
@@ -191,6 +206,36 @@ void ACombatArenaMode::SpawnOpponent()
 {
     OpponentId = SpawnArenaOpponent(*Encounter, PlayerId, GetNowMs());
     NextOpponentAt = -1.0;
+}
+
+void ACombatArenaMode::ShowStandIns(const UArenaStandIns& StandIns)
+{
+    Figures = Figures ? Figures : TObjectPtr<AArenaFigures>(GetWorld()->SpawnActor<AArenaFigures>());
+    Figures->Show(StandIns);
+}
+
+void ACombatArenaMode::PlaceFigures(const float DeltaSeconds)
+{
+    const FCombatant* Player = Encounter->Find(PlayerId);
+    const FCombatant* Enemy = Encounter->Find(OpponentId);
+    const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    if (!Figures || !Player || !Enemy || !Pawn)
+    {
+        return;
+    }
+    const FVector Ground(Pawn->GetActorLocation().X, Pawn->GetActorLocation().Y, GroundZ);
+    const FVector EnemyGround(Enemy->PositionCm.X, Enemy->PositionCm.Y, GroundZ);
+    if (Figures->HasPlayer())
+    {
+        Pawn->SetActorHiddenInGame(true);
+        Figures->FollowPlayer(Ground, Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, DeltaSeconds);
+    }
+    if (Figures->HasOpponent())
+    {
+        Opponent->SetActorHiddenInGame(true);
+        Figures->FollowOpponent(Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, Ground, DeltaSeconds);
+    }
 }
 
 FVector ACombatArenaMode::GetCombatantLocation(const int32 Id) const
@@ -252,6 +297,7 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
         Opponent->SetActorHiddenInGame(Enemy->IsDefeated());
         Opponent->SetActorLocation(FVector(Enemy->PositionCm.X, Enemy->PositionCm.Y, -20.0));
     }
+    PlaceFigures(DeltaSeconds);
 }
 
 ECombatResult ACombatArenaMode::UseContent(const FName Content)
@@ -388,7 +434,7 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
         {
             return (IsInputKeyDown(Plus) ? 1.0 : 0.0) - (IsInputKeyDown(Minus) ? 1.0 : 0.0);
         };
-        Body->MoveInput = FVector2D(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A));
+        Body->MoveInput = bCheckRuns ? FVector2D(0.0, 1.0) : FVector2D(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A));
     }
     if (!CheckFolder.IsEmpty() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {
@@ -425,6 +471,8 @@ void ACombatArenaController::RunCheckStep()
         const bool bNear = (Foe->PositionCm - Self->PositionCm).Size() < 280.0f;
         ServerUse(bNear ? FName(TEXT("HengdaoCut")) : FName(TEXT("FireBolt")));
     }
+    // While the next opponent is awaited, the player runs a few steps to the side.
+    bCheckRuns = CheckSteps >= 41 && CheckSteps < 45;
     // Late in the check both windows open, then the menu with a horizontal own bar and page F2; not saved.
     if (++CheckSteps == 46 && Hud.IsValid())
     {

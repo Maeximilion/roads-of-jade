@@ -8,7 +8,9 @@
 #include "GameFramework/PlayerController.h"
 #include "CombatArena.generated.h"
 
+class AArenaFigures;
 class SCombatHud;
+class UArenaStandIns;
 class UCameraComponent;
 class UMaterialInterface;
 class UStaticMesh;
@@ -63,10 +65,13 @@ public:
     // Everything the ability window offers: the character's abilities, its potions and sitting.
     TArray<FName> GetWindowContent() const;
     FVector GetCombatantLocation(int32 Id) const;
+    // Shows local models instead of the cylinder and the box; the fight does not change.
+    void ShowStandIns(const UArenaStandIns& StandIns);
 
 private:
     void StartFight(int32 Orbs);
     void SpawnOpponent();
+    void PlaceFigures(float DeltaSeconds);
     AActor* SpawnPrimitive(UStaticMesh* Mesh, FVector Location, FVector Scale, FLinearColor Color);
 
     TUniquePtr<RoadsOfJade::FCombatEncounter> Encounter;
@@ -77,6 +82,10 @@ private:
 
     UPROPERTY()
     TObjectPtr<AActor> Opponent;
+
+    // Only with local stand-ins.
+    UPROPERTY()
+    TObjectPtr<AArenaFigures> Figures;
 
     UPROPERTY()
     TObjectPtr<UStaticMesh> Cube;
@@ -132,4 +141,5 @@ private:
     int32 CheckSteps = 0;
     int32 CheckShots = 0;
     int32 CheckFullSteps = 0;
+    bool bCheckRuns = false;
 };
