@@ -37,6 +37,8 @@ constexpr double RestartDelaySeconds = 5.0;
 constexpr double CheckStepSeconds = 0.5;
 constexpr int32 CheckShotEvery = 2;
 constexpr int32 CheckShotCount = 30;
+// Its first fight draws a basic strike and then the skill several times in a row, so both attack signs show.
+constexpr int32 CheckSeed = 25;
 const FIntPoint OpponentSpawnCm(900, 0);
 
 const TCHAR* const ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
@@ -59,6 +61,23 @@ FIntPoint ToCm(const FVector& Location)
 {
     return FIntPoint(FMath::RoundToInt(Location.X), FMath::RoundToInt(Location.Y));
 }
+}
+
+int32 RoadsOfJade::SpawnArenaOpponent(FCombatEncounter& Encounter, const int32 PlayerId, const int64 NowMs)
+{
+    // A fresh Unique each time: it has a skill to announce and fills the cord on a kill.
+    // shortcut: each dead one keeps its 3 to 6 hour respawn, so an arena open that long shows extra Ershus;
+    // replace with a reset of the same enemy once the arena outlives the placeholder.
+    FSpawnZone Zone;
+    Zone.Family = Ershu;
+    Zone.Level = ArenaLevel;
+    Zone.bUnique = true;
+    Zone.Candidates = { OpponentSpawnCm };
+    const TArray<int32> Ids = Encounter.AddSpawnZone(Zone);
+    const int32 OpponentId = Ids.IsEmpty() ? 0 : Ids[0];
+    // Selected by ID: the cycle to the next enemy ends at 40 m, and the arena has no key to select it later.
+    Encounter.SelectTarget(PlayerId, OpponentId, NowMs);
+    return OpponentId;
 }
 
 ACombatArenaPawn::ACombatArenaPawn()
@@ -150,7 +169,10 @@ void ACombatArenaMode::StartPlay()
 
 void ACombatArenaMode::StartFight(const int32 Orbs)
 {
-    Encounter = MakeUnique<FCombatEncounter>(GetBaseCombatRules(), GetChinaEncounterContent(), 17);
+    // Each fight draws its own skills; only the scripted check repeats the same one.
+    const bool bCheck = FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaCheck=")) != nullptr;
+    Encounter = MakeUnique<FCombatEncounter>(GetBaseCombatRules(), GetChinaEncounterContent(),
+        bCheck ? CheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
     Encounter->AdvanceTo(GetNowMs());
     PlayerId = Encounter->AddPlayer(ArenaCharacter(), FIntPoint::ZeroValue);
     Encounter->SetOrbs(PlayerId, Orbs);
@@ -166,17 +188,7 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
 
 void ACombatArenaMode::SpawnOpponent()
 {
-    // A fresh Unique each time: it announces its skill on every fourth attack and fills the cord on a kill.
-    // shortcut: each dead one keeps its 3 to 6 hour respawn, so an arena open that long shows extra Ershus;
-    // replace with a reset of the same enemy once the arena outlives the placeholder.
-    FSpawnZone Zone;
-    Zone.Family = Ershu;
-    Zone.Level = ArenaLevel;
-    Zone.bUnique = true;
-    Zone.Candidates = { OpponentSpawnCm };
-    const TArray<int32> Ids = Encounter->AddSpawnZone(Zone);
-    OpponentId = Ids.IsEmpty() ? 0 : Ids[0];
-    Encounter->SelectNextEnemy(PlayerId, GetNowMs());
+    OpponentId = SpawnArenaOpponent(*Encounter, PlayerId, GetNowMs());
     NextOpponentAt = -1.0;
 }
 

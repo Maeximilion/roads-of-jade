@@ -14,6 +14,12 @@ class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+namespace RoadsOfJade
+{
+// Adds a fresh opponent and makes it the player's target, however far away the player is; returns its ID.
+int32 SpawnArenaOpponent(FCombatEncounter& Encounter, int32 PlayerId, int64 NowMs);
+}
+
 // Placeholder test arena for judging the feel and readability of the combat HUD (docs/combat-arena.md). Engine
 // primitives only: no models, no imported assets, no sound.
 

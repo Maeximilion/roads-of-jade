@@ -50,6 +50,16 @@ FEncounterContent ContentWith(const int32 ChampionPermille, const int32 GiantPer
     return Content;
 }
 
+// Champions only, so sturdy that no fight ends them, with this chance per attack for their skill.
+FEncounterContent ContentWithSkillChance(const int32 ChancePermille)
+{
+    FEncounterContent Content = ContentWith(1000);
+    FEnemyFamily& Family = *Content.Families.FindByPredicate([](const FEnemyFamily& Entry) { return Entry.Id == RoadBandit; });
+    Family.Health = 1000000;
+    Family.Skills[0].ChancePermille = ChancePermille;
+    return Content;
+}
+
 // Every participant's roll succeeds.
 FCombatRules CertainOrbs()
 {
@@ -112,27 +122,26 @@ bool FWindUpTest::RunTest(const FString& Parameters)
             && !Fight.GetEvents().ContainsByPredicate([](const FCombatEvent& Event) { return Event.AbilityId == RoadBanditCleave; }));
     }
     {
-        // A Champion: every fourth attack is the announced skill, and a guard raised during it softens the blow.
-        const FEncounterContent Content = ContentWith(1000);
+        // A Champion whose every attack is the skill: a guard raised during the wind-up softens the blow.
+        const FEncounterContent Content = ContentWithSkillChance(1000);
         FCombatEncounter Fight(GetBaseCombatRules(), Content, 1);
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
         const int32 Champion = Fight.AddSpawnZone(Zone(RoadBandit, 12))[0];
         Fight.SelectTarget(Player, Champion, 0);
         Fight.StartAbility(Player, HengdaoCut, 0);
-        Fight.AdvanceTo(7500);
-        TestEqual(TEXT("The fourth attack announces the skill"), Fight.GetEvents().Last(),
-            FCombatEvent{ 7500, ECombatEventType::AttackWindUp, Champion, Player, RoadBanditCleave, 1500, ECombatResult::Accepted });
-        Same(*this, TEXT("The wind-up leaves time for a guard"), Fight.StartAbility(Player, HengdaoGuard, 8500), ECombatResult::Accepted);
-        Fight.AdvanceTo(19000);
+        Fight.AdvanceTo(1500);
+        TestEqual(TEXT("The skill is announced"), Fight.GetEvents().Last(),
+            FCombatEvent{ 1500, ECombatEventType::AttackWindUp, Champion, Player, RoadBanditCleave, 1500, ECombatResult::Accepted });
+        Same(*this, TEXT("The wind-up leaves time for a guard"), Fight.StartAbility(Player, HengdaoGuard, 2500), ECombatResult::Accepted);
+        Fight.AdvanceTo(9000);
         TArray<TPair<int64, int32>> Hits;
         for (const FCombatEvent& Event : EventsOf(Fight, ECombatEventType::Hit, Champion))
         {
             Hits.Emplace(Event.TimeMs, Event.Amount);
         }
-        // The guard covers 8.5 to 14.5 s and takes 30% off.
-        const TArray<TPair<int64, int32>> Expected = { { 2000, 9 }, { 4000, 9 }, { 6000, 9 }, { 9000, 12 }, { 11000, 6 },
-            { 13000, 6 }, { 15000, 9 }, { 18000, 18 } };
-        TestTrue(TEXT("Strike times and damage over two rounds"), Hits == Expected);
+        // The guard covers 2.5 to 8.5 s and takes 30% off.
+        const TArray<TPair<int64, int32>> Expected = { { 3000, 12 }, { 6000, 12 }, { 9000, 18 } };
+        TestTrue(TEXT("Strike times and damage of three skills in a row"), Hits == Expected);
         TestTrue(TEXT("The log keeps the intended double damage apart from the guarded damage"),
             Fight.GetContributions().ContainsByPredicate([](const FContribution& Entry)
                 { return Entry.Kind == EContributionKind::ThreatTaken && Entry.Intended == 18 && Entry.Actual == 12; }));
@@ -172,6 +181,81 @@ bool FWindUpTest::RunTest(const FString& Parameters)
                 Fight.StartAbility(Helper, HengdaoCut, 1600);
             }
         });
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillDrawTest, "RoadsOfJade.CombatSignal.SkillDraw", TestFlags)
+
+bool FSkillDrawTest::RunTest(const FString& Parameters)
+{
+    constexpr int32 AttacksPerFight = 20;
+    // Which of the first attacks on a level 60 character were the skill. A busy client sends commands all the time.
+    const auto Draw = [this](const FEncounterContent& Content, const int32 Seed, const bool bBusy = false)
+    {
+        FCombatEncounter Fight(GetBaseCombatRules(), Content, Seed);
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao, 60), FIntPoint::ZeroValue);
+        const int32 Champion = Fight.AddSpawnZone(Zone(RoadBandit, 12))[0];
+        Fight.SelectTarget(Player, Champion, 0);
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        for (int64 NowMs = 100; NowMs <= 65000; NowMs += 100)
+        {
+            if (bBusy)
+            {
+                Fight.SelectNextEnemy(Player, NowMs);
+                Fight.StartAbility(Player, NowMs % 300 == 0 ? FireBolt : HengdaoCut, NowMs);
+                Fight.StartAbility(Player, RoadBanditCleave, NowMs);
+                Fight.Unleash(Player, NowMs);
+                Fight.CancelCast(Player, NowMs);
+            }
+            Fight.AdvanceTo(NowMs);
+        }
+        TArray<bool> Skills;
+        int64 LastHitMs = 0;
+        for (const FCombatEvent& Hit : EventsOf(Fight, ECombatEventType::Hit, Champion))
+        {
+            const bool bSkill = Hit.AbilityId == RoadBanditCleave;
+            if (Hit.TimeMs - LastHitMs != (bSkill ? 3000 : 2000))
+            {
+                AddError(FString::Printf(TEXT("Strike at %lld breaks the cadence"), Hit.TimeMs));
+            }
+            LastHitMs = Hit.TimeMs;
+            Skills.Add(bSkill);
+        }
+        TestTrue(TEXT("The fight is long enough"), Skills.Num() >= AttacksPerFight);
+        Skills.SetNum(FMath::Min(Skills.Num(), AttacksPerFight));
+        return Skills;
+    };
+
+    TestFalse(TEXT("Chance 0 never draws the skill"), Draw(ContentWithSkillChance(0), 1).Contains(true));
+    TestFalse(TEXT("Chance 1000 always draws it"), Draw(ContentWithSkillChance(1000), 1).Contains(false));
+
+    const FEncounterContent Content = ContentWithSkillChance(250);
+    int32 Drawn = 0;
+    int32 InARow = 0;
+    TSet<FString> Patterns;
+    for (int32 Seed = 1; Seed <= 100; ++Seed)
+    {
+        const TArray<bool> Skills = Draw(Content, Seed);
+        FString Pattern;
+        for (int32 Index = 0; Index < Skills.Num(); ++Index)
+        {
+            Drawn += Skills[Index];
+            InARow += Index > 0 && Skills[Index] && Skills[Index - 1];
+            Pattern += Skills[Index] ? TEXT('S') : TEXT('-');
+        }
+        Patterns.Add(Pattern);
+    }
+    AddInfo(FString::Printf(TEXT("%d skills, %d right after another, %d patterns"), Drawn, InARow, Patterns.Num()));
+    // Expected 500 of 2,000 attacks, and 119 of the 1,900 pairs.
+    TestTrue(FString::Printf(TEXT("%d of 2,000 attacks were the skill"), Drawn), Drawn >= 400 && Drawn <= 600);
+    TestTrue(FString::Printf(TEXT("%d skills came right after another"), InARow), InARow >= 60 && InARow <= 180);
+    TestTrue(TEXT("Fights differ"), Patterns.Num() > 90);
+
+    TestTrue(TEXT("The same seed draws the same skills"), Draw(Content, 7) == Draw(Content, 7));
+    for (int32 Seed = 1; Seed <= 10; ++Seed)
+    {
+        TestTrue(TEXT("Nothing a client sends changes the draw"), Draw(Content, Seed) == Draw(Content, Seed, true));
+    }
     return true;
 }
 

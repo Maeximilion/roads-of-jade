@@ -32,17 +32,19 @@ The own bar's options are orientation, lines, size (80, 100, 120%), transparent,
 ## What the arena does for you
 
 - The player is a level 12 China character with the hengdao, Fire and Ice: `HengdaoCut`, `RisingSlash`, `HengdaoGuard`, `FireBolt`, `FrostGuard`, three kinds of potion and sitting.
-- The opponent is always the Unique Ershu at level 12, so its skill (`ErshuGlideStrike`) comes on every fourth attack and a kill fills the whole cord. Five seconds after a kill a fresh one appears; a defeat restarts the fight after five seconds and keeps the orbs.
-- The arena selects the opponent as the target. Target keys and clicking an enemy are not part of this placeholder.
+- The opponent is always the Unique Ershu at level 12, so it has a skill (`ErshuGlideStrike`) and a kill fills the whole cord. The skill is drawn at random, on average on every fourth attack: it can come twice in a row or not at all in a short fight. Five seconds after a kill a fresh one appears; a defeat restarts the fight after five seconds and keeps the orbs.
+- The arena selects each new opponent as the target, at any distance. Target keys and clicking an enemy are not part of this placeholder.
 - One `FCombatEncounter` runs in the game mode, which is the authority. The controller sends content IDs through server calls, the game mode decides them and a refused command comes back with its reason. The HUD reads the encounter directly, which only works where the authority runs (here: one local process).
 
 ## Check run
 
-`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then cuts, a guard against the skill, the unleashing), opens both windows, switches to the 125% HUD with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. Add `-RenderOffscreen` to run it without a window. It changes nothing in the saved bars.
+`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then cuts, a guard against the skill, the unleashing), opens both windows, switches to the 125% HUD with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. It always plays the same seeded fight, with a basic strike first and then skills in a row; a normal start draws a new one. Add `-RenderOffscreen` to run it without a window. It changes nothing in the saved bars.
 
 ## Tests
 
 The bar model and the route from slot content to a command (`ActionBars.h`) run without a world. Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) with the filter `RoadsOfJade.ActionBars`; six tests are expected. `AssignSwapClear`, `Locks` and `Pages` cover filling, swapping between bars, clearing, both locks and a drag that keeps its source across a page change. `OwnBarPlacement` drags the own bar past every edge and grows it, and it stays inside the screen. `SaveAndLoad` round-trips the saved file and feeds it damaged text, unknown content and out-of-range or mistyped fields. `UseContent` sends sitting, standing, a refused potion, an unknown ID and an unknown caster to the encounter.
+
+The arena's own rule, the target selection at any distance, is covered by `RoadsOfJade.CombatArena.OpponentSelected`.
 
 ## Open
 
