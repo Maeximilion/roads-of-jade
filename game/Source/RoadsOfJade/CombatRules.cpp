@@ -1422,9 +1422,13 @@ void FCombatEncounter::StartEnemyAttack(FCombatant& Enemy)
     {
         return;
     }
-    const int32 Count = ++Enemy.AttackCount;
-    const FEnemySkill* Skill = Enemy.Skills.FindByPredicate(
-        [Count](const FEnemySkill& Entry) { return Entry.EveryNth > 0 && Count % Entry.EveryNth == 0; });
+    ++Enemy.AttackCount;
+    // Keyed by the attack's number in this life, so no client command can shift the draw.
+    const FEnemySkill* Skill = Enemy.Skills.FindByPredicate([this, &Enemy](const FEnemySkill& Entry)
+    {
+        return RollChance(FString::Printf(TEXT("%d:%d:%d:%s"), Enemy.Id, Enemy.Life, Enemy.AttackCount, *Entry.Id.ToString()),
+            Entry.ChancePermille, 1000);
+    });
     const int32 WindUpMs = Skill ? Skill->WindUpMs : Enemy.WindUpMs;
     Enemy.WindUpSkill = Skill ? Skill->Id : NAME_None;
     Enemy.WindUpDamage = Skill ? ScaleDamage(Enemy.AttackDamage, Skill->DamagePercent) : Enemy.AttackDamage;

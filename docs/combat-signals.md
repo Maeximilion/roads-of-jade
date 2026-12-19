@@ -1,6 +1,6 @@
 # Combat signals and the unleashing
 
-[MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) makes wind-up, hit and danger readable and adds the unleashing on Tab. This page describes the server half: what happens when, and which events a client shows. It extends the [PvE encounter rules](pve-encounters.md) in `CombatRules.cpp` and `EncounterRules.cpp` and runs without a world. The owner's decisions 48 to 52 in [content research](content-research.md) settle the mechanics; Silkroad Online is the reference ([mechanics reference](design/sro-mechanics-reference.md)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
+[MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) makes wind-up, hit and danger readable and adds the unleashing on Tab. This page describes the server half: what happens when, and which events a client shows. It extends the [PvE encounter rules](pve-encounters.md) in `CombatRules.cpp` and `EncounterRules.cpp` and runs without a world. The owner's decisions 48 to 52 and 56 in [content research](content-research.md) settle the mechanics; Silkroad Online is the reference ([mechanics reference](design/sro-mechanics-reference.md)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
 
 ## Enemy attacks
 
@@ -9,7 +9,7 @@
 | Wind-up | An enemy in reach announces its attack: `AttackWindUp` names the enemy, the locked target, the skill (none for the basic strike) and the time to the strike. The enemy stands still meanwhile. |
 | Strike | There is no miss. Whoever was in reach when the wind-up started is hit, also after walking away. A guard raised before the strike lowers its damage. |
 | No strike | When the target is gone, defeated or hidden at the strike, or the enemy is defeated or removed, a `CastInterrupted` with the same IDs and the reason ends the signal. |
-| Skill | Every tier above Normal uses its family's own skill on every fourth attack: a longer wind-up and double damage. |
+| Skill | Every tier above Normal has its family's own skill: a longer wind-up and double damage. Each attack draws at random whether it is the skill, with a prototype chance of 25%, so skills can follow each other directly (decision 56). The server draws by enemy, life and attack number; no client command changes the result. |
 | Cadence | The interval runs from strike to strike; a skill's longer wind-up delays its strike. |
 
 Each family has its own pace. Small animals strike faster and weaker, heavy creatures slower and harder, and the basic damage per second stays between 4 and 5. No heavy family exists yet.
@@ -34,7 +34,7 @@ The server refuses the command without a full bar, while seated or changing post
 
 ## Not yet
 
-- The client half: Tab binding, HUD bar, orb flight, transformation, shockwave, enemy wind-up animation, sound and effects, and the effect levels for the player's own, the group's and other characters. They need drafts the owner approves and a place to fight.
+- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight and the attack signs: transformation, shockwave, enemy wind-up animation, sound and effects, and the effect levels for the player's own, the group's and other characters.
 - The readability tests with people: low preset, reduced volume, competing effects, raid sample.
 - Support credit for orbs on ordinary enemies: with groups ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)).
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.
@@ -57,11 +57,11 @@ New-Item -ItemType Directory -Path $report | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Automation process failed' }
 
 $results = Get-Content (Join-Path $report 'index.json') -Raw -ErrorAction Stop | ConvertFrom-Json
-$expected = 'Orbs', 'Unleash', 'WindUp' | ForEach-Object { "RoadsOfJade.CombatSignal.$_" }
+$expected = 'Orbs', 'SkillDraw', 'Unleash', 'WindUp' | ForEach-Object { "RoadsOfJade.CombatSignal.$_" }
 if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
     ($results.tests | Where-Object state -ne 'Success')) {
-    throw 'Expected all 3 combat signal tests to succeed'
+    throw 'Expected all 4 combat signal tests to succeed'
 }
 ```
 
-`WindUp` checks the family data, the announced strike and its log, two rounds of a Champion with a guard raised during the skill and each way a strike ends without a hit. `Orbs` measures the chance over 2,000 kills at four level gaps and covers the Giant's factor, the participation limits, a defeated or absent fighter and a repeated kill report. `Unleash` covers the refused commands, the channel under hits and movement, double damage and speed with their end, and death or leaving at each stage.
+`WindUp` checks the family data, the announced strike and its log, a Champion with a guard raised during its skill and each way a strike ends without a hit. `SkillDraw` covers a chance of 0 and 1000 per mille, the measured share and skills in a row over 100 seeded fights, the cadence between strikes, the same draw for the same seed, and the same draw while a client floods the server with commands. `Orbs` measures the chance over 2,000 kills at four level gaps and covers the Giant's factor, the participation limits, a defeated or absent fighter and a repeated kill report. `Unleash` covers the refused commands, the channel under hits and movement, double damage and speed with their end, and death or leaving at each stage.
