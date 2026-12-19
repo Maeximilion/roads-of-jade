@@ -32,6 +32,8 @@ public:
     void Pressed(FName Content);
     void ToggleWindow(EWindow Window);
     void ToggleMenu() { bMenuOpen = !bMenuOpen; }
+    // Owner decision 65: only a Unique's own skills are announced; any other strike shows nothing before it lands.
+    static bool IsAnnounced(const RoadsOfJade::FCombatant& Foe);
     // Esc: the menu first, then the top-most window; false when nothing was open.
     bool CloseTop();
 

@@ -1,6 +1,6 @@
 # Combat HUD
 
-Status: approved template "for now", 2026-12-19 (owner decisions 53, 54, 57 to 61 and 63 in [content research](../content-research.md)). It replaces the template of 2026-12-15. The combat part of it is built with plain shapes in the [combat test arena](../combat-arena.md), which also lists what still differs; the rest of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) and later packages follow. The owner approved the fourth interactive 2D draft, which stays in the private design repository because it contains private images. Its portrait, figure, icons and flames are drawings in code and no target for the art; a painted concept image is outstanding. Sizes are pixels at 1920x1080 and a HUD size of 100%.
+Status: approved template "for now", 2026-12-19 (owner decisions 53, 54, 57 to 61 and 63 to 65 in [content research](../content-research.md)). It replaces the template of 2026-12-15. The combat part of it is built with plain shapes in the [combat test arena](../combat-arena.md), which also lists what still differs; the rest of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) and later packages follow. The owner approved the fourth interactive 2D draft, which stays in the private design repository because it contains private images. Its portrait, figure, icons and flames are drawings in code and no target for the art; a painted concept image is outstanding. Sizes are pixels at 1920x1080 and a HUD size of 100%.
 
 The HUD shows what the server decides. It sends IDs (slot content, target, `Unleash`) and the auto attack option and shows the result; it never predicts damage, orbs or cooldowns that the server has not confirmed. Events and rules: [combat signals](../combat-signals.md), [PvE encounters](../pve-encounters.md).
 
@@ -19,13 +19,13 @@ Arrangement A, "classic", is the default (decision 58).
 | Part | Place | Content |
 | --- | --- | --- |
 | Own frame | Top left, about 350 wide | Round portrait with the level; the cord of five beads in an arc along its left edge; name; health and focus as two thin bars with "current / maximum"; below them the hint for Tab at a full cord |
-| Target | Top centre | Name above a thin wide health bar, tier and level beside it, a mark for special enemies; below it the announced attack with its name and the time left |
+| Target | Top centre | Name above a thin wide health bar, tier and level beside it, a mark for special enemies; below it a Unique's announced skill with its name and the time left |
 | Minimap | Top right | Round, region name above, coordinates below ([#141](https://github.com/Maeximilion/roads-of-jade/issues/141) has its own draft) |
 | Main bar | Bottom centre, flush with the edge | Experience as ten segments with its percent; level and skill points; ten slots of about 50, keys 1 to 0; the page F1 to F4 with arrows; buttons for character (C), inventory (I), abilities (K), the shop and the menu |
 | Own bar | Starts below the minimap, vertical, two lines | Ten slots, Alt with 1 to 0 |
 | Chat | Bottom left | Channel tabs and lines; its own rules are open |
 | Above the main bar | Centre | Own cast or channel, active buffs with seconds, one line of text for a refused action |
-| In the world | At the enemy | Name, target ring, attack sign, damage numbers |
+| In the world | At the enemy | Name, target ring, the sign of a Unique's skill, damage numbers |
 
 - **Arrangement B, "centre":** health and focus are wide thin bars directly above the main bar with the cord between them; the top left keeps only portrait, name and level. The player chooses A or B in the HUD settings.
 - **Group frames** ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) get the space below the own frame at the left edge; four placeholder frames fit there at 100%. Their design is open.
@@ -57,9 +57,11 @@ Five jade beads on a red silk cord are the bar of the unleashing. They fill from
 
 ## Attack signs
 
-- **Basic strike:** a small ring above the enemy closes on a dot during the wind-up.
-- **Skill:** two rows of teeth above the enemy close during the wind-up, about twice the size of the ring. The target frame names the skill and counts down on a striped bar.
-- **No area on the ground.** A strike cannot be avoided by walking (decision 52), so a marked area would mislead. Instead, every usable guard ability gets a thick outline while a skill is announced.
+Only a Unique's own skills are announced, as our reading of decision 65; the HUD decides it from the tier the server reports.
+
+- **Skill of a Unique:** two rows of teeth above the enemy close during the wind-up. The target frame names the skill and counts down on a striped bar, and every usable guard ability gets a thick outline.
+- **Everything else shows nothing:** every attack of an ordinary enemy, also the skill of a Champion or Giant, and a Unique's basic strike. Until enemy attack animations exist, nothing shows such a blow coming.
+- **No area on the ground.** A strike cannot be avoided by walking (decision 52), so a marked area would mislead.
 - The end of a wind-up without a hit (`CastInterrupted`) removes the sign at once.
 - Which attack comes next is drawn at random by the server (decision 56); the sign is the only warning.
 
@@ -68,7 +70,7 @@ Five jade beads on a red silk cord are the bar of the unleashing. They fill from
 - **Main bar:** four pages of ten slots. F1 to F4 or the arrows switch.
 - **Own bar:** ten more slots. The player drags it by its grip; it always stays fully inside the screen. Options: vertical or horizontal, one or two lines, size (80, 100, 120%), transparent, lock slots, lock bar. An arrow folds it. "Lock slots" covers both bars: nothing is dragged out of a slot or dropped into one, also not from the ability window. A drag keeps the slot it started from, even when the page changes meanwhile.
 - **Content:** abilities, consumables and actions such as sitting or the return scroll come from the ability window (K) by dragging. Dropping on a used slot swaps the two, also between bars; content from the window replaces what was there. Dropping beside the bars empties the slot. A consumable on a bar counts what the bag holds.
-- **Attack:** an action like sitting, on the first slot of the first layout. A left click on the targeted enemy does the same. While the server repeats the attack the slot keeps a jade outline, and the dark sweep runs from swing to swing.
+- **Attack:** an action like sitting, on the first slot of the first layout. A left click on the targeted enemy does the same. With auto attack the character walks up to a target out of reach. While the server repeats the attack the slot keeps a jade outline, and the dark sweep runs from swing to swing.
 - **Use:** key or left click. Clicking and dragging are told apart by a distance of 6 pixels.
 - **Saved:** slot content per character, position and options of the own bar. The draft keeps them locally; where the game stores them is open.
 
@@ -99,7 +101,7 @@ The draft also shows the inventory, the equipment and a merchant, so that the HU
 
 - The size slider replaces the fixed second size.
 - The lowest effect level drops glow, blur and particles and keeps signs, beads, outlines and texts. Reduced motion in the system settings is respected.
-- The acceptance test of #27 repeats the same fight at 1080p low, at 1440p with a larger size, without colour and with reduced volume.
+- The acceptance test of #27 repeats the same fight at 1080p low, at 1440p with a larger size, without colour and with reduced volume. Readable warnings there mean the skills of Uniques; for other enemies it checks hits, health and the target (decision 65).
 
 ## Open
 

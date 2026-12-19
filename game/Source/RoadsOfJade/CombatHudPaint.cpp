@@ -482,7 +482,7 @@ void SCombatHud::PaintTarget(FCombatHudPainter& Paint) const
         Paint.Fan(Star, Amber, Points, CinnabarLight);
         Paint.Lines(Points, Gold, 1.0f * U, true);
     }
-    Paint.Text(At + FVector2D(bSpecial ? 22.0 : 0.0, 14.0) * U, NameOf(Foe->LootProfile), 22.0f, Paper, LeftMiddle);
+    Paint.Text(At + FVector2D(bSpecial ? 22.0 : 0.0, 14.0) * U, NameOf(Foe->Family), 22.0f, Paper, LeftMiddle);
     Paint.Text(At + FVector2D(Width, 17.0 * U), FText::Format(LOCTEXT("TierLevel", "{0}, level {1}"), TierName(Foe->Tier), Foe->Level), 12.0f, Dim, RightMiddle);
     const float Pulse = bReducedMotion ? 1.0f : 0.5f + 0.5f * static_cast<float>(FMath::Sin(Now / 220.0));
     PaintVital(Paint, At + FVector2D(0.0, 30.0 * U), FVector2D(Width, 17.0 * U), HealthBar(TargetHealth, *Foe), Pulse);
@@ -490,35 +490,25 @@ void SCombatHud::PaintTarget(FCombatHudPainter& Paint) const
     {
         PaintDivider(Paint, At + FVector2D(Width * 0.5, 53.0 * U), Width * 0.5);
     }
-    if (!Foe->bWindingUp)
+    if (!IsAnnounced(*Foe))
     {
         return;
     }
 
-    const bool bSkill = !Foe->WindUpSkill.IsNone();
     const FVector2D CastAt = At + FVector2D(0.0, 60.0 * U);
-    const FVector2D Size(Width, (bSkill ? 24.0 : 21.0) * U);
+    const FVector2D Size(Width, 24.0 * U);
     const double Filled = Size.X * WindUpShare(*Foe);
     Paint.Box(CastAt, Size, Rgb(0x040605, 0.8f));
-    if (bSkill)
+    Paint.Box(CastAt, FVector2D(Filled, Size.Y), Rgb(0xb76c08));
+    const FLinearColor Stripe = Rgb(0xe09a26);
+    for (double X = 8.0 * U; X + 9.0 * U < Filled; X += 18.0 * U)
     {
-        Paint.Box(CastAt, FVector2D(Filled, Size.Y), Rgb(0xb76c08));
-        // Stripes mark a skill apart from the basic strike without relying on colour.
-        const FLinearColor Stripe = Rgb(0xe09a26);
-        for (double X = 8.0 * U; X + 9.0 * U < Filled; X += 18.0 * U)
-        {
-            Paint.Mesh({ CastAt + FVector2D(X, 0.0), CastAt + FVector2D(X + 9.0 * U, 0.0), CastAt + FVector2D(X + 1.0 * U, Size.Y),
-                CastAt + FVector2D(X - 8.0 * U, Size.Y) }, { Stripe, Stripe, Stripe, Stripe }, { 0, 1, 2, 0, 2, 3 });
-        }
+        Paint.Mesh({ CastAt + FVector2D(X, 0.0), CastAt + FVector2D(X + 9.0 * U, 0.0), CastAt + FVector2D(X + 1.0 * U, Size.Y),
+            CastAt + FVector2D(X - 8.0 * U, Size.Y) }, { Stripe, Stripe, Stripe, Stripe }, { 0, 1, 2, 0, 2, 3 });
     }
-    else
-    {
-        Paint.Gradient(CastAt, FVector2D(Filled, Size.Y), { Rgb(0xa89d80), Rgb(0xa89d80), Rgb(0x6b6352), Rgb(0x6b6352) });
-    }
-    Paint.Frame(CastAt, Size, bSkill ? Amber : Gold.CopyWithNewOpacity(0.5f), (bSkill ? 2.0f : 1.0f) * U);
+    Paint.Frame(CastAt, Size, Amber, 2.0f * U);
     Paint.Text(CastAt + FVector2D(8.0 * U, Size.Y * 0.5),
-        bSkill ? FText::Format(LOCTEXT("SkillAnnounced", "Skill: {0}"), NameOf(Foe->WindUpSkill)) : LOCTEXT("StrikeAnnounced", "Strike"),
-        12.0f, Paper, LeftMiddle, true);
+        FText::Format(LOCTEXT("SkillAnnounced", "Skill: {0}"), NameOf(Foe->WindUpSkill)), 12.0f, Paper, LeftMiddle, true);
     FNumberFormattingOptions Tenths;
     Tenths.MinimumFractionalDigits = 1;
     Tenths.MaximumFractionalDigits = 1;
@@ -571,8 +561,8 @@ void SCombatHud::PaintWorld(FCombatHudPainter& Paint) const
             FBox2D Figure(Ring);
             Figure += Head;
             Hits.Add({ Figure, EHit::Target });
-            Paint.Text(Head, NameOf(Foe->LootProfile), 20.0f, Paper, FVector2D(0.5, 1.0), false, true);
-            if (Foe->bWindingUp)
+            Paint.Text(Head, NameOf(Foe->Family), 20.0f, Paper, FVector2D(0.5, 1.0), false, true);
+            if (IsAnnounced(*Foe))
             {
                 PaintAttackSign(Paint, *Foe, Head);
             }
@@ -596,18 +586,7 @@ void SCombatHud::PaintAttackSign(FCombatHudPainter& Paint, const FCombatant& Foe
 {
     const float W = Paint.W;
     const float Share = WindUpShare(Foe);
-    if (Foe.WindUpSkill.IsNone())
-    {
-        // Basic strike: a ring closes on a dot.
-        const FVector2D Centre = Head - FVector2D(0.0, 74.0 * W);
-        const double Radius = (42.0 - 29.0 * Share) * W;
-        Paint.Circle(Centre, Radius, Ink, 10.0f * W);
-        Paint.Circle(Centre, Radius, Paper, 5.0f * W);
-        Paint.Disc(Centre, 9.0 * W, Ink);
-        Paint.Disc(Centre, 6.5 * W, Paper);
-        return;
-    }
-    // Skill: two rows of teeth close, about twice the size of the ring.
+    // Two rows of teeth close.
     const FVector2D Centre = Head - FVector2D(0.0, 130.0 * W);
     const double Gap = 58.0 * (1.0 - Share);
     const double Teeth[] = { 34.0, 17.0, 22.0, 17.0, 34.0 };

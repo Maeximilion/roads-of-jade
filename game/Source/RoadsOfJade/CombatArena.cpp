@@ -1,5 +1,7 @@
 #include "CombatArena.h"
 
+#include <utility>
+
 #include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
 #include "CombatHud.h"
@@ -33,8 +35,6 @@ const FName China(TEXT("China"));
 const FName Hengdao(TEXT("Hengdao"));
 const FName Ershu(TEXT("Ershu"));
 constexpr int32 ArenaLevel = 12;
-// Walking pace of the placeholder pawn; the unleashing doubles it through the server's speed.
-constexpr float WalkCmPerSecond = 500.0f;
 // The pawn and the box stand with their feet here.
 constexpr double GroundZ = -90.0;
 // The camera of the arena, no rule for the game's camera: behind the player and a little to the left, so that the
@@ -51,6 +51,8 @@ constexpr int32 CheckShotEvery = 2;
 constexpr int32 CheckShotCount = 30;
 // Its first fight draws a basic strike and then the skill several times in a row, so both attack signs show.
 constexpr int32 CheckSeed = 25;
+// With a road bandit a Champion, so an ordinary enemy's skill shows no sign either.
+constexpr int32 OrdinaryCheckSeed = 222;
 const FIntPoint OpponentSpawnCm(900, 0);
 
 const TCHAR* const ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
@@ -76,15 +78,15 @@ FIntPoint ToCm(const FVector& Location)
 }
 }
 
-int32 RoadsOfJade::SpawnArenaOpponent(FCombatEncounter& Encounter, const int32 PlayerId, const int64 NowMs)
+int32 RoadsOfJade::SpawnArenaOpponent(FCombatEncounter& Encounter, const int32 PlayerId, const int64 NowMs, const FName Family)
 {
-    // A fresh Unique each time: it has a skill to announce and fills the cord on a kill.
+    // A fresh enemy each time. The Unique has a skill to announce and fills the cord on a kill; the others draw their tier.
     // shortcut: each dead one keeps its 3 to 6 hour respawn, so an arena open that long shows extra Ershus;
     // replace with a reset of the same enemy once the arena outlives the placeholder.
     FSpawnZone Zone;
-    Zone.Family = Ershu;
+    Zone.Family = Family;
     Zone.Level = ArenaLevel;
-    Zone.bUnique = true;
+    Zone.bUnique = Family == Ershu;
     Zone.Candidates = { OpponentSpawnCm };
     const TArray<int32> Ids = Encounter.AddSpawnZone(Zone);
     const int32 OpponentId = Ids.IsEmpty() ? 0 : Ids[0];
@@ -147,13 +149,25 @@ void ACombatArenaPawn::Tick(const float DeltaSeconds)
         const FRotator Behind(CameraPitch, ToFoe.Rotation().Yaw + CameraSideDegrees, 0.0);
         CameraArm->SetWorldRotation(FMath::RInterpTo(CameraArm->GetComponentRotation(), Behind, DeltaSeconds, 3.0f));
     }
+    const float Speed = GetBaseCombatRules().WalkCmPerSecond * Arena->GetEncounter()->GetMoveSpeedPercent(Player->Id) / 100.0f;
     if (MoveInput.IsNearlyZero())
     {
+        // The server takes a step every 0.1 s; a little faster than it, the pawn glides after it without falling behind.
+        const FVector Goal = Arena->GetCombatantLocation(Player->Id);
+        if (!GetActorLocation().Equals(Goal, 1.0))
+        {
+            SetActorLocation(FMath::VInterpConstantTo(GetActorLocation(), Goal, DeltaSeconds, Speed * 1.1f));
+        }
         return;
     }
-    const float Speed = WalkCmPerSecond * Arena->GetEncounter()->GetMoveSpeedPercent(Player->Id) / 100.0f;
+    bWalked = true;
     const FVector2D Step = MoveInput.GetSafeNormal().GetRotated(CameraArm->GetComponentRotation().Yaw) * Speed * DeltaSeconds;
     AddActorWorldOffset(FVector(Step.X, Step.Y, 0.0));
+}
+
+bool ACombatArenaPawn::TakeWalked()
+{
+    return std::exchange(bWalked, false);
 }
 
 ACombatArenaMode::ACombatArenaMode()
@@ -196,6 +210,12 @@ void ACombatArenaMode::StartPlay()
     // -RojArenaStandIns=<object path>: a UArenaStandIns asset of this computer, usually in a content plugin outside the
     // repository that the engine switch -PLUGIN=<file> adds.
     FString Path;
+    if (FString Family; FParse::Value(FCommandLine::Get(), TEXT("RojArenaOpponent="), Family))
+    {
+        const bool bKnown = GetChinaEncounterContent().FindFamily(FName(*Family)) != nullptr;
+        UE_CLOG(!bKnown, LogCombatArena, Warning, TEXT("No enemy family %s; the opponent stays %s"), *Family, *OpponentFamily.ToString());
+        OpponentFamily = bKnown ? FName(*Family) : OpponentFamily;
+    }
     const UArenaStandIns* StandIns = nullptr;
     if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaStandIns="), Path))
     {
@@ -213,7 +233,7 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
 {
     // Each fight draws its own skills; only the scripted check repeats the same one.
     Encounter = MakeUnique<FCombatEncounter>(GetBaseCombatRules(), GetChinaEncounterContent(),
-        IsCheckRun() ? CheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
+        IsCheckRun() ? OpponentFamily == Ershu ? CheckSeed : OrdinaryCheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
     Encounter->AdvanceTo(GetNowMs());
     PlayerId = Encounter->AddPlayer(ArenaCharacter(), FIntPoint::ZeroValue);
     Encounter->SetOrbs(PlayerId, Orbs);
@@ -230,7 +250,7 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
 
 void ACombatArenaMode::SpawnOpponent()
 {
-    OpponentId = SpawnArenaOpponent(*Encounter, PlayerId, GetNowMs());
+    OpponentId = SpawnArenaOpponent(*Encounter, PlayerId, GetNowMs(), OpponentFamily);
     NextOpponentAt = -1.0;
 }
 
@@ -259,8 +279,10 @@ void ACombatArenaMode::PlaceFigures(const float DeltaSeconds)
     }
     if (Figures->HasOpponent())
     {
-        Opponent->SetActorHiddenInGame(true);
-        Figures->FollowOpponent(Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, Ground, DeltaSeconds);
+        // The local model is an Ershu; another family keeps the box.
+        const bool bBox = OpponentFamily != Ershu;
+        Opponent->SetActorHiddenInGame(!bBox || Enemy->IsDefeated());
+        Figures->FollowOpponent(bBox || Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, Ground, DeltaSeconds);
     }
 }
 
@@ -279,10 +301,11 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
     }
     const int64 Now = GetNowMs();
     const double Seconds = GetWorld()->GetTimeSeconds();
-    // The world reports where the pawn walked; the rules interrupt casts and stand the player up.
-    if (const APlayerController* Controller = GetWorld()->GetFirstPlayerController(); Controller && Controller->GetPawn())
+    // The world reports the steps of the player's input; the rules interrupt casts and stand the player up.
+    const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+    if (ACombatArenaPawn* Pawn = Controller ? Cast<ACombatArenaPawn>(Controller->GetPawn()) : nullptr; Pawn && Pawn->TakeWalked())
     {
-        Encounter->MoveCombatant(PlayerId, ToCm(Controller->GetPawn()->GetActorLocation()), Now);
+        Encounter->MoveCombatant(PlayerId, ToCm(Pawn->GetActorLocation()), Now);
     }
     Encounter->AdvanceTo(Now);
 
@@ -524,8 +547,9 @@ void ACombatArenaController::RunCheckStep()
     }
     else if (Foe && !Foe->IsDefeated())
     {
-        // In reach a click starts the attack and now and then a cut hands back to it.
-        const bool bNear = (Foe->PositionCm - Self->PositionCm).Size() < 280.0f;
+        // In reach a click starts the attack and now and then a cut hands back to it; late in the check the click comes
+        // from afar, so the player walks up by itself.
+        const bool bNear = CheckSteps > 45 || (Foe->PositionCm - Self->PositionCm).Size() < 280.0f;
         if (bNear && Self->AttackTargetId == 0 && !Self->bCasting && Self->UnleashState != EUnleashState::Channel)
         {
             ClickOpponent(*Foe);

@@ -95,13 +95,16 @@ bool FAttackCadenceTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("The bow reaches far at its own pace"), Duel.Hits(FName(TEXT("BowBasic"))).Num(), 3);
     }
     {
-        // The target leaves the reach on its own: the attack waits and goes on.
+        // A hidden target gives no direction away: the attack waits and goes on.
         FDuel Duel;
         Duel.Fight.StartAttack(Duel.Player, 0);
         Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 1000);
+        Duel.Fight.SetHidden(Duel.Enemy, true, 1000);
         Duel.Fight.AdvanceTo(6000);
+        TestEqual(TEXT("No step towards a hidden target"), Duel.Fight.Find(Duel.Player)->PositionCm, FIntPoint::ZeroValue);
         TestTrue(TEXT("Waits out of reach"), Duel.IsAttacking() && Duel.Hits(Basic) == TArray<int64>{ 0 });
         Duel.Fight.MoveCombatant(Duel.Enemy, { 200, 0 }, 6050);
+        Duel.Fight.SetHidden(Duel.Enemy, false, 6050);
         Duel.Fight.AdvanceTo(6200);
         TestTrue(TEXT("Swings once the target is back"), Duel.Hits(Basic).Num() == 2 && Duel.Hits(Basic)[1] <= 6150);
     }
@@ -121,6 +124,97 @@ bool FAttackCadenceTest::RunTest(const FString& Parameters)
         Duel.Fight.Unleash(Duel.Player, 1000);
         Duel.Fight.AdvanceTo(2600);
         TestTrue(TEXT("The channel holds a running attack back until its end"), Duel.Hits(Basic) == TArray<int64>{ 0, 2500 });
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAttackFollowTest, "RoadsOfJade.AutoAttack.Follows", TestFlags)
+
+bool FAttackFollowTest::RunTest(const FString& Parameters)
+{
+    // The target runs 20 m off one second into the attack; the next swing is due at 1.5 s.
+    const auto Chase = [](FDuel& Duel)
+    {
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 1000);
+    };
+    const auto X = [](const FDuel& Duel) { return Duel.Fight.Find(Duel.Player)->PositionCm.X; };
+    {
+        FDuel Duel;
+        Chase(Duel);
+        Duel.Fight.AdvanceTo(2450);
+        TestEqual(TEXT("Walks at 5 m/s in steps of 0.1 s"), X(Duel), 500);
+        // Asking again and again changes neither the pace nor the attack.
+        for (int64 NowMs = 2450; NowMs < 4800; NowMs += 10)
+        {
+            Same(*this, TEXT("A second start is refused on the way"), Duel.Fight.StartAttack(Duel.Player, NowMs), ECombatResult::AlreadyAttacking);
+        }
+        Duel.Fight.AdvanceTo(6000);
+        TestTrue(TEXT("Strikes as soon as it is in reach"), Duel.Hits(Basic) == TArray<int64>{ 0, 4900 });
+        TestEqual(TEXT("and stops there"), X(Duel), 1700);
+    }
+    {
+        FDuel Duel;
+        Chase(Duel);
+        for (int64 NowMs = 1500; NowMs < 2450; NowMs += 10)
+        {
+            Duel.Fight.CancelCast(Duel.Player, NowMs);
+            Duel.Fight.StartAttack(Duel.Player, NowMs);
+        }
+        TestEqual(TEXT("Stopping and starting again walks no faster"), X(Duel), 500);
+    }
+    {
+        FDuel Duel;
+        Duel.Fight.SetOrbs(Duel.Player, 5);
+        Duel.Fight.Unleash(Duel.Player, 0);
+        Duel.Fight.StartAttack(Duel.Player, 1500);
+        Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 2000);
+        Duel.Fight.AdvanceTo(6000);
+        TestTrue(TEXT("Twice as fast while unleashed"), Duel.Hits(Basic) == TArray<int64>{ 1500, 4700 });
+    }
+    const auto StopsBy = [&](const TCHAR* What, TFunctionRef<void(FDuel&)> Act)
+    {
+        FDuel Duel;
+        Chase(Duel);
+        Duel.Fight.AdvanceTo(2450);
+        Act(Duel);
+        const int32 Stopped = X(Duel);
+        Duel.Fight.AdvanceTo(10000);
+        TestTrue(FString(What) + TEXT(" stops the walk"), X(Duel) == Stopped && !Duel.IsAttacking() && Duel.Hits(Basic).Num() == 1);
+    };
+    StopsBy(TEXT("A step of the player"), [](FDuel& Duel) { Duel.Fight.MoveCombatant(Duel.Player, { 400, 0 }, 2500); });
+    StopsBy(TEXT("Sitting"), [](FDuel& Duel) { Duel.Fight.Sit(Duel.Player, 2500); });
+    StopsBy(TEXT("Cancelling"), [](FDuel& Duel) { Duel.Fight.CancelCast(Duel.Player, 2500); });
+    StopsBy(TEXT("A buff"), [](FDuel& Duel) { Duel.Fight.StartAbility(Duel.Player, Guard, 2500); });
+    StopsBy(TEXT("Switching the option off"), [](FDuel& Duel) { Duel.Fight.SetAutoAttack(Duel.Player, false, 2500); });
+    StopsBy(TEXT("The target leaving"), [](FDuel& Duel) { Duel.Fight.RemoveFromZone(Duel.Enemy, 2450); });
+    {
+        // Struck down on the way by a second enemy that a first swing angered.
+        FDuel Duel;
+        const int32 Killer = Duel.Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 100 }, 10000, 100000, 5000, 2000 });
+        Duel.Fight.SelectTarget(Duel.Player, Killer, 0);
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        Duel.Fight.SelectTarget(Duel.Player, Duel.Enemy, 100);
+        Duel.Fight.StartAttack(Duel.Player, 100);
+        Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 1000);
+        Duel.Fight.AdvanceTo(2000);
+        const int32 Fell = X(Duel);
+        Duel.Fight.AdvanceTo(10000);
+        TestTrue(TEXT("The own death stops the walk"), Duel.Fight.Find(Duel.Player)->IsDefeated() && Fell > 0 && X(Duel) == Fell && !Duel.IsAttacking());
+    }
+    {
+        FDuel Duel(false);
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        Duel.Fight.StartAttack(Duel.Player, 500);
+        Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 1000);
+        Duel.Fight.AdvanceTo(6000);
+        TestEqual(TEXT("Without auto attack nobody walks by itself"), X(Duel), 0);
+    }
+    {
+        FDuel Duel(true, Hengdao, 10000, { 900, 0 });
+        Same(*this, TEXT("A start out of reach"), Duel.Fight.StartAttack(Duel.Player, 0), ECombatResult::Accepted);
+        Duel.Fight.AdvanceTo(2000);
+        TestTrue(TEXT("walks there first and then strikes"), X(Duel) == 600 && Duel.Hits(Basic) == TArray<int64>{ 1200 });
     }
     return true;
 }
@@ -258,7 +352,11 @@ bool FAttackRefusedTest::RunTest(const FString& Parameters)
     Refused(TEXT("No target"), ECombatResult::NoTarget, [](FDuel& Duel) { Duel.Fight.ClearTarget(Duel.Player, 0); });
     Refused(TEXT("Target gone"), ECombatResult::TargetGone, [](FDuel& Duel) { Duel.Fight.RemoveFromZone(Duel.Enemy, 0); });
     Refused(TEXT("Target hidden"), ECombatResult::TargetHidden, [](FDuel& Duel) { Duel.Fight.SetHidden(Duel.Enemy, true, 0); });
-    Refused(TEXT("Target out of reach"), ECombatResult::TargetOutOfRange, [](FDuel& Duel) { Duel.Fight.MoveCombatant(Duel.Enemy, { 400, 0 }, 0); });
+    Refused(TEXT("Target out of reach without auto attack"), ECombatResult::TargetOutOfRange, [](FDuel& Duel)
+    {
+        Duel.Fight.SetAutoAttack(Duel.Player, false, 0);
+        Duel.Fight.MoveCombatant(Duel.Enemy, { 400, 0 }, 0);
+    });
     Refused(TEXT("Another player"), ECombatResult::TargetNotHostile, [](FDuel& Duel)
     {
         const int32 Other = Duel.Fight.AddPlayer(FCharacterProfile::Create(FName(TEXT("China"))).GetValue(), { 100, 0 });

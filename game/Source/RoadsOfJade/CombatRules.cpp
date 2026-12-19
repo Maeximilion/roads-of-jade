@@ -220,6 +220,7 @@ void FCombatEncounter::SpawnEnemy(FCombatant& Enemy)
     Enemy.MoveCmPerSecond = Family.MoveCmPerSecond;
     Enemy.LeashRangeCm = Family.LeashRangeCm;
     Enemy.Experience = ScalePercent(Family.Experience, Tier.ExperiencePercent);
+    Enemy.Family = Family.Id;
     Enemy.LootProfile = Enemy.Tier == EEncounterTier::Unique ? Family.Id : Tier.Id;
     Enemy.AggroId.Reset();
     Enemy.RespawnAtMs = 0;
@@ -777,15 +778,17 @@ ECombatResult FCombatEncounter::StartAttack(const int32 PlayerId, const int64 At
     {
         return ECombatResult::AlreadyCasting;
     }
-    const ECombatResult Status = GetAttackStatus(PlayerId);
-    if (Status != ECombatResult::Accepted)
-    {
-        return Status;
-    }
-    const int32 TargetId = Player->TargetId.GetValue();
-    if (Player->AttackTargetId == TargetId)
+    // Also on the way to a target out of reach.
+    const int32 TargetId = Player->TargetId.Get(0);
+    if (TargetId != 0 && Player->AttackTargetId == TargetId)
     {
         return ECombatResult::AlreadyAttacking;
+    }
+    // With auto attack a target out of reach is fine: the first swing walks there (owner decision 64).
+    const ECombatResult Status = GetAttackStatus(PlayerId);
+    if (Status != ECombatResult::Accepted && !(Status == ECombatResult::TargetOutOfRange && Player->bAutoAttack))
+    {
+        return Status;
     }
     EndAttack(*Player, ECombatResult::Replaced);
     BeginAttack(*Player, TargetId);
@@ -869,8 +872,22 @@ void FCombatEncounter::Swing(FCombatant& Player)
     const ECombatResult Status = CheckTarget(Player, Player.AttackTargetId, Attack->RangeCm, true);
     if (Status == ECombatResult::TargetOutOfRange || Status == ECombatResult::TargetHidden)
     {
-        // shortcut: Silkroad Online walks the character back into reach; until the server moves characters, the attack waits.
         Player.NextSwingMs = NowMs + Rules.AttackRetryMs;
+        if (Status == ECombatResult::TargetOutOfRange && Player.bAutoAttack)
+        {
+            if (NowMs < Player.StepReadyMs)
+            {
+                Player.NextSwingMs = Player.StepReadyMs;
+                return;
+            }
+            Player.StepReadyMs = Player.NextSwingMs;
+            // Owner decision 64: the server walks the character back into reach. A hidden target gives no direction away.
+            // shortcut: a straight line like the enemies' chase; navigation comes with the region map.
+            const int64 StepCm = int64{Rules.WalkCmPerSecond} * GetMoveSpeedPercent(Player.Id) / 100 * Rules.AttackRetryMs / 1000;
+            Player.PositionCm = MoveToward(Player.PositionCm, Find(Player.AttackTargetId)->PositionCm, StepCm, FMath::Max(0, Attack->RangeCm - 2));
+            Player.LastActiveMs = NowMs;
+            RefreshClaims(Player);
+        }
         return;
     }
     if (Status != ECombatResult::Accepted)
