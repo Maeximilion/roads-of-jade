@@ -12,6 +12,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -36,6 +37,13 @@ constexpr int32 ArenaLevel = 12;
 constexpr float WalkCmPerSecond = 500.0f;
 // The pawn and the box stand with their feet here.
 constexpr double GroundZ = -90.0;
+// The camera of the arena, no rule for the game's camera: behind the player and a little to the left, so that the
+// player does not hide the opponent.
+constexpr float CameraDefaultCm = 650.0f;
+constexpr float CameraNearestCm = 300.0f;
+constexpr float CameraFarthestCm = 1600.0f;
+constexpr float CameraPitch = -20.0f;
+constexpr float CameraSideDegrees = 32.0f;
 constexpr double OpponentDelaySeconds = 5.0;
 constexpr double RestartDelaySeconds = 5.0;
 constexpr double CheckStepSeconds = 0.5;
@@ -94,13 +102,22 @@ ACombatArenaPawn::ACombatArenaPawn()
     Body->SetRelativeScale3D(FVector(0.7, 0.7, 1.8));
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     RootComponent = Body;
-    // A fixed camera behind and above; the mouse belongs to the HUD.
+    CameraCm = CameraDefaultCm;
+    CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+    CameraArm->SetupAttachment(Body);
+    CameraArm->SetUsingAbsoluteRotation(true);
+    CameraArm->SetUsingAbsoluteScale(true);
+    CameraArm->SetRelativeRotation(FRotator(CameraPitch, CameraSideDegrees, 0.0f));
+    CameraArm->TargetArmLength = CameraCm;
+    CameraArm->TargetOffset = FVector(0.0, 0.0, 40.0);
+    CameraArm->bDoCollisionTest = false;
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-    Camera->SetupAttachment(Body);
-    Camera->SetUsingAbsoluteRotation(true);
-    Camera->SetUsingAbsoluteScale(true);
-    Camera->SetRelativeLocation(FVector(-1000.0 / 0.7, -420.0 / 0.7, 850.0 / 1.8));
-    Camera->SetWorldRotation(FRotator(-34.0, 18.0, 0.0));
+    Camera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
+}
+
+void ACombatArenaPawn::Zoom(const int32 Steps)
+{
+    CameraCm = FMath::Clamp(CameraCm * FMath::Pow(0.88f, static_cast<float>(Steps)), CameraNearestCm, CameraFarthestCm);
 }
 
 void ACombatArenaPawn::BeginPlay()
@@ -115,18 +132,27 @@ void ACombatArenaPawn::BeginPlay()
 void ACombatArenaPawn::Tick(const float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    CameraArm->TargetArmLength = FMath::FInterpTo(CameraArm->TargetArmLength, CameraCm, DeltaSeconds, 10.0f);
     const ACombatArenaMode* Arena = GetWorld()->GetAuthGameMode<ACombatArenaMode>();
-    if (!Arena || !Arena->GetEncounter() || MoveInput.IsNearlyZero())
-    {
-        return;
-    }
-    const FCombatant* Player = Arena->GetEncounter()->Find(Arena->GetPlayerId());
+    const FCombatant* Player = Arena && Arena->GetEncounter() ? Arena->GetEncounter()->Find(Arena->GetPlayerId()) : nullptr;
     if (!Player || Player->IsDefeated())
     {
         return;
     }
+    // The player faces a living target, and the camera turns to stay behind; without one it keeps its direction.
+    const FCombatant* Foe = Player->TargetId.IsSet() ? Arena->GetEncounter()->Find(Player->TargetId.GetValue()) : nullptr;
+    const FVector ToFoe = Foe ? Arena->GetCombatantLocation(Foe->Id) - GetActorLocation() : FVector::ZeroVector;
+    if (Foe && !Foe->IsDefeated() && ToFoe.Size2D() > 50.0)
+    {
+        const FRotator Behind(CameraPitch, ToFoe.Rotation().Yaw + CameraSideDegrees, 0.0);
+        CameraArm->SetWorldRotation(FMath::RInterpTo(CameraArm->GetComponentRotation(), Behind, DeltaSeconds, 3.0f));
+    }
+    if (MoveInput.IsNearlyZero())
+    {
+        return;
+    }
     const float Speed = WalkCmPerSecond * Arena->GetEncounter()->GetMoveSpeedPercent(Player->Id) / 100.0f;
-    const FVector2D Step = MoveInput.GetSafeNormal() * Speed * DeltaSeconds;
+    const FVector2D Step = MoveInput.GetSafeNormal().GetRotated(CameraArm->GetComponentRotation().Yaw) * Speed * DeltaSeconds;
     AddActorWorldOffset(FVector(Step.X, Step.Y, 0.0));
 }
 
@@ -170,15 +196,14 @@ void ACombatArenaMode::StartPlay()
     // -RojArenaStandIns=<object path>: a UArenaStandIns asset of this computer, usually in a content plugin outside the
     // repository that the engine switch -PLUGIN=<file> adds.
     FString Path;
+    const UArenaStandIns* StandIns = nullptr;
     if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaStandIns="), Path))
     {
-        const UArenaStandIns* StandIns = LoadObject<UArenaStandIns>(nullptr, *Path);
+        StandIns = LoadObject<UArenaStandIns>(nullptr, *Path);
         UE_CLOG(!StandIns, LogCombatArena, Warning, TEXT("No stand-ins at %s; the engine primitives stay"), *Path);
-        if (StandIns)
-        {
-            ShowStandIns(*StandIns);
-        }
     }
+    // Without models too, for its soft light: the camera turns, and the side away from the one light would be black.
+    ShowStandIns(StandIns ? *StandIns : *GetDefault<UArenaStandIns>());
     StartFight(0);
     // Begin play only now: the controller reads the fight to set up its bars.
     Super::StartPlay();
@@ -192,6 +217,7 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
     Encounter->AdvanceTo(GetNowMs());
     PlayerId = Encounter->AddPlayer(ArenaCharacter(), FIntPoint::ZeroValue);
     Encounter->SetOrbs(PlayerId, Orbs);
+    Encounter->SetAutoAttack(PlayerId, bAutoAttack, GetNowMs());
     Encounter->SetPotions(PlayerId, FName(TEXT("HealthPotion1")), 20);
     Encounter->SetPotions(PlayerId, FName(TEXT("HealthGrain")), 5);
     Encounter->SetPotions(PlayerId, FName(TEXT("VigorGrain")), 5);
@@ -310,9 +336,24 @@ ECombatResult ACombatArenaMode::Unleash()
     return Encounter ? Encounter->Unleash(PlayerId, GetNowMs()) : ECombatResult::UnknownCaster;
 }
 
+ECombatResult ACombatArenaMode::CancelAction()
+{
+    return Encounter ? Encounter->CancelCast(PlayerId, GetNowMs()) : ECombatResult::UnknownCaster;
+}
+
+void ACombatArenaMode::SetAutoAttack(const bool bEnabled)
+{
+    bAutoAttack = bEnabled;
+    if (Encounter)
+    {
+        Encounter->SetAutoAttack(PlayerId, bEnabled, GetNowMs());
+    }
+}
+
 TArray<FName> ACombatArenaMode::GetWindowContent() const
 {
-    TArray<FName> Content = Encounter ? Encounter->GetAvailableAbilities(PlayerId) : TArray<FName>();
+    TArray<FName> Content{ RoadsOfJade::AttackAction };
+    Content.Append(Encounter ? Encounter->GetAvailableAbilities(PlayerId) : TArray<FName>());
     if (const FCombatant* Player = Encounter ? Encounter->Find(PlayerId) : nullptr)
     {
         for (const TPair<FName, int32>& Potion : Player->Potions)
@@ -347,20 +388,21 @@ void ACombatArenaController::BeginPlay()
     const TSet<FName> Known(Window);
     FString Text;
     bool bDamaged = false;
-    if (FFileHelper::LoadFileToString(Text, *BarsFile))
+    // The check always shows the first layout, whatever this computer has saved.
+    if (!IsCheckRun() && FFileHelper::LoadFileToString(Text, *BarsFile))
     {
         Bars = FActionBars::Load(Text, Known, bDamaged);
         UE_CLOG(bDamaged, LogCombatArena, Warning, TEXT("Damaged parts of %s were reset"), *BarsFile);
     }
     else
     {
-        // First start: the abilities on page F1, potions and guards on the own bar, as in the approved draft.
+        // First start: the attack and the abilities on page F1, potions and guards on the own bar, as in the approved draft.
         int32 Main = 0;
         int32 Own = 0;
         for (const FName Content : Window)
         {
             const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(Content);
-            const bool bOwn = !Ability || Ability->SelfBuff.IncomingDamagePercent < 100;
+            const bool bOwn = Content != RoadsOfJade::AttackAction && (!Ability || Ability->SelfBuff.IncomingDamagePercent < 100);
             if (!bOwn && Main < FActionBars::SlotsPerPage)
             {
                 Bars.Assign({ EActionBar::Main, Main++ }, Content);
@@ -384,6 +426,7 @@ void ACombatArenaController::BeginPlay()
         Bars.HudPercent = Settings.IsEmpty() ? 100 : FActionBars::SnapHudPercent(FCString::Atoi(*Settings));
         Bars.Arrangement = Settings.EndsWith(TEXT("B")) ? EHudArrangement::Centre : EHudArrangement::Classic;
     }
+    StateAutoAttack();
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -422,6 +465,8 @@ void ACombatArenaController::SetupInputComponent()
     }
     InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ACombatArenaController::Unleash);
     InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACombatArenaController::OnEscape);
+    InputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACombatArenaController::OnWheel);
+    InputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACombatArenaController::OnWheel);
     InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ACombatArenaController::OnAbilityWindow);
 }
 
@@ -443,6 +488,17 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     }
 }
 
+void ACombatArenaController::ClickOpponent(const FCombatant& Foe)
+{
+    FVector2D Pixel;
+    if (Hud.IsValid() && ProjectWorldLocationToScreen(FVector(Foe.PositionCm.X, Foe.PositionCm.Y, 0.0), Pixel))
+    {
+        const FGeometry Geometry = Hud->GetCachedGeometry();
+        const FVector2D Point = Geometry.LocalToAbsolute(Pixel / Geometry.Scale);
+        Hud->OnMouseButtonDown(Geometry, FPointerEvent(0, Point, Point, { EKeys::LeftMouseButton }, EKeys::LeftMouseButton, 0.0f, FModifierKeysState()));
+    }
+}
+
 void ACombatArenaController::RunCheckStep()
 {
     const ACombatArenaMode* Arena = GetArena();
@@ -452,7 +508,8 @@ void ACombatArenaController::RunCheckStep()
     {
         return;
     }
-    // A plain fighter: guard against an announced skill, unleash on a full cord, otherwise open with fire and then cut.
+    // A plain fighter: guard against an announced skill, unleash on a full cord, otherwise open with fire and
+    // then attack.
     if (Foe && Foe->bWindingUp && !Foe->WindUpSkill.IsNone())
     {
         ServerUse(TEXT("HengdaoGuard"));
@@ -467,11 +524,18 @@ void ACombatArenaController::RunCheckStep()
     }
     else if (Foe && !Foe->IsDefeated())
     {
-        // Only the plain cut once in reach, so the fight lasts long enough for the enemy's skill.
+        // In reach a click starts the attack and now and then a cut hands back to it.
         const bool bNear = (Foe->PositionCm - Self->PositionCm).Size() < 280.0f;
-        ServerUse(bNear ? FName(TEXT("HengdaoCut")) : FName(TEXT("FireBolt")));
+        if (bNear && Self->AttackTargetId == 0 && !Self->bCasting && Self->UnleashState != EUnleashState::Channel)
+        {
+            ClickOpponent(*Foe);
+        }
+        else if (!bNear || CheckSteps % 8 == 0)
+        {
+            ServerUse(bNear ? FName(TEXT("HengdaoCut")) : FName(TEXT("FireBolt")));
+        }
     }
-    // While the next opponent is awaited, the player runs a few steps to the side.
+    // A few steps to the side; the camera follows and a running attack ends.
     bCheckRuns = CheckSteps >= 41 && CheckSteps < 45;
     // Late in the check both windows open, then the menu with a horizontal own bar and page F2; not saved.
     if (++CheckSteps == 46 && Hud.IsValid())
@@ -536,10 +600,23 @@ void ACombatArenaController::OnAbilityWindow()
 
 void ACombatArenaController::OnEscape()
 {
-    if (Hud.IsValid())
+    if (!Hud.IsValid() || !Hud->CloseTop())
     {
-        Hud->CloseTop();
+        ServerCancel();
     }
+}
+
+void ACombatArenaController::OnWheel(const FKey Key)
+{
+    if (ACombatArenaPawn* Body = Cast<ACombatArenaPawn>(GetPawn()))
+    {
+        Body->Zoom(Key == EKeys::MouseScrollUp ? 1 : -1);
+    }
+}
+
+void ACombatArenaController::StateAutoAttack()
+{
+    ServerSetAutoAttack(Bars.bAutoAttack);
 }
 
 void ACombatArenaController::UseSlot(const FActionSlotRef Slot)
@@ -553,6 +630,11 @@ void ACombatArenaController::UseSlot(const FActionSlotRef Slot)
         }
         return;
     }
+    UseContent(Content);
+}
+
+void ACombatArenaController::UseContent(const FName Content)
+{
     if (Hud.IsValid())
     {
         Hud->Pressed(Content);
@@ -567,6 +649,23 @@ void ACombatArenaController::ServerUse_Implementation(const FName Content)
     if (Result != ECombatResult::Accepted)
     {
         ClientRefused(Content, static_cast<uint8>(Result));
+    }
+}
+
+void ACombatArenaController::ServerCancel_Implementation()
+{
+    // Nothing to cancel is no refusal worth a word.
+    if (ACombatArenaMode* Arena = GetWorld()->GetAuthGameMode<ACombatArenaMode>())
+    {
+        Arena->CancelAction();
+    }
+}
+
+void ACombatArenaController::ServerSetAutoAttack_Implementation(const bool bEnabled)
+{
+    if (ACombatArenaMode* Arena = GetWorld()->GetAuthGameMode<ACombatArenaMode>())
+    {
+        Arena->SetAutoAttack(bEnabled);
     }
 }
 

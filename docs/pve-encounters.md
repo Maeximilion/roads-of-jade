@@ -37,6 +37,10 @@ Regeneration ticks every 4 s (decision 20): 0.8% of maximum health while standin
 
 Each kind has its own lock (decision 21). The server sets the potion counts; the inventory follows in G04. Percentage, vigor and regeneration potions come only from crafting or an expensive merchant, never the shop. Grade amounts follow Silkroad Online's ladder at half its size for today's health. The server refuses an unknown potion, none left, a level too low, a running lock, full health and a defeated or absent player. The armor trial of the [China combat rules probe](china-combat-probe.md) keeps the flat 100 health it measured.
 
+## The player's basic attack
+
+Each weapon has a basic attack that the server repeats until the enemy is defeated or the player does something else, with an option to switch that off ([combat signals](combat-signals.md#the-players-basic-attack), decision 62). Its swings count as damage like any ability: they add hate, claim and contribution and stop standing regeneration. How enemies attack is unchanged.
+
 ## Loot claim and rewards
 
 On every tier except the Unique (decision 23):

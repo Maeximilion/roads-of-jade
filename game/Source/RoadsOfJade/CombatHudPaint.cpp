@@ -353,18 +353,14 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
         PaintVital(Paint, Info + FVector2D(0.0, 53.0 * U), FVector2D(Width, 17.0 * U), FocusBar, Pulse);
     }
 
-    // The line of the unleashing.
-    const bool bReady = Self->UnleashState == EUnleashState::None && ShownOrbs(*Self) >= Rules.Unleash.MaxOrbs;
-    if (bReady || Self->UnleashState != EUnleashState::None)
+    // Only the hint at a full cord; the burning cord alone shows the running unleashing (owner decision 63).
+    if (Self->UnleashState == EUnleashState::None && ShownOrbs(*Self) >= Rules.Unleash.MaxOrbs)
     {
-        const FText Line = bReady ? LOCTEXT("TabUnleash", "Tab: unleash")
-            : Self->UnleashState == EUnleashState::Channel ? LOCTEXT("Channel", "Unleashing ...")
-            : FText::Format(LOCTEXT("Unleashed", "Unleashed: {0} s"), SecondsLeft(Self->UnleashEndsMs, Now));
         const FVector2D Size(122.0 * U, 21.0 * U);
         const FVector2D At = bCentre ? FVector2D((LocalSize.X - Size.X) * 0.5, LocalSize.Y - 106.0 * U) : Info + FVector2D(0.0, 76.0 * U);
         Paint.Box(At, Size, Ink.CopyWithNewOpacity(0.75f));
-        Paint.Frame(At, Size, (bReady ? Jade : CinnabarLight).CopyWithNewOpacity(0.8f), 1.0f * U);
-        Paint.Text(At + Size * 0.5, Line, 12.0f, Paper, Centred, true);
+        Paint.Frame(At, Size, Jade.CopyWithNewOpacity(0.8f), 1.0f * U);
+        Paint.Text(At + Size * 0.5, LOCTEXT("TabUnleash", "Tab: unleash"), 12.0f, Paper, Centred, true);
     }
 }
 
@@ -548,7 +544,8 @@ void SCombatHud::PaintWorld(FCombatHudPainter& Paint) const
             for (const EActionBar Bar : { EActionBar::Main, EActionBar::Own })
             {
                 const FName Content = Bars.Get(Bars.KeySlot(Bar, Key));
-                bFar |= !Content.IsNone() && Fight->GetTargetStatus(Self->Id, Content) == ECombatResult::TargetOutOfRange;
+                const ECombatResult Status = Content == AttackAction ? Fight->GetAttackStatus(Self->Id) : Fight->GetTargetStatus(Self->Id, Content);
+                bFar |= !Content.IsNone() && Status == ECombatResult::TargetOutOfRange;
             }
         }
         TArray<FVector2D> Ring;
@@ -571,6 +568,9 @@ void SCombatHud::PaintWorld(FCombatHudPainter& Paint) const
         FVector2D Head;
         if (Project(Base + FVector(0.0, 0.0, 190.0), Head))
         {
+            FBox2D Figure(Ring);
+            Figure += Head;
+            Hits.Add({ Figure, EHit::Target });
             Paint.Text(Head, NameOf(Foe->LootProfile), 20.0f, Paper, FVector2D(0.5, 1.0), false, true);
             if (Foe->bWindingUp)
             {
@@ -980,7 +980,7 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     const FVector2D BarAt = Bars.GetOwnBarPosition(LocalSize, U);
     const double BarWidth = Bars.GetOwnBarSize(U).X;
     const bool bLeft = BarAt.X + BarWidth * 0.5 > LocalSize.X * 0.5;
-    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 264.0),
+    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 296.0),
         FVector2D(bLeft ? BarAt.X - (WidthPx + 8.0) * U : BarAt.X + BarWidth + 8.0 * U, BarAt.Y));
     const double Width = (WidthPx - 30.0) * U;
 
@@ -1031,6 +1031,12 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
         PaintButton(Paint, Button, ButtonSize, Rows[Row].Value, false);
         Hits.Add({ FBox2D(Button, Button + ButtonSize), EHit::Option, {}, Row });
     }
+
+    const FVector2D AutoSize(70.0 * U, 21.0 * U);
+    const FVector2D Auto = At + FVector2D(Width - AutoSize.X, 217.0 * U);
+    Paint.Text(At + FVector2D(0.0, 227.5 * U), LOCTEXT("AutoAttack", "Auto attack"), 13.0f, Dim, LeftMiddle);
+    PaintButton(Paint, Auto, AutoSize, OnOff(Bars.bAutoAttack), Bars.bAutoAttack);
+    Hits.Add({ FBox2D(Auto, Auto + AutoSize), EHit::Option, {}, 6 });
 }
 
 void SCombatHud::PaintOrbFlights(FCombatHudPainter& Paint) const

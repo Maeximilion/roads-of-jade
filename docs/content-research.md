@@ -100,6 +100,11 @@ Recorded from the owner's answers in chat on 2026-12-16 and 2026-12-19, after th
 60. **The unleashing shows at the portrait, not as a title:** the beads glow when the bar is full, burn while it lasts and go out one after the other. No text appears in the middle of the screen; the player notices it anyway.
 61. **The fourth HUD draft is the template for now** and replaces the second one of decision 55, whose cord, attack signs, outlined guard abilities and reasons in words stay. The art is not approved; a painted concept image is outstanding.
 
+Recorded from the owner's answers in chat on 2026-12-19, on the basic attack and the HUD of MMO-G03-06 ([combat signals](combat-signals.md), [reference](design/sro-mechanics-reference.md), "Auto attack"):
+
+62. **Auto attack as in Silkroad Online, and the player can switch it off.** One command starts the basic attack on an enemy and the server repeats it. How it behaves when it is off, the values and the fight against other players were not part of the answer.
+63. **The running unleashing is not shown as a buff below the health bar.** The burning cord at the portrait is enough.
+
 ## 0. Summary
 
 Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].

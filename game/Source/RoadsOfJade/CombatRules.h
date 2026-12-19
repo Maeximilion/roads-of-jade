@@ -39,8 +39,21 @@ struct FCombatAbility
     FName Element = NAME_None;
     bool bRequiresWeaponMastery = false;
     FCombatBuffEffect SelfBuff{};
+    // After a hit on an enemy that lives on, the server goes on with the basic attack (owner decision 62).
+    bool bHandsOver = false;
 
     bool IsSelfBuff() const { return SelfBuff.DurationMs > 0; }
+};
+
+// The plain attack of a weapon: no cast, no focus, no mastery. Range, interval and damage are prototype values for #55.
+struct FBasicAttack
+{
+    FName Id;
+    FName Weapon;
+    int32 RangeCm;
+    // From swing to swing; stopping and starting again does not shorten it.
+    int32 IntervalMs;
+    int32 Damage;
 };
 
 enum class EPotionKind : uint8
@@ -118,8 +131,12 @@ struct FCombatRules
     int32 PickupRangeCm = 300;
     TArray<FPotion> Potions;
     FUnleashRules Unleash{};
+    TArray<FBasicAttack> BasicAttacks{};
+    // How often a running attack looks again whether its target is back in reach.
+    int32 AttackRetryMs = 100;
 
     const FCombatAbility* FindAbility(FName Id) const;
+    const FBasicAttack* FindBasicAttack(FName Weapon) const;
     const FPotion* FindPotion(FName Id) const;
     int32 GetPlayerMaxHealth(int32 Level) const;
 };
@@ -168,6 +185,7 @@ enum class ECombatResult : uint8
     InventoryFull,
     AlreadyUnleashed,
     NotEnoughOrbs,
+    AlreadyAttacking,
     // Reasons a server support report is refused.
     InvalidReport,
     DuplicateReport,
@@ -176,6 +194,8 @@ enum class ECombatResult : uint8
     CasterMoved,
     CastCancelled,
     LoadoutChanged,
+    // A running attack gave way to an ability.
+    Replaced,
 };
 
 enum class ECombatEventType : uint8
@@ -199,6 +219,10 @@ enum class ECombatEventType : uint8
     UnleashChannel,
     Unleashed,
     UnleashEnded,
+    // The player SourceId attacks the enemy TargetId; AbilityId carries the basic attack and Amount its interval.
+    AttackStarted,
+    // Reason tells why; Accepted after the single swing of a player without auto attack.
+    AttackEnded,
 };
 
 struct FCombatEvent
@@ -375,6 +399,12 @@ struct FCombatant
     EUnleashState UnleashState = EUnleashState::None;
     // End of the channel or of the unleashing.
     int64 UnleashEndsMs = 0;
+    // The player's preference. Off until the client states it, so the server repeats nothing nobody asked for.
+    bool bAutoAttack = false;
+    // The enemy under attack, 0 for none; it stays when the player selects another target.
+    int32 AttackTargetId = 0;
+    int64 NextSwingMs = 0;
+    int64 SwingReadyMs = 0;
 
     // Enemies
     int32 AttackDamage = 0;
@@ -459,7 +489,11 @@ public:
     ECombatResult SelectNextEnemy(int32 CasterId, int64 NowMs);
     ECombatResult ClearTarget(int32 CasterId, int64 NowMs);
     ECombatResult StartAbility(int32 CasterId, FName AbilityId, int64 NowMs);
+    // Ends a running cast, or else a running attack.
     ECombatResult CancelCast(int32 CasterId, int64 NowMs);
+    // Attacks the selected enemy with the weapon's basic attack, again and again with auto attack, else once.
+    ECombatResult StartAttack(int32 PlayerId, int64 NowMs);
+    ECombatResult SetAutoAttack(int32 PlayerId, bool bEnabled, int64 NowMs);
     ECombatResult UsePotion(int32 PlayerId, FName PotionId, int64 NowMs);
     ECombatResult Unleash(int32 PlayerId, int64 NowMs);
     ECombatResult Sit(int32 PlayerId, int64 NowMs);
@@ -469,6 +503,8 @@ public:
 
     // State of the caster's selection for the target ring of one ability.
     ECombatResult GetTargetStatus(int32 CasterId, FName AbilityId) const;
+    // The same for the basic attack.
+    ECombatResult GetAttackStatus(int32 PlayerId) const;
     TArray<FName> GetAvailableAbilities(int32 PlayerId) const;
     const FCombatant* Find(int32 Id) const;
     const TArray<FCombatEvent>& GetEvents() const { return Events; }
@@ -497,6 +533,10 @@ private:
     bool CanChase(const FCombatant& Enemy, const FCombatant* Target) const;
     void RecordKill(FCombatant& Enemy);
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
+    int32 ScaleWeaponDamage(const FCombatant& Player, int32 Damage) const;
+    void BeginAttack(FCombatant& Player, int32 TargetId);
+    void Swing(FCombatant& Player);
+    void EndAttack(FCombatant& Player, ECombatResult Reason);
     void StartEnemyAttack(FCombatant& Enemy);
     void ResolveEnemyStrike(FCombatant& Enemy);
     void CancelWindUp(FCombatant& Enemy, ECombatResult Reason);

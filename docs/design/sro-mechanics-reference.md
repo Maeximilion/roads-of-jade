@@ -66,6 +66,16 @@ Added on 2026-12-15 for the unleashing of MMO-G03-06; read once, without the sec
 - **No miss** (OSR, CDX; C). Attack and parry rate move the damage inside its range. A block, from a shield or other bonuses, cancels a blow. Walls take blows until worn down, and knockdown or knockback stops an attacker.
 - **Monster skills** (CDX, OSR, OSW; C for the draw). Up to ten per monster, each with preparing, casting and action time. A skill bound to a condition comes first: once when health falls to a set share, or every set interval. Otherwise the next attack is drawn at random by weight, where a skill that reaches further past the target gains weight. No rule against the same skill twice in a row was found. A monster with one attack skill always uses it; of the eleven species around the first town, seven have one (OSR).
 
+## Auto attack
+
+Added on 2026-12-19 for the basic attack of MMO-G03-06; read once, in OSR at its later commit `c405cd89b5696bb19527510cab1ebfb405f3f877` (`docs/protocol/auto_command.md`, read there from the original server binary). All S.
+
+- **Default attack.** Every weapon type has one, also the bare hand. It is an attack row like a skill, with its own damage share, number of hits and reuse delay. The server looks it up again for every swing, so another weapon takes effect with the next one.
+- **One command, then the server fights.** It swings, waits exactly the reuse delay of the default attack, walks the character back into reach when needed and swings again, until the target is dead or the player does something else.
+- **End.** An explicit cancel clears the attack; the original client sends it on a click to move. A new action queues behind the running swing, and the repetition ends when it sees that. A second start of the same running attack is refused. OSR's own server also ends it on a move, a zone change, a disconnect and the player's death.
+- **Hand-over from skills.** After a skill whose row carries the auto attack flag, the server starts the default attack by itself if the target is still alive and nothing else is queued. Sword skills are the page's example; staff, wand and harp bolts and all buffs do not hand over. Bow skills are not named.
+- **Switching it off:** no such option was found in the option lists of OSR and OSW. That does not prove that the original had none.
+
 ## Quick slots
 
 Added on 2026-12-15 for the HUD of MMO-G03-06; read once.

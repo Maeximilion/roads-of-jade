@@ -171,6 +171,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     Bars.Options = { false, false, 80, true, true, false, true, FVector2D(0.25, 0.5) };
     Bars.HudPercent = 135;
     Bars.Arrangement = EHudArrangement::Centre;
+    Bars.bAutoAttack = false;
 
     bool bDamaged = true;
     const FActionBars Loaded = FActionBars::Load(Bars.Save(), Known, bDamaged);
@@ -178,7 +179,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Round trip"), Loaded.Save(), Bars.Save());
     TestEqual(TEXT("Saved page"), Loaded.GetPage(), 3);
     TestEqual(TEXT("Saved slot on the last page"), Loaded.Get(MainSlot(39)), Slash);
-    TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre);
+    TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre && !Loaded.bAutoAttack);
     TestEqual(TEXT("Saved position"), Loaded.Options.Position, FVector2D(0.25, 0.5));
 
     const FString Defaults = FActionBars().Save();
@@ -221,6 +222,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("Arrangement falls back: %s"), Odd), bDamaged && Fallback.Arrangement == EHudArrangement::Classic);
         TestTrue(TEXT("The rest of the save stays"), Fallback.HudPercent == 135 && Fallback.Get(MainSlot(0)) == Cut);
     }
+    TestTrue(TEXT("A save from before auto attack has it on"), LoadWith(TEXT("\"autoAttack\": false"), TEXT("\"other\": 1")).bAutoAttack);
     TestTrue(TEXT("Wrong type keeps the default"), LoadWith(TEXT("\"vertical\": false"), TEXT("\"vertical\": 3")).Options.bVertical);
     TestTrue(TEXT("Wrong type is damage"), bDamaged);
     return true;
@@ -259,6 +261,7 @@ bool FActionBarUseTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Unknown content is refused"), Use(FName(TEXT("GoldenSword")), 0), static_cast<int32>(ECombatResult::UnknownAbility));
     TestEqual(TEXT("A potion is drunk, refused at full health"), Use(Potion, 0), static_cast<int32>(ECombatResult::HealthFull));
     TestEqual(TEXT("Potion kept"), Fight.Find(Player)->Potions.FindRef(Potion), 1);
+    TestEqual(TEXT("Attacking needs a target"), Use(AttackAction, 0), static_cast<int32>(ECombatResult::NoTarget));
     TestEqual(TEXT("Sit down"), Use(SitAction, 0), static_cast<int32>(ECombatResult::Accepted));
     TestTrue(TEXT("Seated"), Fight.Find(Player)->bSeated);
     TestEqual(TEXT("An ability while seated is refused"), Use(Cut, 100), static_cast<int32>(ECombatResult::Seated));

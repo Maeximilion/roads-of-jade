@@ -73,6 +73,7 @@ bool ReadNumber(const TSharedPtr<FJsonObject>& Json, const TCHAR* Field, T& Valu
 }
 
 const FName SitAction(TEXT("Sit"));
+const FName AttackAction(TEXT("Attack"));
 
 ECombatResult UseBarContent(FCombatEncounter& Encounter, const int32 PlayerId, const FName Content, const int64 NowMs)
 {
@@ -80,6 +81,10 @@ ECombatResult UseBarContent(FCombatEncounter& Encounter, const int32 PlayerId, c
     {
         const FCombatant* Player = Encounter.Find(PlayerId);
         return Player && Player->bSeated ? Encounter.Stand(PlayerId, NowMs) : Encounter.Sit(PlayerId, NowMs);
+    }
+    if (Content == AttackAction)
+    {
+        return Encounter.StartAttack(PlayerId, NowMs);
     }
     return GetBaseCombatRules().FindPotion(Content) ? Encounter.UsePotion(PlayerId, Content, NowMs)
         : Encounter.StartAbility(PlayerId, Content, NowMs);
@@ -221,6 +226,7 @@ FString FActionBars::Save() const
     Json->SetNumberField(TEXT("y"), Options.Position.Y);
     Json->SetNumberField(TEXT("hud"), HudPercent);
     Json->SetStringField(TEXT("arrangement"), Arrangement == EHudArrangement::Classic ? TEXT("A") : TEXT("B"));
+    Json->SetBoolField(TEXT("autoAttack"), bAutoAttack);
     FString Text;
     FJsonSerializer::Serialize(Json, TJsonWriterFactory<>::Create(&Text));
     return Text;
@@ -283,6 +289,7 @@ FActionBars FActionBars::Load(const FString& Text, const TSet<FName>& Known, boo
     const FString Letter = Arrangement.IsValid() && Arrangement->Type == EJson::String ? Arrangement->AsString() : FString();
     Bars.Arrangement = Letter == TEXT("B") ? EHudArrangement::Centre : EHudArrangement::Classic;
     bClean &= Letter == TEXT("A") || Letter == TEXT("B");
+    bClean &= ReadBool(Json, TEXT("autoAttack"), Bars.bAutoAttack);
     bOutDamaged = !bClean;
     return Bars;
 }

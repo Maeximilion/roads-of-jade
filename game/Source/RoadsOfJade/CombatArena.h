@@ -12,6 +12,7 @@ class AArenaFigures;
 class SCombatHud;
 class UArenaStandIns;
 class UCameraComponent;
+class USpringArmComponent;
 class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -35,14 +36,24 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
 
+    // Forward and right as the camera sees it.
     FVector2D MoveInput = FVector2D::ZeroVector;
+
+    // Steps of the mouse wheel; positive moves the camera closer.
+    void Zoom(int32 Steps);
+    float GetCameraCm() const { return CameraCm; }
 
 private:
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Body;
 
     UPROPERTY()
+    TObjectPtr<USpringArmComponent> CameraArm;
+
+    UPROPERTY()
     TObjectPtr<UCameraComponent> Camera;
+
+    float CameraCm;
 };
 
 UCLASS()
@@ -58,11 +69,14 @@ public:
     // Commands arrive as IDs and are decided here, on the authority.
     RoadsOfJade::ECombatResult UseContent(FName Content);
     RoadsOfJade::ECombatResult Unleash();
+    RoadsOfJade::ECombatResult CancelAction();
+    // Kept for the next fight too.
+    void SetAutoAttack(bool bEnabled);
 
     const RoadsOfJade::FCombatEncounter* GetEncounter() const { return Encounter.Get(); }
     int32 GetPlayerId() const { return PlayerId; }
     int64 GetNowMs() const;
-    // Everything the ability window offers: the character's abilities, its potions and sitting.
+    // Everything the ability window offers: the character's abilities, its potions, attacking and sitting.
     TArray<FName> GetWindowContent() const;
     FVector GetCombatantLocation(int32 Id) const;
     // Shows local models instead of the cylinder and the box; the fight does not change.
@@ -77,13 +91,14 @@ private:
     TUniquePtr<RoadsOfJade::FCombatEncounter> Encounter;
     int32 PlayerId = 0;
     int32 OpponentId = 0;
+    bool bAutoAttack = false;
     double NextOpponentAt = -1.0;
     double RestartAt = -1.0;
 
     UPROPERTY()
     TObjectPtr<AActor> Opponent;
 
-    // Only with local stand-ins.
+    // Local stand-ins and the soft light of the arena.
     UPROPERTY()
     TObjectPtr<AArenaFigures> Figures;
 
@@ -109,6 +124,9 @@ public:
     const ACombatArenaMode* GetArena() const;
     // A key or a click on a slot.
     void UseSlot(RoadsOfJade::FActionSlotRef Slot);
+    void UseContent(FName Content);
+    // Tells the server the option of the HUD settings.
+    void StateAutoAttack();
     void SaveBars() const;
     // Tab or the round button at the cord.
     void Unleash();
@@ -124,6 +142,12 @@ private:
     UFUNCTION(Server, Reliable)
     void ServerUnleash();
 
+    UFUNCTION(Server, Reliable)
+    void ServerCancel();
+
+    UFUNCTION(Server, Reliable)
+    void ServerSetAutoAttack(bool bEnabled);
+
     UFUNCTION(Client, Reliable)
     void ClientRefused(FName Content, uint8 Reason);
 
@@ -131,9 +155,12 @@ private:
     void OnPage(FKey Key);
     void OnAbilityWindow();
     void OnEscape();
+    void OnWheel(FKey Key);
     // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
     // -RojArenaHud=<size><A or B>, for example 150B, shows it with these settings without saving them.
     void RunCheckStep();
+    // Presses the left button on the opponent, through the HUD as the mouse would.
+    void ClickOpponent(const RoadsOfJade::FCombatant& Foe);
 
     TSharedPtr<SCombatHud> Hud;
     FString CheckFolder;

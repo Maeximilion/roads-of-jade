@@ -24,4 +24,22 @@ bool FArenaOpponentTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaCameraTest, "RoadsOfJade.CombatArena.CameraDistance",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FArenaCameraTest::RunTest(const FString& Parameters)
+{
+    ACombatArenaPawn* Pawn = NewObject<ACombatArenaPawn>();
+    const float Start = Pawn->GetCameraCm();
+    Pawn->Zoom(1);
+    TestTrue(TEXT("Wheel up comes closer"), Pawn->GetCameraCm() < Start);
+    Pawn->Zoom(-1);
+    TestEqual(TEXT("Wheel down goes back"), Pawn->GetCameraCm(), Start, 0.1f);
+    Pawn->Zoom(1000);
+    TestEqual(TEXT("It stops at the nearest distance"), Pawn->GetCameraCm(), 300.0f);
+    Pawn->Zoom(-1000);
+    TestEqual(TEXT("and at the farthest"), Pawn->GetCameraCm(), 1600.0f);
+    return true;
+}
+
 #endif

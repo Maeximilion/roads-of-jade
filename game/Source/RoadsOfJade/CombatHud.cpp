@@ -110,8 +110,8 @@ void SCombatHud::Notice(const FText& Text, const FName Content)
 
 void SCombatHud::Refused(const FName Content, const ECombatResult Reason)
 {
-    // A press during the shared cooldown is ignored quietly, as in the approved draft.
-    if (Reason != ECombatResult::GlobalCooldown)
+    // A press during the shared cooldown is ignored quietly, as in the approved draft; so is one on a running attack.
+    if (Reason != ECombatResult::GlobalCooldown && Reason != ECombatResult::AlreadyAttacking)
     {
         Notice(CombatHudText::Refusal(Reason, Content, Player(), NowMs()), Content);
     }
@@ -131,16 +131,15 @@ void SCombatHud::ToggleWindow(const EWindow Window)
     }
 }
 
-void SCombatHud::CloseTop()
+bool SCombatHud::CloseTop()
 {
-    if (bMenuOpen)
-    {
-        bMenuOpen = false;
-    }
-    else if (!OpenWindows.IsEmpty())
+    const bool bAnything = bMenuOpen || !OpenWindows.IsEmpty();
+    if (!bMenuOpen && bAnything)
     {
         OpenWindows.Pop();
     }
+    bMenuOpen = false;
+    return bAnything;
 }
 
 int32 SCombatHud::ShownOrbs(const FCombatant& Self) const
@@ -279,6 +278,14 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
     {
         View.bActive = Self->bSeated;
     }
+    else if (Content == AttackAction)
+    {
+        // Outlined while the server repeats it; the sweep runs from swing to swing.
+        View.bActive = Self->AttackTargetId != 0;
+        View.bFar = Fight->GetAttackStatus(Self->Id) == ECombatResult::TargetOutOfRange;
+        const FBasicAttack* Attack = Rules.FindBasicAttack(Self->Weapon);
+        View.CooldownShare = Attack ? FMath::Max(0.0f, static_cast<float>(Self->SwingReadyMs - Now) / Attack->IntervalMs) : 0.0f;
+    }
     return View;
 }
 
@@ -304,6 +311,10 @@ void SCombatHud::ToggleOption(const int32 Option)
     case 2: Options.bTransparent = !Options.bTransparent; break;
     case 3: Options.bLockSlots = !Options.bLockSlots; break;
     case 4: Options.bLockBar = !Options.bLockBar; break;
+    case 6:
+        Controller->Bars.bAutoAttack = !Controller->Bars.bAutoAttack;
+        Controller->StateAutoAttack();
+        break;
     default: Options.SizePercent = Options.SizePercent == 100 ? 120 : Options.SizePercent == 120 ? 80 : 100; break;
     }
 }
@@ -319,6 +330,9 @@ void SCombatHud::Click(const FHit& Hit)
         break;
     case EHit::Unleash:
         Controller->Unleash();
+        return;
+    case EHit::Target:
+        Controller->UseContent(AttackAction);
         return;
     case EHit::Fold:
         Bars.Options.bFolded = !Bars.Options.bFolded;
@@ -450,6 +464,13 @@ FReply SCombatHud::OnMouseMove(const FGeometry& Geometry, const FPointerEvent& E
     }
     DragTo(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()));
     return FReply::Handled();
+}
+
+FReply SCombatHud::OnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+    // Over a window, a list or a slot the wheel is the HUD's; over the world it goes on to the camera.
+    const FHit* Over = HitAt(Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition()));
+    return Drag.Kind != EDrag::None || (Over && Over->Kind != EHit::Target) ? FReply::Handled() : FReply::Unhandled();
 }
 
 void SCombatHud::OnMouseCaptureLost(const FCaptureLostEvent& Event)
