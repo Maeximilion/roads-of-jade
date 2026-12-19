@@ -1,6 +1,6 @@
 # Combat signals and the unleashing
 
-[MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) makes wind-up, hit and danger readable and adds the unleashing on Tab. This page describes the server half: what happens when, and which events a client shows. It extends the [PvE encounter rules](pve-encounters.md) in `CombatRules.cpp` and `EncounterRules.cpp` and runs without a world. The owner's decisions 48 to 52 and 56 in [content research](content-research.md) settle the mechanics; Silkroad Online is the reference ([mechanics reference](design/sro-mechanics-reference.md)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
+[MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) makes wind-up, hit and danger readable and adds the unleashing on Tab. This page describes the server half: what happens when, and which events a client shows. It extends the [PvE encounter rules](pve-encounters.md) in `CombatRules.cpp` and `EncounterRules.cpp` and runs without a world. The owner's decisions 48 to 52, 56 and 62 in [content research](content-research.md) settle the mechanics; Silkroad Online is the reference ([mechanics reference](design/sro-mechanics-reference.md)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
 
 ## Enemy attacks
 
@@ -19,6 +19,31 @@ Each family has its own pace. Small animals strike faster and weaker, heavy crea
 | `FieldRat` | 6 | 1.5 s | 0.3 s | `FieldRatLeap` | 1 s |
 | `RoadBandit` | 9 | 2 s | 0.5 s | `RoadBanditCleave` | 1.5 s |
 | `Ershu` (Unique) | 10 | 2 s | 0.5 s | `ErshuGlideStrike` | 1.5 s |
+
+## The player's basic attack
+
+Each weapon has a basic attack: no cast, no focus, no mastery, physical damage. As in Silkroad Online one command starts it and the server repeats it (decision 62). The values are prototypes, not a balance decision.
+
+| Attack | Weapon | Damage | Interval | Reach |
+| --- | --- | ---: | ---: | ---: |
+| `HengdaoBasic` | Hengdao | 8 | 1.5 s | 3 m |
+| `BowBasic` | Bow | 9 | 2 s | 30 m |
+
+| Step | Rule |
+| --- | --- |
+| Start | `StartAttack` attacks the selected enemy. It is refused without a weapon, without a living, visible enemy in reach, against a player, during a cast or the channel, while seated or changing posture, from a defeated or absent character, and while the same attack already runs. `AttackStarted` names attack, target and interval. |
+| Repeat | The first swing comes at once, then one per interval. The interval also counts across a stop and a new start, so clicking never attacks faster. A weapon buff and the unleashing scale a swing like a weapon ability. |
+| Waiting | A target that leaves the reach or hides is not lost: the attack waits and swings once it is back. The channel of the unleashing and the shared cooldown of an ability hold the next swing back. A swing starts no cooldown for abilities. |
+| End | `AttackEnded` carries the reason: the target or the player is defeated or gone, a step, sitting, `CancelCast`, no weapon any more, or an ability that took its place. Selecting another enemy changes nothing until it is attacked. |
+| Hand-over | An ability with the flag `bHandsOver` goes on into the basic attack after its hit, if the enemy lives. Today these are `HengdaoCut` and `RisingSlash`; arrows, bolts and buffs do not have it. |
+| Switched off | `SetAutoAttack` carries the player's option. The client shows it as on from the start; the server repeats nothing until the client has stated it. Off, the command gives one swing, nothing repeats and no ability hands over. Switching off ends a running attack. |
+
+This is our reading of decision 62. It differs from the original where the rules lack something or the answer left it open:
+
+- **No walking back into reach.** The server does not move characters yet, so the attack waits instead.
+- **An ability starts at once** and does not wait for the running swing, because a swing has no length yet.
+- **A step ends the attack,** so the player presses attack again after moving.
+- **Off means** one swing per command; the original gives no model for it.
 
 ## The unleashing
 
@@ -40,6 +65,7 @@ The server refuses the command without a full bar, while seated or changing post
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.
 - Light and shadow unleashing for the Yang and Yin paths and quest lines that improve duration and bonuses (decision 48, [#102](https://github.com/Maeximilion/roads-of-jade/issues/102)).
 - Stored orbs across sessions: G04.
+- Auto attack against players, in job PvP and in the open world: not decided, so the rules refuse it. Also open: whether the attack should walk the character back into reach, whether bow abilities should hand over (the reference does not name them), and damage, interval and reach of each weapon ([#55](https://github.com/Maeximilion/roads-of-jade/issues/55)).
 
 ## Reproduce the checks
 
@@ -65,3 +91,5 @@ if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
 ```
 
 `WindUp` checks the family data, the announced strike and its log, a Champion with a guard raised during its skill and each way a strike ends without a hit. `SkillDraw` covers a chance of 0 and 1000 per mille, the measured share and skills in a row over 100 seeded fights, the cadence between strikes, the same draw for the same seed, and the same draw while a client floods the server with commands. `Orbs` measures the chance over 2,000 kills at four level gaps and covers the Giant's factor, the participation limits, a defeated or absent fighter and a repeated kill report. `Unleash` covers the refused commands, the channel under hits and movement, double damage and speed with their end, and death or leaving at each stage.
+
+The basic attack has its own four tests; run the same command with the filter `RoadsOfJade.AutoAttack` and expect `Cadence`, `Ends`, `HandOver` and `RejectedCommands`. `Cadence` covers the interval, restarts in quick succession, waiting out of reach, the unleashing and its channel. `Ends` covers each end with its reason and that no swing follows. `HandOver` covers abilities with and without the flag, an interrupted cast, a killing blow and the option switched off. `RejectedCommands` covers every refused start and a flood of repeated starts.

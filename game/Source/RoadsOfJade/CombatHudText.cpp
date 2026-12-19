@@ -29,6 +29,7 @@ const FContentText* FindText(const FName Id)
         { TEXT("HealthGrain"), LOCTEXT("HealthGrain", "Health grain"), LOCTEXT("HealthGrainShort", "Grain") },
         { TEXT("VigorGrain"), LOCTEXT("VigorGrain", "Vigor grain"), LOCTEXT("VigorGrainShort", "Vigor") },
         { TEXT("RegenerationPotion"), LOCTEXT("RegenerationPotion", "Regeneration potion"), LOCTEXT("RegenerationPotionShort", "Regen") },
+        { TEXT("Attack"), LOCTEXT("Attack", "Attack"), LOCTEXT("AttackShort", "Attack") },
         { TEXT("Sit"), LOCTEXT("Sit", "Sit down or stand up"), LOCTEXT("SitShort", "Sit") },
         { TEXT("ErshuGlideStrike"), LOCTEXT("ErshuGlideStrike", "Glide strike"), FText::GetEmpty() },
         { TEXT("RoadBanditCleave"), LOCTEXT("RoadBanditCleave", "Cleave"), FText::GetEmpty() },

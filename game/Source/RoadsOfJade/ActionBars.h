@@ -60,8 +60,11 @@ enum class EHudArrangement : uint8
 // The action that sits down or stands up, in a slot like an ability.
 extern const FName SitAction;
 
-// Server side: decides what using a slot's content does. A potion ID drinks, sitting toggles, anything else starts
-// an ability; the encounter refuses unknown IDs and everything its rules forbid.
+// The action that attacks the target with the weapon's basic attack.
+extern const FName AttackAction;
+
+// Server side: decides what using a slot's content does. A potion ID drinks, sitting toggles, attacking starts the
+// basic attack, anything else starts an ability; the encounter refuses unknown IDs and everything its rules forbid.
 ECombatResult UseBarContent(FCombatEncounter& Encounter, int32 PlayerId, FName Content, int64 NowMs);
 
 // The player's bars as plain data: four pages of ten main slots, ten own slots and the HUD settings. Content is a
@@ -106,6 +109,8 @@ public:
     FOwnBarOptions Options;
     int32 HudPercent = 100;
     EHudArrangement Arrangement = EHudArrangement::Classic;
+    // Owner decision 62: on by default. Only the wish; the server repeats the attack or not.
+    bool bAutoAttack = true;
     // The nearest size the HUD offers.
     static int32 SnapHudPercent(double Percent);
 

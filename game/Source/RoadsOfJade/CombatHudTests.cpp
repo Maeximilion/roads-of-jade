@@ -151,11 +151,26 @@ bool FHudSlotMouseTest::RunTest(const FString& Parameters)
     Rig.Drag(Rig.MainSlot(0), FVector2D(960.0, 500.0));
     TestTrue(TEXT("Beside the bars the slot empties"), Bars.Get(First).IsNone());
 
+    // The attack runs until it is cancelled; its slot sends the same command as a click on the enemy.
+    Bars.Assign(First, AttackAction);
+    const ACombatArenaMode* Arena = Rig.Controller->GetArena();
+    FCombatEncounter& Fight = *const_cast<FCombatEncounter*>(Arena->GetEncounter());
+    Rig.Click(Rig.MainSlot(0));
+    TestEqual(TEXT("Too far away to attack"), Rig.Player().AttackTargetId, 0);
+    Fight.MoveCombatant(Rig.Player().Id, Fight.Find(Rig.Player().TargetId.Get(0))->PositionCm - FIntPoint(200, 0), Arena->GetNowMs());
+    Rig.Controller->StateAutoAttack();
+    Rig.Click(Rig.MainSlot(0));
+    TestEqual(TEXT("The slot starts the attack"), Rig.Player().AttackTargetId, Rig.Player().TargetId.Get(0));
+    Fight.CancelCast(Rig.Player().Id, Arena->GetNowMs());
+
     // The first entry of the ability window is an ability; its slot starts at the window's content.
     Rig.Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
     const FName Offered = Rig.Controller->GetArena()->GetWindowContent()[0];
     Rig.Drag(FVector2D(30.0 + 15.0 + 20.0, 202.0 + 46.0 + 20.0), Rig.MainSlot(2));
     TestEqual(TEXT("A drag from the ability window fills the slot"), Bars.Get(Third), Offered);
+    const auto Wheel = [&Rig](const FVector2D Point) { return Rig.Hud->OnMouseWheel(Rig.Geometry, Rig.At(Point)).IsEventHandled(); };
+    TestTrue(TEXT("The wheel over a window or a slot stays with the HUD"), Wheel(FVector2D(200.0, 400.0)) && Wheel(Rig.MainSlot(2)));
+    TestFalse(TEXT("The wheel over the world is the camera's"), Wheel(FVector2D(960.0, 500.0)));
 
     // The page arrows wrap around; the world between the parts of the HUD stays free.
     Rig.Click(FVector2D(960.0 + 293.0, 1080.0 - 33.0 - 18.0));
@@ -210,13 +225,20 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     Rig.Drag(Before + FVector2D(48.0, 30.0), FVector2D(800.0, 500.0));
     TestTrue(TEXT("The grip drags the bar"), Rig.OwnBar().Equals(FVector2D(752.0, 470.0), 0.5));
 
+    Bars.Options = FOwnBarOptions();
+    Rig.Click(Rig.Settings(340.0 - 30.0, 227.0));
+    TestFalse(TEXT("Auto attack off reaches the server"), Bars.bAutoAttack || Rig.Player().bAutoAttack);
+    Rig.Click(Rig.Settings(340.0 - 30.0, 227.0));
+    TestTrue(TEXT("Auto attack on reaches the server"), Bars.bAutoAttack && Rig.Player().bAutoAttack);
+
     // Over the window nothing beneath it reacts, and Esc closes the top-most window first.
     Bars.Options = FOwnBarOptions();
     Bars.Assign({ EActionBar::Main, 0 }, Guard);
     const FVector2D Title = Rig.Settings(60.0, -30.0);
     Rig.Drag(Title, Title + FVector2D(-900.0, 900.0));
     TestTrue(TEXT("A moved window stays clear of the main bar"), Rig.Press(FVector2D(700.0, 1080.0 - 92.0 - 4.0)));
-    Rig.Hud->CloseTop();
+    TestTrue(TEXT("Esc had a window to close"), Rig.Hud->CloseTop());
+    TestFalse(TEXT("Then Esc is free to cancel the attack"), Rig.Hud->CloseTop());
     Rig.Click(Rig.Settings(260.0, 88.0));
     TestTrue(TEXT("Esc closed the window"), Bars.Arrangement == EHudArrangement::Classic);
     return true;

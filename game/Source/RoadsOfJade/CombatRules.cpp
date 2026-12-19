@@ -60,6 +60,11 @@ int32 FCombatRules::GetPlayerMaxHealth(const int32 Level) const
         PlayerMaxHealth + int64{FMath::Max(Level, 1) - 1} * PlayerHealthPerLevel, 1, MAX_int32));
 }
 
+const FBasicAttack* FCombatRules::FindBasicAttack(const FName Weapon) const
+{
+    return BasicAttacks.FindByPredicate([Weapon](const FBasicAttack& Attack) { return Attack.Weapon == Weapon; });
+}
+
 const FPotion* FCombatRules::FindPotion(const FName Id) const
 {
     return Potions.FindByPredicate([Id](const FPotion& Potion) { return Potion.Id == Id; });
@@ -67,6 +72,21 @@ const FPotion* FCombatRules::FindPotion(const FName Id) const
 
 namespace
 {
+FCombatRules WithBaseAttacks(FCombatRules Rules)
+{
+    // Id, weapon, range cm, interval ms, damage
+    Rules.BasicAttacks = {
+        { FName(TEXT("BowBasic")), FName(TEXT("Bow")), 3000, 2000, 9 },
+        { FName(TEXT("HengdaoBasic")), FName(TEXT("Hengdao")), 300, 1500, 8 },
+    };
+    // As in Silkroad Online the melee weapon skills hand over to the basic attack; arrows, bolts and buffs do not.
+    for (FCombatAbility& Ability : Rules.Abilities)
+    {
+        Ability.bHandsOver = Ability.Weapon == FName(TEXT("Hengdao")) && !Ability.IsSelfBuff();
+    }
+    return Rules;
+}
+
 FCombatRules WithBasePotions(FCombatRules Rules)
 {
     constexpr int32 Minute = 60 * 1000;
@@ -90,7 +110,7 @@ const FCombatRules& GetBaseCombatRules()
 {
     static const FName Bow(TEXT("Bow"));
     static const FName Hengdao(TEXT("Hengdao"));
-    static const FCombatRules Rules = WithBasePotions({
+    static const FCombatRules Rules = WithBaseAttacks(WithBasePotions({
         {
             // Id, weapon, range cm, cast ms, cooldown ms, focus cost, damage
             { FName(TEXT("BowShot")), Bow, 3000, 1500, 0, 10, 14 },
@@ -113,7 +133,7 @@ const FCombatRules& GetBaseCombatRules()
             { EArmorProtection::Medium, { 85, 90 } },
             { EArmorProtection::Heavy, { 65, 75 } },
         },
-    });
+    }));
     return Rules;
 }
 
@@ -385,8 +405,8 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
     TargetMs = FMath::Max(TargetMs, NowMs);
     for (;;)
     {
-        // Earliest due action; at the same time the unleashing changes first, then casts resolve before enemy
-        // strikes and strikes before new attacks, lower IDs first.
+        // Earliest due action; at the same time the unleashing changes first, then casts and swings resolve
+        // before enemy strikes and strikes before new attacks, lower IDs first.
         FCombatant* Next = nullptr;
         int64 NextMs = TargetMs + 1;
         for (FCombatant& Combatant : Combatants)
@@ -403,6 +423,14 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
             {
                 Next = &Combatant;
                 NextMs = Combatant.CastEndsMs;
+            }
+        }
+        for (FCombatant& Combatant : Combatants)
+        {
+            if (Combatant.AttackTargetId != 0 && Combatant.NextSwingMs < NextMs)
+            {
+                Next = &Combatant;
+                NextMs = Combatant.NextSwingMs;
             }
         }
         for (FCombatant& Combatant : Combatants)
@@ -451,6 +479,10 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         {
             Next->bCasting = false;
             ResolveCast(*Next, *Rules.FindAbility(Next->CastAbility), Next->CastTargetId);
+        }
+        else if (Next->AttackTargetId != 0 && Next->NextSwingMs == NextMs)
+        {
+            Swing(*Next);
         }
         else if (Next->bWindingUp && Next->WindUpEndsMs == NextMs)
         {
@@ -687,6 +719,7 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
         }
     }
 
+    EndAttack(*Caster, ECombatResult::Replaced);
     Caster->GlobalReadyMs = NowMs + Rules.GlobalCooldownMs;
     Caster->LastActiveMs = NowMs;
     if (Ability->CastMs == 0)
@@ -711,12 +744,148 @@ ECombatResult FCombatEncounter::CancelCast(const int32 CasterId, const int64 AtM
     {
         return ECombatResult::UnknownCaster;
     }
+    if (Caster->AttackTargetId != 0)
+    {
+        EndAttack(*Caster, ECombatResult::CastCancelled);
+        return ECombatResult::Accepted;
+    }
     if (!Caster->bCasting)
     {
         return ECombatResult::NotCasting;
     }
     Interrupt(*Caster, ECombatResult::CastCancelled);
     return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::StartAttack(const int32 PlayerId, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    FCombatant* Player = FindCommandablePlayer(PlayerId);
+    if (!Player)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    if (Player->IsDefeated())
+    {
+        return ECombatResult::CasterDefeated;
+    }
+    if (Player->bSeated || NowMs < Player->PostureReadyMs)
+    {
+        return ECombatResult::Seated;
+    }
+    if (Player->bCasting || Player->UnleashState == EUnleashState::Channel)
+    {
+        return ECombatResult::AlreadyCasting;
+    }
+    const ECombatResult Status = GetAttackStatus(PlayerId);
+    if (Status != ECombatResult::Accepted)
+    {
+        return Status;
+    }
+    const int32 TargetId = Player->TargetId.GetValue();
+    if (Player->AttackTargetId == TargetId)
+    {
+        return ECombatResult::AlreadyAttacking;
+    }
+    EndAttack(*Player, ECombatResult::Replaced);
+    BeginAttack(*Player, TargetId);
+    Swing(*Player);
+    return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::SetAutoAttack(const int32 PlayerId, const bool bEnabled, const int64 AtMs)
+{
+    AdvanceTo(AtMs);
+    FCombatant* Player = FindCommandablePlayer(PlayerId);
+    if (!Player)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    Player->bAutoAttack = bEnabled;
+    if (!bEnabled)
+    {
+        EndAttack(*Player, ECombatResult::CastCancelled);
+    }
+    return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::GetAttackStatus(const int32 PlayerId) const
+{
+    const FCombatant* Player = Find(PlayerId);
+    if (!Player || Player->Kind != ECombatantKind::Player)
+    {
+        return ECombatResult::UnknownCaster;
+    }
+    const FBasicAttack* Attack = Rules.FindBasicAttack(Player->Weapon);
+    if (!Attack)
+    {
+        return ECombatResult::AbilityNotEquipped;
+    }
+    // Enemies only; attacks on players wait for an owner decision.
+    return Player->TargetId.IsSet() ? CheckTarget(*Player, Player->TargetId.GetValue(), Attack->RangeCm, true) : ECombatResult::NoTarget;
+}
+
+void FCombatEncounter::BeginAttack(FCombatant& Player, const int32 TargetId)
+{
+    const FBasicAttack* Attack = Rules.FindBasicAttack(Player.Weapon);
+    if (!Attack)
+    {
+        return;
+    }
+    Player.AttackTargetId = TargetId;
+    Player.NextSwingMs = NowMs;
+    Events.Add({ NowMs, ECombatEventType::AttackStarted, Player.Id, TargetId, Attack->Id, Attack->IntervalMs, ECombatResult::Accepted });
+}
+
+void FCombatEncounter::EndAttack(FCombatant& Player, const ECombatResult Reason)
+{
+    if (Player.AttackTargetId != 0)
+    {
+        Events.Add({ NowMs, ECombatEventType::AttackEnded, Player.Id, Player.AttackTargetId, NAME_None, 0, Reason });
+        Player.AttackTargetId = 0;
+    }
+}
+
+void FCombatEncounter::Swing(FCombatant& Player)
+{
+    // Read again for every swing: another weapon takes effect with the next one.
+    const FBasicAttack* Attack = Rules.FindBasicAttack(Player.Weapon);
+    if (!Attack)
+    {
+        EndAttack(Player, ECombatResult::LoadoutChanged);
+        return;
+    }
+    // A swing waits for the shared cooldown of the last ability and for the channel, but starts no cooldown for abilities.
+    int64 ReadyMs = FMath::Max(Player.SwingReadyMs, Player.GlobalReadyMs);
+    if (Player.UnleashState == EUnleashState::Channel)
+    {
+        ReadyMs = FMath::Max(ReadyMs, Player.UnleashEndsMs);
+    }
+    if (NowMs < ReadyMs)
+    {
+        Player.NextSwingMs = ReadyMs;
+        return;
+    }
+    const ECombatResult Status = CheckTarget(Player, Player.AttackTargetId, Attack->RangeCm, true);
+    if (Status == ECombatResult::TargetOutOfRange || Status == ECombatResult::TargetHidden)
+    {
+        // shortcut: Silkroad Online walks the character back into reach; until the server moves characters, the attack waits.
+        Player.NextSwingMs = NowMs + Rules.AttackRetryMs;
+        return;
+    }
+    if (Status != ECombatResult::Accepted)
+    {
+        EndAttack(Player, Status);
+        return;
+    }
+    Player.LastActiveMs = NowMs;
+    Player.SwingReadyMs = Player.NextSwingMs = NowMs + Attack->IntervalMs;
+    const int32 Damage = ScaleWeaponDamage(Player, Attack->Damage);
+    ApplyDamage(Player, *FindMutable(Player.AttackTargetId), Attack->Id, Damage, Damage);
+    if (!Player.bAutoAttack)
+    {
+        EndAttack(Player, ECombatResult::Accepted);
+    }
 }
 
 bool FCombatEncounter::SetPotions(const int32 PlayerId, const FName PotionId, const int32 Count)
@@ -925,6 +1094,7 @@ ECombatResult FCombatEncounter::Sit(const int32 PlayerId, const int64 AtMs)
     {
         return ECombatResult::Seated;
     }
+    EndAttack(*Player, ECombatResult::Seated);
     Player->bSeated = true;
     Player->PostureReadyMs = NowMs + Rules.PostureChangeMs;
     return ECombatResult::Accepted;
@@ -1198,6 +1368,7 @@ void FCombatEncounter::MoveCombatant(const int32 Id, const FIntPoint PositionCm,
     Combatant->PositionCm = PositionCm;
     if (Combatant->Kind == ECombatantKind::Player)
     {
+        EndAttack(*Combatant, ECombatResult::CasterMoved);
         Combatant->LastActiveMs = NowMs;
         if (Combatant->bSeated)
         {
@@ -1233,6 +1404,7 @@ void FCombatEncounter::RemoveFromZone(const int32 Id, const int64 AtMs)
     {
         CancelWindUp(*Combatant, ECombatResult::CastCancelled);
     }
+    EndAttack(*Combatant, ECombatResult::CastCancelled);
     // Leaving breaks the channel and keeps the orbs; a running unleashing runs out on the server clock.
     if (Combatant->UnleashState == EUnleashState::Channel)
     {
@@ -1270,19 +1442,30 @@ void FCombatEncounter::ResolveCast(FCombatant& Caster, const FCombatAbility& Abi
     }
 
     int32 Damage = Ability.Damage;
-    if (!Ability.Element.IsNone())
+    if (Ability.Element.IsNone())
+    {
+        Damage = ScaleWeaponDamage(Caster, Damage);
+    }
+    else
     {
         Damage = ScaleDamage(Damage, Caster.Armor.SpellDamagePercent);
+        Damage = Caster.UnleashState == EUnleashState::Active ? ScaleDamage(Damage, Rules.Unleash.DamagePercent) : Damage;
     }
-    else if (const FCombatBuffEffect* Buff = FindActiveBuff(Caster))
+    FCombatant& Target = *FindMutable(TargetId);
+    ApplyDamage(Caster, Target, Ability.Id, Damage, Damage);
+    if (Ability.bHandsOver && Caster.bAutoAttack && !Target.IsDefeated())
+    {
+        BeginAttack(Caster, TargetId);
+    }
+}
+
+int32 FCombatEncounter::ScaleWeaponDamage(const FCombatant& Player, int32 Damage) const
+{
+    if (const FCombatBuffEffect* Buff = FindActiveBuff(Player))
     {
         Damage = ScaleDamage(Damage, Buff->WeaponDamagePercent);
     }
-    if (Caster.UnleashState == EUnleashState::Active)
-    {
-        Damage = ScaleDamage(Damage, Rules.Unleash.DamagePercent);
-    }
-    ApplyDamage(Caster, *FindMutable(TargetId), Ability.Id, Damage, Damage);
+    return Player.UnleashState == EUnleashState::Active ? ScaleDamage(Damage, Rules.Unleash.DamagePercent) : Damage;
 }
 
 bool FCombatEncounter::CanChase(const FCombatant& Enemy, const FCombatant* Target) const
@@ -1503,7 +1686,15 @@ void FCombatEncounter::ApplyDamage(
         if (Target.Kind == ECombatantKind::Enemy)
         {
             RecordKill(Target);
+            for (FCombatant& Attacker : Combatants)
+            {
+                if (Attacker.AttackTargetId == Target.Id)
+                {
+                    EndAttack(Attacker, ECombatResult::TargetDefeated);
+                }
+            }
         }
+        EndAttack(Target, ECombatResult::CasterDefeated);
         Target.AggroId.Reset();
         Target.ActiveBuff.Reset();
         Target.HealQueue.Reset();

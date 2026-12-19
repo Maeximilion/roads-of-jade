@@ -32,8 +32,8 @@ public:
     void Pressed(FName Content);
     void ToggleWindow(EWindow Window);
     void ToggleMenu() { bMenuOpen = !bMenuOpen; }
-    // Esc: the menu first, then the top-most window.
-    void CloseTop();
+    // Esc: the menu first, then the top-most window; false when nothing was open.
+    bool CloseTop();
 
     virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1920.0, 1080.0); }
     virtual void Tick(const FGeometry& Geometry, double CurrentTime, float DeltaTime) override;
@@ -42,6 +42,7 @@ public:
     virtual FReply OnMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual FReply OnMouseMove(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual FReply OnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
+    virtual FReply OnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual void OnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 
 private:
@@ -64,8 +65,10 @@ private:
         SizeReset,
         // Value is the EHudArrangement.
         Arrangement,
-        // Value is the row of the own bar's options.
+        // Value is the row of ToggleOption.
         Option,
+        // The targeted enemy in the world, beneath everything else.
+        Target,
     };
 
     struct FHit
