@@ -34,6 +34,8 @@ const FContentText* FindText(const FName Id)
         { TEXT("ErshuGlideStrike"), LOCTEXT("ErshuGlideStrike", "Glide strike"), FText::GetEmpty() },
         { TEXT("RoadBanditCleave"), LOCTEXT("RoadBanditCleave", "Cleave"), FText::GetEmpty() },
         { TEXT("FieldRatLeap"), LOCTEXT("FieldRatLeap", "Leap"), FText::GetEmpty() },
+        { TEXT("FieldRat"), LOCTEXT("FieldRat", "Field rat"), FText::GetEmpty() },
+        { TEXT("RoadBandit"), LOCTEXT("RoadBandit", "Road bandit"), FText::GetEmpty() },
         { TEXT("Ershu"), LOCTEXT("Ershu", "Ershu"), FText::GetEmpty() },
     };
     return Texts.FindByPredicate([Id](const FContentText& Text) { return Text.Id == Id; });

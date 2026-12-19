@@ -131,6 +131,11 @@ void SCombatHud::ToggleWindow(const EWindow Window)
     }
 }
 
+bool SCombatHud::IsAnnounced(const FCombatant& Foe)
+{
+    return Foe.bWindingUp && !Foe.WindUpSkill.IsNone() && Foe.Tier == EEncounterTier::Unique;
+}
+
 bool SCombatHud::CloseTop()
 {
     const bool bAnything = bMenuOpen || !OpenWindows.IsEmpty();
@@ -259,7 +264,7 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
         View.bActive = Self->bCasting && Self->CastAbility == Content;
         // A skill announced on the player outlines every guard that can still be raised.
         const FCombatant* Foe = Target();
-        const bool bSkillAnnounced = Foe && Foe->bWindingUp && !Foe->WindUpSkill.IsNone() && Foe->WindUpTargetId == Self->Id;
+        const bool bSkillAnnounced = Foe && IsAnnounced(*Foe) && Foe->WindUpTargetId == Self->Id;
         const bool bBuffRunning = Self->ActiveBuff.IsSet() && Self->ActiveBuff->EndsMs > Now;
         View.bGuardCue = bSkillAnnounced && Ability->SelfBuff.IncomingDamagePercent < 100 && Ready <= Now && !View.bLowFocus
             && !bBuffRunning;

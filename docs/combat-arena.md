@@ -41,7 +41,7 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 | 1 to 0 | Use the slot of the shown main page |
 | Alt with 1 to 0 | Use the slot of the own bar |
 | F1 to F4, or the arrows beside the slots | Show page 1 to 4 of the main bar |
-| Attack slot (key 1 in the first layout), or left click on the targeted enemy | Attack; with auto attack the server repeats it |
+| Attack slot (key 1 in the first layout), or left click on the targeted enemy | Attack; with auto attack the server repeats it and walks the player up to the target |
 | Tab, or the round button at a full cord | Unleash (sends `Unleash`; the server decides) |
 | K, or the book | Open or close the ability window |
 | Menu button, or the gear at the own bar | HUD settings |
@@ -60,13 +60,14 @@ The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when th
 
 - The player is a level 12 China character with the hengdao, Fire and Ice: `HengdaoCut`, `RisingSlash`, `HengdaoGuard`, `FireBolt`, `FrostGuard`, three kinds of potion, the basic attack and sitting.
 - The camera stays behind the player, a little to the left, and turns with the target. It starts at 6.5 m; the wheel sets 3 to 16 m. These are placeholders for this arena and no rule for the game's camera.
-- The opponent is always the Unique Ershu at level 12, so it has a skill (`ErshuGlideStrike`) and a kill fills the whole cord. The skill is drawn at random, on average on every fourth attack: it can come twice in a row or not at all in a short fight. Five seconds after a kill a fresh one appears; a defeat restarts the fight after five seconds and keeps the orbs.
+- The opponent is the Unique Ershu at level 12, so it has a skill (`ErshuGlideStrike`) and a kill fills the whole cord. The skill is drawn at random, on average on every fourth attack: it can come twice in a row or not at all in a short fight. Five seconds after a kill a fresh one appears; a defeat restarts the fight after five seconds and keeps the orbs.
+- `-RojArenaOpponent=RoadBandit` or `FieldRat` on the start command brings ordinary enemies instead; each draws its tier, mostly Normal. Their attacks show no warning. They are always the box, because a local model stands for the Ershu.
 - The arena selects each new opponent as the target, at any distance. Target keys and selecting another enemy with a click are not part of this placeholder.
-- One `FCombatEncounter` runs in the game mode, which is the authority. The controller sends content IDs through server calls, the game mode decides them and a refused command comes back with its reason. The HUD reads the encounter directly, which only works where the authority runs (here: one local process).
+- One `FCombatEncounter` runs in the game mode, which is the authority. The controller sends content IDs through server calls, the game mode decides them and a refused command comes back with its reason. Steps from the player's keys are reported to the rules; steps the server takes for the player only move the figure. The HUD reads the encounter directly, which only works where the authority runs (here: one local process).
 
 ## Check run
 
-`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then a click on the opponent that starts the basic attack, now and then a cut that hands back to it, a guard against the skill, a full cord for three seconds, the unleashing), runs a few steps to the side, opens both windows, then the menu with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. The player is level 1 there, so that the fight also reaches low health. `-RojArenaHud=<size><A or B>`, for example `-RojArenaHud=150B`, sets size and arrangement for the check. It always plays the same seeded fight, with a basic strike first and then skills in a row; a normal start draws a new one. Add `-RenderOffscreen -ForceRes` to run it without a window at the full resolution. It always shows the first layout and neither reads nor changes the saved settings.
+`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then a click on the opponent that starts the basic attack, now and then a cut that hands back to it, a guard against the skill, a full cord for three seconds, the unleashing), runs a few steps to the side, opens both windows, attacks from afar so that the player walks up by itself, then opens the menu with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. The player is level 1 there, so that the fight also reaches low health. `-RojArenaHud=<size><A or B>`, for example `-RojArenaHud=150B`, sets size and arrangement for the check. It always plays the same seeded fight, with a basic strike first and then skills in a row, and with `-RojArenaOpponent=RoadBandit` a Champion that uses its skill; a normal start draws a new one. Add `-RenderOffscreen -ForceRes` to run it without a window at the full resolution. It always shows the first layout and neither reads nor changes the saved settings.
 
 ## Tests
 
@@ -76,8 +77,8 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | --- | ---: | --- |
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
-| `RoadsOfJade.CombatHud` | 3 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, the auto attack option, who gets the mouse wheel, and the round button in both arrangements |
-| `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
+| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, the auto attack option, who gets the mouse wheel, the round button in both arrangements, and that only a Unique's skill is announced |
+| `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
 

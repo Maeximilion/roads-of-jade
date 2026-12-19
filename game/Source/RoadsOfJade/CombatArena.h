@@ -19,8 +19,9 @@ class UStaticMeshComponent;
 
 namespace RoadsOfJade
 {
-// Adds a fresh opponent and makes it the player's target, however far away the player is; returns its ID.
-int32 SpawnArenaOpponent(FCombatEncounter& Encounter, int32 PlayerId, int64 NowMs);
+// Adds a fresh opponent and makes it the player's target, however far away the player is; returns its ID, 0 for an
+// unknown family.
+int32 SpawnArenaOpponent(FCombatEncounter& Encounter, int32 PlayerId, int64 NowMs, FName Family = TEXT("Ershu"));
 }
 
 // Placeholder test arena for judging the feel and readability of the combat HUD (docs/combat-arena.md). Engine
@@ -42,6 +43,9 @@ public:
     // Steps of the mouse wheel; positive moves the camera closer.
     void Zoom(int32 Steps);
     float GetCameraCm() const { return CameraCm; }
+    // Whether the player's input moved the pawn since the last call. Only such steps count as a move; the steps the
+    // server takes for the player only show here.
+    bool TakeWalked();
 
 private:
     UPROPERTY()
@@ -54,6 +58,7 @@ private:
     TObjectPtr<UCameraComponent> Camera;
 
     float CameraCm;
+    bool bWalked = false;
 };
 
 UCLASS()
@@ -92,6 +97,8 @@ private:
     int32 PlayerId = 0;
     int32 OpponentId = 0;
     bool bAutoAttack = false;
+    // -RojArenaOpponent=<family>, for example RoadBandit.
+    FName OpponentFamily = TEXT("Ershu");
     double NextOpponentAt = -1.0;
     double RestartAt = -1.0;
 

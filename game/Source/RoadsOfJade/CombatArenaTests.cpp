@@ -21,6 +21,9 @@ bool FArenaOpponentTest::RunTest(const FString& Parameters)
     TestNotEqual(TEXT("A replacement is a new enemy"), Second, First);
     TestTrue(TEXT("The cycle does not reach it"), Fight.SelectNextEnemy(Player, 2000) == ECombatResult::NoTarget);
     TestTrue(TEXT("The replacement is the target all the same"), Fight.Find(Player)->TargetId == Second);
+    TestTrue(TEXT("The Ershu is a Unique"), Fight.Find(Second)->Tier == EEncounterTier::Unique);
+    const int32 Bandit = SpawnArenaOpponent(Fight, Player, 3000, TEXT("RoadBandit"));
+    TestTrue(TEXT("Another family is an ordinary enemy"), Bandit > 0 && Fight.Find(Bandit)->Family == FName(TEXT("RoadBandit")) && Fight.Find(Bandit)->Tier != EEncounterTier::Unique);
     return true;
 }
 

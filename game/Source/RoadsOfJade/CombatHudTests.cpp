@@ -264,6 +264,25 @@ bool FHudUnleashMouseTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudWarningTest, "RoadsOfJade.CombatHud.WarningsOfUniquesOnly", TestFlags)
+
+bool FHudWarningTest::RunTest(const FString& Parameters)
+{
+    for (int32 Tier = 0; Tier <= static_cast<int32>(EEncounterTier::PartyGiant); ++Tier)
+    {
+        FCombatant Foe;
+        Foe.Kind = ECombatantKind::Enemy;
+        Foe.Tier = static_cast<EEncounterTier>(Tier);
+        Foe.WindUpSkill = TEXT("RoadBanditCleave");
+        TestFalse(TEXT("Nothing without a wind-up"), SCombatHud::IsAnnounced(Foe));
+        Foe.bWindingUp = true;
+        TestEqual(FString::Printf(TEXT("Skill of tier %d"), Tier), SCombatHud::IsAnnounced(Foe), Foe.Tier == EEncounterTier::Unique);
+        Foe.WindUpSkill = NAME_None;
+        TestFalse(FString::Printf(TEXT("Basic strike of tier %d"), Tier), SCombatHud::IsAnnounced(Foe));
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaWalkTest, "RoadsOfJade.CombatArena.WalksAsTheCameraLooks", TestFlags)
 
 bool FArenaWalkTest::RunTest(const FString& Parameters)
@@ -282,6 +301,16 @@ bool FArenaWalkTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("W walks away from the camera"), Forward.Equals(Camera->GetForwardVector().GetSafeNormal2D(), 0.01));
     const FVector Right = Walk(FVector2D(0.0, 1.0));
     TestTrue(TEXT("D walks to the right of the picture"), Right.Equals(Camera->GetRightVector(), 0.01));
+
+    // Without input the pawn goes where the server has the player, and reports no step of its own.
+    TestTrue(TEXT("The steps are reported once"), Pawn->TakeWalked() && !Pawn->TakeWalked());
+    const ACombatArenaMode* Arena = Rig.Controller->GetArena();
+    const_cast<FCombatEncounter*>(Arena->GetEncounter())->MoveCombatant(Arena->GetPlayerId(), { 300, 100 }, Arena->GetNowMs());
+    for (int32 Frame = 0; Frame < 30; ++Frame)
+    {
+        Walk(FVector2D::ZeroVector);
+    }
+    TestTrue(TEXT("It follows the server"), Pawn->GetActorLocation().Equals(FVector(300.0, 100.0, 0.0), 1.0) && !Pawn->TakeWalked());
     return true;
 }
 }

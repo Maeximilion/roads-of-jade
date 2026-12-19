@@ -39,9 +39,10 @@ AArenaFigures::AArenaFigures()
     Player->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     OpponentRoot = CreateDefaultSubobject<USceneComponent>(TEXT("OpponentRoot"));
     OpponentRoot->SetupAttachment(RootComponent);
-    OpponentRoot->SetVisibility(false, true);
+    OpponentRoot->SetVisibility(false);
     Opponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Opponent"));
     Opponent->SetupAttachment(OpponentRoot);
+    Opponent->SetVisibility(false);
     Opponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Fill = CreateDefaultSubobject<USkyLightComponent>(TEXT("Fill"));
     Fill->SetupAttachment(RootComponent);

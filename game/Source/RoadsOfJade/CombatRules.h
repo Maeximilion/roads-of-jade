@@ -132,8 +132,10 @@ struct FCombatRules
     TArray<FPotion> Potions;
     FUnleashRules Unleash{};
     TArray<FBasicAttack> BasicAttacks{};
-    // How often a running attack looks again whether its target is back in reach.
+    // How often a running attack looks again at a target out of reach, and takes a step towards it.
     int32 AttackRetryMs = 100;
+    // Speed on foot, a prototype value; GetMoveSpeedPercent scales it.
+    int32 WalkCmPerSecond = 500;
 
     const FCombatAbility* FindAbility(FName Id) const;
     const FBasicAttack* FindBasicAttack(FName Weapon) const;
@@ -405,8 +407,11 @@ struct FCombatant
     int32 AttackTargetId = 0;
     int64 NextSwingMs = 0;
     int64 SwingReadyMs = 0;
+    // The earliest next step towards a target out of reach; it counts across a stop and a new start too.
+    int64 StepReadyMs = 0;
 
     // Enemies
+    FName Family;
     int32 AttackDamage = 0;
     int32 AttackRangeCm = 0;
     int32 AttackIntervalMs = 0;
@@ -491,7 +496,7 @@ public:
     ECombatResult StartAbility(int32 CasterId, FName AbilityId, int64 NowMs);
     // Ends a running cast, or else a running attack.
     ECombatResult CancelCast(int32 CasterId, int64 NowMs);
-    // Attacks the selected enemy with the weapon's basic attack, again and again with auto attack, else once.
+    // Attacks the selected enemy with the weapon's basic attack: again and again with auto attack, following it, else once.
     ECombatResult StartAttack(int32 PlayerId, int64 NowMs);
     ECombatResult SetAutoAttack(int32 PlayerId, bool bEnabled, int64 NowMs);
     ECombatResult UsePotion(int32 PlayerId, FName PotionId, int64 NowMs);

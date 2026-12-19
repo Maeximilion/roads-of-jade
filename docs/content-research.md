@@ -105,6 +105,11 @@ Recorded from the owner's answers in chat on 2026-12-19, on the basic attack and
 62. **Auto attack as in Silkroad Online, and the player can switch it off.** One command starts the basic attack on an enemy and the server repeats it. How it behaves when it is off, the values and the fight against other players were not part of the answer.
 63. **The running unleashing is not shown as a buff below the health bar.** The burning cord at the portrait is enough.
 
+Recorded from the owner's answer in chat on 2026-12-20, after auto attack in the test arena:
+
+64. **On auto attack the character follows its target by itself, as in Silkroad Online.** The server moves it; whether the attack resumes by itself after the player's own step stays open.
+65. **Enemy attacks show no warning, as in Silkroad Online, neither light nor heavy ones; Uniques may keep it for their own attack patterns.** This changes decision 52 in the point "announced" (attacks still never miss and keep their wind-up time) and limits the attack signs and outlined guards of decision 55 to the skills of Uniques. The small ring for a basic strike is gone.
+
 ## 0. Summary
 
 Players stay when they collect, show off, play together and have small fixed rituals. For Roads of Jade, content must grow out of the core loop (pack train, escort, robbery, weather, three cities) and must never sell combat power. In this game a merchant pays with real cargo for every advantage a thief buys. Law and age ratings point the same way: since June 2026, newly submitted games with paid random items get PEGI 16 or higher [50][51], and the Digital Fairness Act proposal of 2026-11-11 would mandate odds disclosure, real-money prices and child protection [48][49].
