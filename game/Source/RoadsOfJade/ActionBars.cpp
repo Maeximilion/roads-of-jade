@@ -161,6 +161,11 @@ EActionBarResult FActionBars::Clear(const FActionSlotRef Slot)
     return EActionBarResult::Accepted;
 }
 
+int32 FActionBars::SnapHudPercent(const double Percent)
+{
+    return FMath::RoundToInt32(FMath::Clamp<double>(Percent, MinHudPercent, MaxHudPercent) / HudPercentStep) * HudPercentStep;
+}
+
 FVector2D FActionBars::GetOwnBarSize(const float Scale) const
 {
     const double Slot = OwnSlotPx * Options.SizePercent / 100.0 * Scale;
@@ -176,8 +181,7 @@ FVector2D FActionBars::GetOwnBarPosition(const FVector2D Screen, const float Sca
 {
     const FVector2D Size = GetOwnBarSize(Scale);
     const FVector2D Wanted = Options.Position.X < 0.0 || Options.Position.Y < 0.0
-        // The right edge, a little below the frames, as in the approved draft.
-        ? FVector2D(Screen.X - Size.X - Screen.X * 0.0135, Screen.Y * 0.17)
+        ? FVector2D(Screen.X - Size.X - Screen.X * 0.0125, OwnTopPx * Scale)
         : Options.Position * Screen;
     return FVector2D(FMath::Clamp(Wanted.X, 0.0, FMath::Max(0.0, Screen.X - Size.X)),
         FMath::Clamp(Wanted.Y, 0.0, FMath::Max(0.0, Screen.Y - Size.Y)));
@@ -216,6 +220,7 @@ FString FActionBars::Save() const
     Json->SetNumberField(TEXT("x"), Options.Position.X);
     Json->SetNumberField(TEXT("y"), Options.Position.Y);
     Json->SetNumberField(TEXT("hud"), HudPercent);
+    Json->SetStringField(TEXT("arrangement"), Arrangement == EHudArrangement::Classic ? TEXT("A") : TEXT("B"));
     FString Text;
     FJsonSerializer::Serialize(Json, TJsonWriterFactory<>::Create(&Text));
     return Text;
@@ -265,15 +270,19 @@ FActionBars FActionBars::Load(const FString& Text, const TSet<FName>& Known, boo
     {
         bClean = false;
     }
-    int32 Hud = 0;
-    if (ReadNumber(Json, TEXT("hud"), Hud) && (Hud == 100 || Hud == 125))
+    double Hud = 0.0;
+    if (ReadNumber(Json, TEXT("hud"), Hud) && Hud == SnapHudPercent(Hud))
     {
-        Bars.HudPercent = Hud;
+        Bars.HudPercent = SnapHudPercent(Hud);
     }
     else
     {
         bClean = false;
     }
+    const TSharedPtr<FJsonValue> Arrangement = Json->TryGetField(TEXT("arrangement"));
+    const FString Letter = Arrangement.IsValid() && Arrangement->Type == EJson::String ? Arrangement->AsString() : FString();
+    Bars.Arrangement = Letter == TEXT("B") ? EHudArrangement::Centre : EHudArrangement::Classic;
+    bClean &= Letter == TEXT("A") || Letter == TEXT("B");
     bOutDamaged = !bClean;
     return Bars;
 }

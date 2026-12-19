@@ -122,18 +122,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FActionBarPlacementTest, "RoadsOfJade.ActionBar
 bool FActionBarPlacementTest::RunTest(const FString& Parameters)
 {
     FActionBars Bars;
-    // Two vertical lines of five slots of 56 with gaps of 4 and the grip on top.
-    TestEqual(TEXT("Default size"), Bars.GetOwnBarSize(1.0f), FVector2D(2 * 56 + 3 * 4, 22 + 5 * 56 + 6 * 4));
+    // Two vertical lines of five slots of 42 with gaps of 4 and the grip on top.
+    TestEqual(TEXT("Default size"), Bars.GetOwnBarSize(1.0f), FVector2D(2 * 42 + 3 * 4, 40 + 5 * 42 + 6 * 4));
     const FVector2D Default = Bars.GetOwnBarPosition(FullHd, 1.0f);
     TestTrue(TEXT("Starts at the right edge"), Default.X > FullHd.X - 200.0 && Inside(Bars, FullHd, 1.0f));
+    for (const float Scale : { 0.7f, 1.0f, 1.5f })
+    {
+        TestTrue(TEXT("Fits at every HUD size"), Inside(Bars, FullHd, Scale));
+        TestEqual(TEXT("Starts below the place of the minimap"), Bars.GetOwnBarPosition(FullHd, Scale).Y, 214.0 * Scale, 0.001);
+    }
 
     Bars.Options.bVertical = false;
     Bars.Options.bTwoLines = false;
-    TestEqual(TEXT("One horizontal line"), Bars.GetOwnBarSize(1.0f), FVector2D(22 + 10 * 56 + 11 * 4, 56 + 2 * 4));
+    TestEqual(TEXT("One horizontal line"), Bars.GetOwnBarSize(1.0f), FVector2D(40 + 10 * 42 + 11 * 4, 42 + 2 * 4));
     Bars.Options.SizePercent = 120;
-    TestTrue(TEXT("Larger slots"), Bars.GetOwnBarSize(1.0f).X > 22 + 10 * 56 + 11 * 4);
+    TestTrue(TEXT("Larger slots"), Bars.GetOwnBarSize(1.0f).X > 40 + 10 * 42 + 11 * 4);
     Bars.Options.bFolded = true;
-    TestEqual(TEXT("Folded keeps the grip"), Bars.GetOwnBarSize(1.0f).X, 22.0);
+    TestEqual(TEXT("Folded keeps the grip"), Bars.GetOwnBarSize(1.0f).X, 40.0);
     Bars.Options.bFolded = false;
 
     const FVector2D Corners[] = { { -500.0, -500.0 }, { 5000.0, -20.0 }, { 5000.0, 5000.0 }, { -1.0, 3000.0 } };
@@ -142,12 +147,12 @@ bool FActionBarPlacementTest::RunTest(const FString& Parameters)
         Same(*this, TEXT("Move"), Bars.MoveOwnBar(Corner, FullHd, 1.0f), EActionBarResult::Accepted);
         TestTrue(TEXT("Dragged past an edge stays inside"), Inside(Bars, FullHd, 1.0f));
     }
-    // Moved to the right edge at 80%, then larger slots and the 125% HUD: still inside.
+    // Moved to the right edge at 80%, then larger slots and the largest HUD: still inside.
     Bars.Options.SizePercent = 80;
     Bars.MoveOwnBar(FVector2D(5000.0, 5000.0), FullHd, 1.0f);
     Bars.Options.SizePercent = 120;
     Bars.Options.bTwoLines = true;
-    TestTrue(TEXT("Grown bar stays inside"), Inside(Bars, FullHd, 1.25f));
+    TestTrue(TEXT("Grown bar stays inside"), Inside(Bars, FullHd, 1.5f));
     TestTrue(TEXT("Smaller screen keeps it inside"), Inside(Bars, FVector2D(1280.0, 720.0), 1.0f));
     Same(*this, TEXT("No screen"), Bars.MoveOwnBar(FVector2D::ZeroVector, FVector2D::ZeroVector, 1.0f), EActionBarResult::InvalidSlot);
     return true;
@@ -164,7 +169,8 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     Bars.Assign(OwnSlot(9), Potion);
     Bars.SetPage(3);
     Bars.Options = { false, false, 80, true, true, false, true, FVector2D(0.25, 0.5) };
-    Bars.HudPercent = 125;
+    Bars.HudPercent = 135;
+    Bars.Arrangement = EHudArrangement::Centre;
 
     bool bDamaged = true;
     const FActionBars Loaded = FActionBars::Load(Bars.Save(), Known, bDamaged);
@@ -172,6 +178,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Round trip"), Loaded.Save(), Bars.Save());
     TestEqual(TEXT("Saved page"), Loaded.GetPage(), 3);
     TestEqual(TEXT("Saved slot on the last page"), Loaded.Get(MainSlot(39)), Slash);
+    TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre);
     TestEqual(TEXT("Saved position"), Loaded.Options.Position, FVector2D(0.25, 0.5));
 
     const FString Defaults = FActionBars().Save();
@@ -203,9 +210,32 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Page out of range falls back"), LoadWith(TEXT("\"page\": 3"), TEXT("\"page\": 7")).GetPage(), 0);
     TestEqual(TEXT("Position off screen falls back"),
         LoadWith(TEXT("\"x\": 0.25"), TEXT("\"x\": 5")).Options.Position, FVector2D(-1.0, -1.0));
-    TestEqual(TEXT("Odd HUD size falls back"), LoadWith(TEXT("\"hud\": 125"), TEXT("\"hud\": 300")).HudPercent, 100);
+    for (const TCHAR* Odd : { TEXT("\"hud\": 300"), TEXT("\"hud\": 65"), TEXT("\"hud\": 101"), TEXT("\"hud\": 102.5"), TEXT("\"hud\": \"135\"") })
+    {
+        TestEqual(FString::Printf(TEXT("HUD size falls back: %s"), Odd), LoadWith(TEXT("\"hud\": 135"), Odd).HudPercent, 100);
+        TestTrue(TEXT("Odd HUD size is damage"), bDamaged);
+    }
+    for (const TCHAR* Odd : { TEXT("\"arrangement\": \"C\""), TEXT("\"arrangement\": 1"), TEXT("\"other\": \"B\"") })
+    {
+        const FActionBars Fallback = LoadWith(TEXT("\"arrangement\": \"B\""), Odd);
+        TestTrue(FString::Printf(TEXT("Arrangement falls back: %s"), Odd), bDamaged && Fallback.Arrangement == EHudArrangement::Classic);
+        TestTrue(TEXT("The rest of the save stays"), Fallback.HudPercent == 135 && Fallback.Get(MainSlot(0)) == Cut);
+    }
     TestTrue(TEXT("Wrong type keeps the default"), LoadWith(TEXT("\"vertical\": false"), TEXT("\"vertical\": 3")).Options.bVertical);
     TestTrue(TEXT("Wrong type is damage"), bDamaged);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudSizeTest, "RoadsOfJade.ActionBars.HudSize", TestFlags)
+
+bool FHudSizeTest::RunTest(const FString& Parameters)
+{
+    const TPair<double, int32> Cases[] = { { 100.0, 100 }, { 70.0, 70 }, { 150.0, 150 }, { 102.4, 100 }, { 102.6, 105 },
+        { 69.0, 70 }, { -500.0, 70 }, { 1000.0, 150 } };
+    for (const TPair<double, int32>& Case : Cases)
+    {
+        TestEqual(FString::Printf(TEXT("Size for %.1f"), Case.Key), FActionBars::SnapHudPercent(Case.Key), Case.Value);
+    }
     return true;
 }
 

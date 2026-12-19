@@ -50,6 +50,13 @@ struct FOwnBarOptions
     FVector2D Position{ -1.0, -1.0 };
 };
 
+// Owner decision 58: A, with health, focus and the cord at the portrait, is the default; B puts them above the main bar.
+enum class EHudArrangement : uint8
+{
+    Classic,
+    Centre,
+};
+
 // The action that sits down or stands up, in a slot like an ability.
 extern const FName SitAction;
 
@@ -57,7 +64,7 @@ extern const FName SitAction;
 // an ability; the encounter refuses unknown IDs and everything its rules forbid.
 ECombatResult UseBarContent(FCombatEncounter& Encounter, int32 PlayerId, FName Content, int64 NowMs);
 
-// The player's bars as plain data: four pages of ten main slots, ten own slots and the HUD options. Content is a
+// The player's bars as plain data: four pages of ten main slots, ten own slots and the HUD settings. Content is a
 // stable ID (ability, potion or action); the server decides what using it does.
 class FActionBars
 {
@@ -67,9 +74,15 @@ public:
     static constexpr int32 MainSlots = Pages * SlotsPerPage;
     static constexpr int32 OwnSlots = 10;
     // Pixels at 1920x1080 and 100%.
-    static constexpr int32 OwnSlotPx = 56;
+    static constexpr int32 OwnSlotPx = 42;
     static constexpr int32 OwnGapPx = 4;
-    static constexpr int32 OwnGripPx = 22;
+    static constexpr int32 OwnGripPx = 40;
+    // Where the own bar starts: below the place of the minimap.
+    static constexpr int32 OwnTopPx = 214;
+    // One size for the whole HUD and its windows.
+    static constexpr int32 MinHudPercent = 70;
+    static constexpr int32 MaxHudPercent = 150;
+    static constexpr int32 HudPercentStep = 5;
 
     int32 GetPage() const { return Page; }
     bool SetPage(int32 NewPage);
@@ -91,8 +104,10 @@ public:
     EActionBarResult MoveOwnBar(FVector2D TopLeft, FVector2D Screen, float Scale);
 
     FOwnBarOptions Options;
-    // The second HUD size for larger screens or weaker eyes: 100 or 125.
     int32 HudPercent = 100;
+    EHudArrangement Arrangement = EHudArrangement::Classic;
+    // The nearest size the HUD offers.
+    static int32 SnapHudPercent(double Percent);
 
     FString Save() const;
     // Damaged or missing parts fall back to their defaults and content outside Known is dropped; bOutDamaged
