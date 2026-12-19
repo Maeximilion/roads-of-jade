@@ -353,18 +353,14 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
         PaintVital(Paint, Info + FVector2D(0.0, 53.0 * U), FVector2D(Width, 17.0 * U), FocusBar, Pulse);
     }
 
-    // The line of the unleashing.
-    const bool bReady = Self->UnleashState == EUnleashState::None && ShownOrbs(*Self) >= Rules.Unleash.MaxOrbs;
-    if (bReady || Self->UnleashState != EUnleashState::None)
+    // Only the hint at a full cord; the burning cord alone shows the running unleashing (owner decision 63).
+    if (Self->UnleashState == EUnleashState::None && ShownOrbs(*Self) >= Rules.Unleash.MaxOrbs)
     {
-        const FText Line = bReady ? LOCTEXT("TabUnleash", "Tab: unleash")
-            : Self->UnleashState == EUnleashState::Channel ? LOCTEXT("Channel", "Unleashing ...")
-            : FText::Format(LOCTEXT("Unleashed", "Unleashed: {0} s"), SecondsLeft(Self->UnleashEndsMs, Now));
         const FVector2D Size(122.0 * U, 21.0 * U);
         const FVector2D At = bCentre ? FVector2D((LocalSize.X - Size.X) * 0.5, LocalSize.Y - 106.0 * U) : Info + FVector2D(0.0, 76.0 * U);
         Paint.Box(At, Size, Ink.CopyWithNewOpacity(0.75f));
-        Paint.Frame(At, Size, (bReady ? Jade : CinnabarLight).CopyWithNewOpacity(0.8f), 1.0f * U);
-        Paint.Text(At + Size * 0.5, Line, 12.0f, Paper, Centred, true);
+        Paint.Frame(At, Size, Jade.CopyWithNewOpacity(0.8f), 1.0f * U);
+        Paint.Text(At + Size * 0.5, LOCTEXT("TabUnleash", "Tab: unleash"), 12.0f, Paper, Centred, true);
     }
 }
 

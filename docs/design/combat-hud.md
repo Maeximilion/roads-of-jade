@@ -1,6 +1,6 @@
 # Combat HUD
 
-Status: approved template "for now", 2026-12-19 (owner decisions 53, 54 and 57 to 61 in [content research](../content-research.md)). It replaces the template of 2026-12-15. The combat part of it is built with plain shapes in the [combat test arena](../combat-arena.md), which also lists what still differs; the rest of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) and later packages follow. The owner approved the fourth interactive 2D draft, which stays in the private design repository because it contains private images. Its portrait, figure, icons and flames are drawings in code and no target for the art; a painted concept image is outstanding. Sizes are pixels at 1920x1080 and a HUD size of 100%.
+Status: approved template "for now", 2026-12-19 (owner decisions 53, 54, 57 to 61 and 63 in [content research](../content-research.md)). It replaces the template of 2026-12-15. The combat part of it is built with plain shapes in the [combat test arena](../combat-arena.md), which also lists what still differs; the rest of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) and later packages follow. The owner approved the fourth interactive 2D draft, which stays in the private design repository because it contains private images. Its portrait, figure, icons and flames are drawings in code and no target for the art; a painted concept image is outstanding. Sizes are pixels at 1920x1080 and a HUD size of 100%.
 
 The HUD shows what the server decides. It sends IDs (slot content, target, `Unleash`) and the auto attack option and shows the result; it never predicts damage, orbs or cooldowns that the server has not confirmed. Events and rules: [combat signals](../combat-signals.md), [PvE encounters](../pve-encounters.md).
 
@@ -18,7 +18,7 @@ Arrangement A, "classic", is the default (decision 58).
 
 | Part | Place | Content |
 | --- | --- | --- |
-| Own frame | Top left, about 350 wide | Round portrait with the level; the cord of five beads in an arc along its left edge; name; health and focus as two thin bars with "current / maximum"; below them the line of the unleashing |
+| Own frame | Top left, about 350 wide | Round portrait with the level; the cord of five beads in an arc along its left edge; name; health and focus as two thin bars with "current / maximum"; below them the hint for Tab at a full cord |
 | Target | Top centre | Name above a thin wide health bar, tier and level beside it, a mark for special enemies; below it the announced attack with its name and the time left |
 | Minimap | Top right | Round, region name above, coordinates below ([#141](https://github.com/Maeximilion/roads-of-jade/issues/141) has its own draft) |
 | Main bar | Bottom centre, flush with the edge | Experience as ten segments with its percent; level and skill points; ten slots of about 50, keys 1 to 0; the page F1 to F4 with arrows; buttons for character (C), inventory (I), abilities (K), the shop and the menu |
@@ -51,7 +51,7 @@ Five jade beads on a red silk cord are the bar of the unleashing. They fill from
 - `OrbGained`: an orb flies from the enemy to the next empty bead. A Unique sends all five, one after the other.
 - **Full:** every bead holds a small ember, and a round button appears at the top of the cord. A click on it or Tab starts the unleashing.
 - `UnleashChannel`: the channel shows as the player's own cast.
-- `Unleashed`: every bead burns with its own flame, and the ring of the portrait lights up over 3 s. A short flash and a faint tint at the edge of the screen mark the start. **No text appears in the middle of the screen** (decision 60); the line at the frame counts the seconds.
+- `Unleashed`: every bead burns with its own flame, and the ring of the portrait lights up over 3 s. A short flash and a faint tint at the edge of the screen mark the start. **No text appears in the middle of the screen** (decision 60) and no line or buff at the frame (decision 63); only the cord shows the time left.
 - **The cord is the clock.** Each bead stands for a fifth of the duration; the top-most bead that still burns goes out over 1 s, so the cord burns down from top to bottom.
 - Flames are jade; light for the Yang path and violet for the Yin path later (decision 48).
 
