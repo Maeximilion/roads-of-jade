@@ -3,32 +3,37 @@
 #include "CoreMinimal.h"
 #include "ActionBars.h"
 #include "CombatRules.h"
+#include "HudMotion.h"
 #include "Widgets/SLeafWidget.h"
 
 class ACombatArenaController;
 struct FCombatHudPainter;
 
-namespace CombatHudText
-{
-FText EmptySlot();
-// The reason of a refused command in words, with the seconds left where a lock blocks it.
-FText Refusal(RoadsOfJade::ECombatResult Reason, FName Content, const RoadsOfJade::FCombatant* Player, int64 NowMs);
-}
-
 // The combat HUD of docs/design/combat-hud.md in one painted Slate widget. It reads the server's encounter and sends
-// IDs through the controller; it predicts nothing the server has not decided. Placeholder art: boxes, lines and text.
+// IDs through the controller; it predicts nothing the server has not decided. Placeholder art: shapes, lines and text.
 class SCombatHud : public SLeafWidget
 {
 public:
+    enum class EWindow : uint8
+    {
+        Abilities,
+        Settings,
+        Count,
+    };
+
     SLATE_BEGIN_ARGS(SCombatHud) {}
         SLATE_ARGUMENT(ACombatArenaController*, Controller)
     SLATE_END_ARGS()
 
     void Construct(const FArguments& Args);
-    void Notice(const FText& Text, FName ShakeContent);
+    void Notice(const FText& Text, FName RefusedContent);
     void Refused(FName Content, RoadsOfJade::ECombatResult Reason);
-    void ToggleAbilityWindow() { bWindowOpen = !bWindowOpen; }
-    void ToggleOptions() { bOptionsOpen = !bOptionsOpen; }
+    // The slot sinks for a moment under a key or a click.
+    void Pressed(FName Content);
+    void ToggleWindow(EWindow Window);
+    void ToggleMenu() { bMenuOpen = !bMenuOpen; }
+    // Esc: the menu first, then the top-most window.
+    void CloseTop();
 
     virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1920.0, 1080.0); }
     virtual void Tick(const FGeometry& Geometry, double CurrentTime, float DeltaTime) override;
@@ -43,12 +48,24 @@ private:
     enum class EHit : uint8
     {
         Slot,
+        // Value is the step, -1 or 1.
         Page,
+        Unleash,
         Grip,
         Fold,
-        Gear,
-        Option,
+        // Value is the window.
+        ToggleWindow,
+        Menu,
+        WindowBody,
+        WindowTitle,
+        WindowClose,
         WindowItem,
+        SizeTrack,
+        SizeReset,
+        // Value is the EHudArrangement.
+        Arrangement,
+        // Value is the row of the own bar's options.
+        Option,
     };
 
     struct FHit
@@ -69,6 +86,8 @@ private:
         float Jitter;
     };
 
+    static constexpr int64 FlightMs = 750;
+
     struct FOrbFlight
     {
         FVector From;
@@ -76,10 +95,20 @@ private:
         int64 StartMs;
     };
 
+    enum class EDrag : uint8
+    {
+        None,
+        Slot,
+        OwnBar,
+        Window,
+        HudSize,
+    };
+
     struct FDrag
     {
+        EDrag Kind = EDrag::None;
+        // A slot drag starts after six pixels; before that it is a click.
         bool bActive = false;
-        bool bMoveBar = false;
         bool bFromSlot = false;
         bool bRefused = false;
         RoadsOfJade::FActionSlotRef Source;
@@ -87,6 +116,10 @@ private:
         FVector2D Start = FVector2D::ZeroVector;
         FVector2D Grab = FVector2D::ZeroVector;
         FVector2D Now = FVector2D::ZeroVector;
+        int32 Window = 0;
+        // The size applies on release; a track that grows under the mouse could not be aimed at.
+        FBox2D Track = FBox2D(ForceInit);
+        int32 HudPercent = 100;
     };
 
     struct FSlotView
@@ -100,7 +133,10 @@ private:
         int32 Count = INDEX_NONE;
     };
 
+    // Pixels of the template per local unit, with and without the player's HUD size.
     float Unit() const;
+    float WorldUnit() const;
+    bool IsCentred() const;
     int64 NowMs() const;
     const RoadsOfJade::FCombatEncounter* Encounter() const;
     const RoadsOfJade::FCombatant* Player() const;
@@ -110,22 +146,51 @@ private:
     const FHit* HitAt(FVector2D Local) const;
     void Save() const;
     void ToggleOption(int32 Option);
+    void Click(const FHit& Hit);
+    void DragTo(FVector2D Local);
+    static int32 GetDisplayFocus(const RoadsOfJade::FCombatant& Self, int64 Now);
+
+    FVector2D PortraitCentre() const;
+    FVector2D BeadCentre(int32 Bead) const;
+    FVector2D UnleashButtonCentre() const;
+    // How far the announced attack has come, 0 to 1.
+    float WindUpShare(const RoadsOfJade::FCombatant& Foe) const;
+    // Orbs that have arrived at the cord.
+    int32 ShownOrbs(const RoadsOfJade::FCombatant& Self) const;
 
     void PaintSlot(FCombatHudPainter& Paint, FVector2D Position, float Size, FName Content, const FText& Key,
         bool bTransparent) const;
-    void PaintFrames(FCombatHudPainter& Paint) const;
+    void PaintScreenEdge(FCombatHudPainter& Paint) const;
+    void PaintOwnFrame(FCombatHudPainter& Paint) const;
+    void PaintCord(FCombatHudPainter& Paint) const;
+    void PaintTarget(FCombatHudPainter& Paint) const;
     void PaintWorld(FCombatHudPainter& Paint) const;
+    void PaintAttackSign(FCombatHudPainter& Paint, const RoadsOfJade::FCombatant& Foe, FVector2D Head) const;
     void PaintMainBar(FCombatHudPainter& Paint) const;
+    void PaintAboveMainBar(FCombatHudPainter& Paint) const;
     void PaintOwnBar(FCombatHudPainter& Paint) const;
-    void PaintWindows(FCombatHudPainter& Paint) const;
+    void PaintMenu(FCombatHudPainter& Paint) const;
+    // Draws the frame of a window and returns the top left corner of its content.
+    FVector2D PaintWindowFrame(FCombatHudPainter& Paint, EWindow Window, const FText& Title, FVector2D SizePx, FVector2D Default) const;
+    void PaintAbilities(FCombatHudPainter& Paint) const;
+    void PaintSettings(FCombatHudPainter& Paint) const;
+    void PaintOrbFlights(FCombatHudPainter& Paint) const;
+    void PaintDrag(FCombatHudPainter& Paint) const;
 
     TWeakObjectPtr<ACombatArenaController> Controller;
-    bool bWindowOpen = false;
-    bool bOptionsOpen = false;
+    // The system setting for reduced motion: no flash and no pulsing.
+    bool bReducedMotion = false;
+    bool bMenuOpen = false;
+    // Open windows, the top-most last.
+    TArray<EWindow> OpenWindows;
+    // Unset until the player moves the window by its title.
+    TOptional<FVector2D> WindowPositions[static_cast<int32>(EWindow::Count)];
     FText NoticeText;
     int64 NoticeUntilMs = 0;
-    FName ShakeContent;
-    int64 ShakeStartMs = 0;
+    FName RefusedContent;
+    int64 RefusedMs = 0;
+    FName PressedContent;
+    int64 PressedMs = 0;
     int32 EventCursor = 0;
     // Orbs already shown or on their way, so a new count sends only the missing ones.
     int32 OrbsSeen = 0;
@@ -133,8 +198,10 @@ private:
     TMap<int32, int64> WindUpStartMs;
     TArray<FFloatingNumber> Numbers;
     TArray<FOrbFlight> Flights;
+    RoadsOfJade::FSlidingBar Health;
+    RoadsOfJade::FSlidingBar Focus;
+    RoadsOfJade::FSlidingBar TargetHealth;
     FDrag Drag;
-    bool bPressed = false;
     FVector2D LocalSize = FVector2D(1920.0, 1080.0);
     float ViewScale = 1.0f;
     mutable TArray<FHit> Hits;

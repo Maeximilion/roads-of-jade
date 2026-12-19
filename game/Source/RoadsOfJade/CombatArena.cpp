@@ -2,6 +2,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "CombatHud.h"
+#include "CombatHudText.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -43,16 +44,17 @@ const FIntPoint OpponentSpawnCm(900, 0);
 
 const TCHAR* const ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 
-FString BarsFile()
+bool IsCheckRun()
 {
-    return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("CombatArena"), TEXT("ActionBars.json"));
+    return FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaCheck=")) != nullptr;
 }
 
 FCharacterProfile ArenaCharacter()
 {
     FCharacterProfile Character = FCharacterProfile::Create(China).GetValue();
     verify(Character.TryEquipWeapon(Hengdao));
-    Character.Progress.Level = ArenaLevel;
+    // The check fights at level 1, so its screenshots also reach low health.
+    Character.Progress.Level = IsCheckRun() ? 1 : ArenaLevel;
     verify(Character.TrySetChinaMasteries({ { Hengdao, 1 } }, { { FName(TEXT("Fire")), 1 }, { FName(TEXT("Ice")), 1 } }));
     return Character;
 }
@@ -170,9 +172,8 @@ void ACombatArenaMode::StartPlay()
 void ACombatArenaMode::StartFight(const int32 Orbs)
 {
     // Each fight draws its own skills; only the scripted check repeats the same one.
-    const bool bCheck = FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaCheck=")) != nullptr;
     Encounter = MakeUnique<FCombatEncounter>(GetBaseCombatRules(), GetChinaEncounterContent(),
-        bCheck ? CheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
+        IsCheckRun() ? CheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
     Encounter->AdvanceTo(GetNowMs());
     PlayerId = Encounter->AddPlayer(ArenaCharacter(), FIntPoint::ZeroValue);
     Encounter->SetOrbs(PlayerId, Orbs);
@@ -278,6 +279,7 @@ TArray<FName> ACombatArenaMode::GetWindowContent() const
 }
 
 ACombatArenaController::ACombatArenaController()
+    : BarsFile(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("CombatArena"), TEXT("ActionBars.json")))
 {
     bShowMouseCursor = true;
 }
@@ -299,10 +301,10 @@ void ACombatArenaController::BeginPlay()
     const TSet<FName> Known(Window);
     FString Text;
     bool bDamaged = false;
-    if (FFileHelper::LoadFileToString(Text, *BarsFile()))
+    if (FFileHelper::LoadFileToString(Text, *BarsFile))
     {
         Bars = FActionBars::Load(Text, Known, bDamaged);
-        UE_CLOG(bDamaged, LogCombatArena, Warning, TEXT("Damaged parts of %s were reset"), *BarsFile());
+        UE_CLOG(bDamaged, LogCombatArena, Warning, TEXT("Damaged parts of %s were reset"), *BarsFile);
     }
     else
     {
@@ -329,7 +331,13 @@ void ACombatArenaController::BeginPlay()
     {
         Viewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
     }
-    FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder);
+    if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder))
+    {
+        FString Settings;
+        FParse::Value(FCommandLine::Get(), TEXT("RojArenaHud="), Settings);
+        Bars.HudPercent = Settings.IsEmpty() ? 100 : FActionBars::SnapHudPercent(FCString::Atoi(*Settings));
+        Bars.Arrangement = Settings.EndsWith(TEXT("B")) ? EHudArrangement::Centre : EHudArrangement::Classic;
+    }
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -351,7 +359,7 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
 
 void ACombatArenaController::SaveBars() const
 {
-    FFileHelper::SaveStringToFile(Bars.Save(), *BarsFile());
+    FFileHelper::SaveStringToFile(Bars.Save(), *BarsFile);
 }
 
 void ACombatArenaController::SetupInputComponent()
@@ -366,7 +374,8 @@ void ACombatArenaController::SetupInputComponent()
     {
         InputComponent->BindKey(Key, IE_Pressed, this, &ACombatArenaController::OnPage);
     }
-    InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ACombatArenaController::OnUnleash);
+    InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &ACombatArenaController::Unleash);
+    InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACombatArenaController::OnEscape);
     InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ACombatArenaController::OnAbilityWindow);
 }
 
@@ -404,7 +413,11 @@ void ACombatArenaController::RunCheckStep()
     }
     else if (Self->Orbs >= GetBaseCombatRules().Unleash.MaxOrbs && Self->UnleashState == EUnleashState::None)
     {
-        ServerUnleash();
+        // Three seconds later, so the full cord and its button are in the pictures too.
+        if (++CheckFullSteps == 6)
+        {
+            ServerUnleash();
+        }
     }
     else if (Foe && !Foe->IsDefeated())
     {
@@ -412,15 +425,17 @@ void ACombatArenaController::RunCheckStep()
         const bool bNear = (Foe->PositionCm - Self->PositionCm).Size() < 280.0f;
         ServerUse(bNear ? FName(TEXT("HengdaoCut")) : FName(TEXT("FireBolt")));
     }
-    // Late in the check the windows open and the larger HUD with a horizontal own bar and page F2 shows; not saved.
-    if (++CheckSteps == 40 && Hud.IsValid())
+    // Late in the check both windows open, then the menu with a horizontal own bar and page F2; not saved.
+    if (++CheckSteps == 46 && Hud.IsValid())
     {
-        Hud->ToggleAbilityWindow();
-        Hud->ToggleOptions();
+        Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
+        Hud->ToggleWindow(SCombatHud::EWindow::Settings);
     }
-    if (CheckSteps == 50)
+    if (CheckSteps == 54 && Hud.IsValid())
     {
-        Bars.HudPercent = 125;
+        Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
+        Hud->ToggleWindow(SCombatHud::EWindow::Settings);
+        Hud->ToggleMenu();
         Bars.Options.bVertical = false;
         Bars.SetPage(1);
     }
@@ -458,7 +473,7 @@ void ACombatArenaController::OnPage(const FKey Key)
     SaveBars();
 }
 
-void ACombatArenaController::OnUnleash()
+void ACombatArenaController::Unleash()
 {
     ServerUnleash();
 }
@@ -467,7 +482,15 @@ void ACombatArenaController::OnAbilityWindow()
 {
     if (Hud.IsValid())
     {
-        Hud->ToggleAbilityWindow();
+        Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
+    }
+}
+
+void ACombatArenaController::OnEscape()
+{
+    if (Hud.IsValid())
+    {
+        Hud->CloseTop();
     }
 }
 
@@ -481,6 +504,10 @@ void ACombatArenaController::UseSlot(const FActionSlotRef Slot)
             Hud->Notice(CombatHudText::EmptySlot(), NAME_None);
         }
         return;
+    }
+    if (Hud.IsValid())
+    {
+        Hud->Pressed(Content);
     }
     ServerUse(Content);
 }

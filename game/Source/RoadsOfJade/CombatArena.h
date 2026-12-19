@@ -101,8 +101,12 @@ public:
     // A key or a click on a slot.
     void UseSlot(RoadsOfJade::FActionSlotRef Slot);
     void SaveBars() const;
+    // Tab or the round button at the cord.
+    void Unleash();
 
     RoadsOfJade::FActionBars Bars;
+    // Where the bars and HUD settings are kept on this computer.
+    FString BarsFile;
 
 private:
     UFUNCTION(Server, Reliable)
@@ -116,9 +120,10 @@ private:
 
     void OnDigit(FKey Key);
     void OnPage(FKey Key);
-    void OnUnleash();
     void OnAbilityWindow();
+    void OnEscape();
     // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
+    // -RojArenaHud=<size><A or B>, for example 150B, shows it with these settings without saving them.
     void RunCheckStep();
 
     TSharedPtr<SCombatHud> Hud;
@@ -126,4 +131,5 @@ private:
     double NextCheckStep = 0.0;
     int32 CheckSteps = 0;
     int32 CheckShots = 0;
+    int32 CheckFullSteps = 0;
 };

@@ -1,0 +1,245 @@
+#include "CombatHud.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "CombatArena.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Input/Events.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
+#include "Rendering/DrawElements.h"
+#include "Widgets/SWindow.h"
+
+namespace RoadsOfJade::CombatHudTests
+{
+namespace
+{
+const FName Guard(TEXT("HengdaoGuard"));
+const FName Cut(TEXT("HengdaoCut"));
+const FName Potion(TEXT("HealthPotion1"));
+
+// The arena in a world of its own and the HUD as the mouse sees it, at 1920x1080. Every press paints first, because
+// the widget answers to what it last drew.
+struct FHudRig
+{
+    FHudRig()
+    {
+        Game = NewObject<UGameInstance>(GEngine);
+        Game->AddToRoot();
+        Game->InitializeStandalone();
+        World = Game->GetWorld();
+        const FURL Url(nullptr, TEXT("/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode"), TRAVEL_Absolute);
+        World->SetGameMode(Url);
+        World->InitializeActorsForPlay(Url);
+        World->BeginPlay();
+        Controller = World->SpawnActor<ACombatArenaController>();
+        Controller->BarsFile = FPaths::Combine(FPaths::ProjectIntermediateDir(), TEXT("CombatHudTest.json"));
+        Window = SNew(SWindow);
+        Hud = SNew(SCombatHud).Controller(Controller);
+        Paint();
+    }
+
+    ~FHudRig()
+    {
+        Hud.Reset();
+        World->EndPlay(EEndPlayReason::Quit);
+        GEngine->DestroyWorldContext(World);
+        World->DestroyWorld(false);
+        Game->RemoveFromRoot();
+    }
+
+    void Paint()
+    {
+        Hud->Tick(Geometry, 0.0, 0.016f);
+        FSlateWindowElementList Elements(Window);
+        Hud->OnPaint(FPaintArgs(nullptr, Window->GetHittestGrid(), FVector2D::ZeroVector, 0.0, 0.016f), Geometry,
+            FSlateRect(0.0f, 0.0f, 1920.0f, 1080.0f), Elements, 0, FWidgetStyle(), true);
+    }
+
+    FPointerEvent At(const FVector2D Point) const
+    {
+        return FPointerEvent(0, Point, Point, TSet<FKey>{ EKeys::LeftMouseButton }, EKeys::LeftMouseButton, 0.0f, FModifierKeysState());
+    }
+
+    bool Press(const FVector2D Point)
+    {
+        Paint();
+        return Hud->OnMouseButtonDown(Geometry, At(Point)).IsEventHandled();
+    }
+
+    void Move(const FVector2D Point)
+    {
+        Hud->OnMouseMove(Geometry, At(Point));
+        Paint();
+    }
+
+    void Click(const FVector2D Point)
+    {
+        Press(Point);
+        Hud->OnMouseButtonUp(Geometry, At(Point));
+        Paint();
+    }
+
+    void Drag(const FVector2D From, const FVector2D To)
+    {
+        Press(From);
+        Move(FMath::Lerp(From, To, 0.5));
+        Move(To);
+        Hud->OnMouseButtonUp(Geometry, At(To));
+        Paint();
+    }
+
+    // Places of the template at 100%.
+    static FVector2D MainSlot(const int32 Key) { return FVector2D(960.0 - 270.0 + Key * 54.5 + 25.0, 1080.0 - 33.0); }
+    FVector2D OwnBar() const { return Controller->Bars.GetOwnBarPosition(FVector2D(1920.0, 1080.0), 1.0f); }
+    FVector2D OwnSlot(const int32 Key) const { return OwnBar() + FVector2D(4.0 + 46.0 * (Key / 5) + 21.0, 44.0 + 46.0 * (Key % 5) + 21.0); }
+    FVector2D Gear() const { return OwnBar() + FVector2D(48.0 + 9.5, 10.0); }
+    // Content of the settings window, which opens to the left of the own bar.
+    FVector2D Settings(const double X, const double Y) const { return OwnBar() + FVector2D(-378.0 + 15.0 + X, 46.0 + Y); }
+
+    const FCombatant& Player() const
+    {
+        const ACombatArenaMode* Arena = Controller->GetArena();
+        return *Arena->GetEncounter()->Find(Arena->GetPlayerId());
+    }
+
+    UGameInstance* Game = nullptr;
+    UWorld* World = nullptr;
+    ACombatArenaController* Controller = nullptr;
+    TSharedPtr<SWindow> Window;
+    TSharedPtr<SCombatHud> Hud;
+    const FGeometry Geometry = FGeometry::MakeRoot(FVector2f(1920.0f, 1080.0f), FSlateLayoutTransform());
+};
+}
+
+constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudSlotMouseTest, "RoadsOfJade.CombatHud.SlotsByMouse", TestFlags)
+
+bool FHudSlotMouseTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    FActionBars& Bars = Rig.Controller->Bars;
+    const FActionSlotRef First{ EActionBar::Main, 0 };
+    const FActionSlotRef Third{ EActionBar::Main, 2 };
+    const FActionSlotRef Own{ EActionBar::Own, 6 };
+    Bars.Assign(First, Guard);
+
+    Rig.Click(Rig.MainSlot(0));
+    TestTrue(TEXT("A click uses the slot"), Rig.Player().ActiveBuff.IsSet() && Rig.Player().ActiveBuff->AbilityId == Guard);
+    TestEqual(TEXT("A click moves nothing"), Bars.Get(First), Guard);
+
+    Rig.Drag(Rig.MainSlot(0), Rig.OwnSlot(6));
+    TestTrue(TEXT("A drag moves between the bars"), Bars.Get(First).IsNone() && Bars.Get(Own) == Guard);
+    Bars.Assign(First, Cut);
+    Rig.Drag(Rig.OwnSlot(6), Rig.MainSlot(0));
+    TestTrue(TEXT("A used slot swaps"), Bars.Get(First) == Guard && Bars.Get(Own) == Cut);
+
+    Bars.Options.bLockSlots = true;
+    Rig.Drag(Rig.MainSlot(0), Rig.MainSlot(2));
+    TestTrue(TEXT("Locked slots refuse the drag"), Bars.Get(First) == Guard && Bars.Get(Third).IsNone());
+    Bars.Options.bLockSlots = false;
+
+    Rig.Press(Rig.MainSlot(0));
+    Rig.Move(Rig.MainSlot(2));
+    Rig.Hud->OnMouseCaptureLost(FCaptureLostEvent(0, 0));
+    Rig.Hud->OnMouseButtonUp(Rig.Geometry, Rig.At(Rig.MainSlot(2)));
+    TestTrue(TEXT("A drag that lost the mouse changes nothing"), Bars.Get(First) == Guard && Bars.Get(Third).IsNone());
+
+    Rig.Drag(Rig.MainSlot(0), FVector2D(960.0, 500.0));
+    TestTrue(TEXT("Beside the bars the slot empties"), Bars.Get(First).IsNone());
+
+    // The first entry of the ability window is an ability; its slot starts at the window's content.
+    Rig.Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
+    const FName Offered = Rig.Controller->GetArena()->GetWindowContent()[0];
+    Rig.Drag(FVector2D(30.0 + 15.0 + 20.0, 202.0 + 46.0 + 20.0), Rig.MainSlot(2));
+    TestEqual(TEXT("A drag from the ability window fills the slot"), Bars.Get(Third), Offered);
+
+    // The page arrows wrap around; the world between the parts of the HUD stays free.
+    Rig.Click(FVector2D(960.0 + 293.0, 1080.0 - 33.0 - 18.0));
+    TestEqual(TEXT("Up from F1 is F4"), Bars.GetPage(), 3);
+    Rig.Click(FVector2D(960.0 + 293.0, 1080.0 - 33.0 + 18.0));
+    TestEqual(TEXT("Down from F4 is F1"), Bars.GetPage(), 0);
+    TestFalse(TEXT("A click into the world is not the HUD's"), Rig.Press(FVector2D(960.0, 500.0)));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudSettingsMouseTest, "RoadsOfJade.CombatHud.SettingsByMouse", TestFlags)
+
+bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    FActionBars& Bars = Rig.Controller->Bars;
+
+    // The menu leads to the same window as the gear.
+    Rig.Click(FVector2D(960.0 + 334.0, 1080.0 - 58.0 + 39.0));
+    Rig.Click(FVector2D(960.0 + 320.0 + 40.0, 1080.0 - 92.0 - 62.0 + 17.0));
+    Rig.Click(Rig.Settings(260.0, 88.0));
+    TestTrue(TEXT("Menu, settings, arrangement B"), Bars.Arrangement == EHudArrangement::Centre);
+    Rig.Click(Rig.Settings(80.0, 88.0));
+    TestTrue(TEXT("Back to arrangement A"), Bars.Arrangement == EHudArrangement::Classic);
+    Rig.Click(Rig.Gear());
+    Rig.Click(Rig.Settings(260.0, 88.0));
+    TestTrue(TEXT("The gear closed the window"), Bars.Arrangement == EHudArrangement::Classic);
+    Rig.Click(Rig.Gear());
+
+    Rig.Press(Rig.Settings(8.0 + 67.5, 33.0));
+    Rig.Move(Rig.Settings(8.0 + 180.0, 33.0));
+    TestEqual(TEXT("The size waits for the release"), Bars.HudPercent, 100);
+    Rig.Hud->OnMouseButtonUp(Rig.Geometry, Rig.At(Rig.Settings(8.0 + 130.0, 33.0)));
+    TestEqual(TEXT("The slider snaps to steps of 5"), Bars.HudPercent, 130);
+    Bars.HudPercent = 100;
+    Rig.Press(Rig.Settings(8.0 + 67.5, 33.0));
+    Rig.Hud->OnMouseButtonUp(Rig.Geometry, Rig.At(FVector2D(0.0, 0.0)));
+    TestEqual(TEXT("Beyond the track is the smallest size"), Bars.HudPercent, 70);
+
+    // At 70% the window is smaller; its reset button is found with the same numbers scaled.
+    const FVector2D Small = Bars.GetOwnBarPosition(FVector2D(1920.0, 1080.0), 0.7f);
+    Rig.Click(Small + FVector2D(-378.0 + 15.0 + 290.0, 46.0 + 33.0) * 0.7);
+    TestEqual(TEXT("Reset returns to 100%"), Bars.HudPercent, 100);
+
+    Rig.Click(Rig.Settings(340.0 - 30.0, 132.0 + 35.0));
+    TestTrue(TEXT("An option of the own bar"), Bars.Options.bLockSlots);
+    const FVector2D Before = Rig.OwnBar();
+    Rig.Click(Rig.Settings(166.0 - 30.0, 132.0 + 60.0));
+    Rig.Drag(Before + FVector2D(48.0, 30.0), FVector2D(800.0, 500.0));
+    TestTrue(TEXT("A locked bar stays"), Bars.Options.bLockBar && Rig.OwnBar() == Before);
+    Bars.Options.bLockBar = false;
+    Rig.Drag(Before + FVector2D(48.0, 30.0), FVector2D(800.0, 500.0));
+    TestTrue(TEXT("The grip drags the bar"), Rig.OwnBar().Equals(FVector2D(752.0, 470.0), 0.5));
+
+    // Over the window nothing beneath it reacts, and Esc closes the top-most window first.
+    Bars.Options = FOwnBarOptions();
+    Bars.Assign({ EActionBar::Main, 0 }, Guard);
+    const FVector2D Title = Rig.Settings(60.0, -30.0);
+    Rig.Drag(Title, Title + FVector2D(-900.0, 900.0));
+    TestTrue(TEXT("A moved window stays clear of the main bar"), Rig.Press(FVector2D(700.0, 1080.0 - 92.0 - 4.0)));
+    Rig.Hud->CloseTop();
+    Rig.Click(Rig.Settings(260.0, 88.0));
+    TestTrue(TEXT("Esc closed the window"), Bars.Arrangement == EHudArrangement::Classic);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudUnleashMouseTest, "RoadsOfJade.CombatHud.UnleashByMouse", TestFlags)
+
+bool FHudUnleashMouseTest::RunTest(const FString& Parameters)
+{
+    for (const EHudArrangement Arrangement : { EHudArrangement::Classic, EHudArrangement::Centre })
+    {
+        FHudRig Rig;
+        Rig.Controller->Bars.Arrangement = Arrangement;
+        const FVector2D Button = Arrangement == EHudArrangement::Classic ? FVector2D(107.5, 23.0) : FVector2D(960.0, 920.0);
+        Rig.Click(Button);
+        TestTrue(TEXT("There is no button without a full cord"), Rig.Player().UnleashState == EUnleashState::None);
+        const ACombatArenaMode* Arena = Rig.Controller->GetArena();
+        const_cast<FCombatEncounter*>(Arena->GetEncounter())->SetOrbs(Arena->GetPlayerId(), GetBaseCombatRules().Unleash.MaxOrbs);
+        Rig.Click(Button);
+        TestTrue(TEXT("The round button starts the unleashing"), Rig.Player().UnleashState == EUnleashState::Channel);
+    }
+    return true;
+}
+}
+
+#endif
