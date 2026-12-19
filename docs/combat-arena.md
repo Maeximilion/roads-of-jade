@@ -12,6 +12,28 @@ Build the editor once as in [target combat](target-combat.md#reproduce-the-check
 
 Close the window to end. Slot content, page, the own bar's position and options and the size and arrangement of the HUD are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
 
+## Local stand-ins (optional)
+
+The arena can show models of your own computer instead of the cylinder and the box. They are show only: positions, ranges, the target ring and every rule stay the same, and nothing of them belongs in this repository. Without the switch, or when the asset is missing, the arena looks as described above; a missing asset is named in the log.
+
+1. Keep the models in a content-only plugin outside every clone: a folder with a `.uplugin` file that has `"CanContainContent": true`, and its `Content` folder. If it holds animation clips, the file also lists the engine plugin `AnimationData` under `Plugins`.
+2. Create a data asset of the class `ArenaStandIns` in it:
+
+| Field | Content |
+| --- | --- |
+| `PlayerMesh` | A skeletal mesh |
+| `PlayerMoves` | A blend space over the ground speed in cm/s: standing, walking, running. The arena walks at 500 and doubles that while unleashed. |
+| `OpponentMesh` | A static mesh |
+| `PlayerPlacement`, `OpponentPlacement` | Offset, turn and scale that put the model on the ground at the origin, facing +X |
+
+3. Add both switches to the start command above:
+
+```powershell
+'-PLUGIN=<folder>/ArenaStandIns.uplugin' '-RojArenaStandIns=/ArenaStandIns/StandIns.StandIns'
+```
+
+The player turns to where it runs and at rest to the opponent; the opponent faces the player and slides to each step the rules make. With stand-ins the arena adds a soft light from all sides and a lower exposure. One model is enough; the other side keeps its primitive. Attacks, hits and a defeat have no animation. The size of a model is a placeholder: it changes no range and decides nothing about the enemy.
+
 ## Controls
 
 | Input | Action |
@@ -41,7 +63,7 @@ The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when th
 
 ## Check run
 
-`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then cuts, a guard against the skill, a full cord for three seconds, the unleashing), opens both windows, then the menu with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. The player is level 1 there, so that the fight also reaches low health. `-RojArenaHud=<size><A or B>`, for example `-RojArenaHud=150B`, sets size and arrangement for the check. It always plays the same seeded fight, with a basic strike first and then skills in a row; a normal start draws a new one. Add `-RenderOffscreen -ForceRes` to run it without a window at the full resolution. It changes nothing in the saved settings.
+`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then cuts, a guard against the skill, a full cord for three seconds, the unleashing), runs a few steps to the side, opens both windows, then the menu with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. The player is level 1 there, so that the fight also reaches low health. `-RojArenaHud=<size><A or B>`, for example `-RojArenaHud=150B`, sets size and arrangement for the check. It always plays the same seeded fight, with a basic strike first and then skills in a row; a normal start draws a new one. Add `-RenderOffscreen -ForceRes` to run it without a window at the full resolution. It changes nothing in the saved settings.
 
 ## Tests
 
@@ -52,7 +74,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
 | `RoadsOfJade.CombatHud` | 3 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, and the round button in both arrangements |
-| `RoadsOfJade.CombatArena` | 1 | Each new opponent becomes the target at any distance |
+| `RoadsOfJade.CombatArena` | 2 | Each new opponent becomes the target at any distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
 
