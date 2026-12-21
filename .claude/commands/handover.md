@@ -1,6 +1,6 @@
 Hand the open work to a new session.
 
-1. Commit and push everything on the topic branch first; nothing stays uncommitted.
+1. Commit and push everything on the topic branch first; nothing stays uncommitted. Clean up as `CLAUDE.md` section 11 says before you write the block.
 2. Write one block in English that a fresh session can paste as its first message:
 
 ```
@@ -14,6 +14,7 @@ Open: <what remains, in order>
 Next step: <the single next action>
 Owner decisions pending: <closed questions, or "none">
 Do not: <traps found, for example a check that only runs on Windows>
+Storage: <final state | working copies that stay | deleted and space freed> (CLAUDE.md section 11)
 ```
 
 3. Tell the owner in German, in one line, to continue in a new session with that block.
