@@ -22,11 +22,11 @@ Triangles name three different vertices, counted from 0, in either winding. A ro
 
 | Field | Meaning |
 | --- | --- |
-| `end` | `Arrived`; `LeftGround` when there is no ground at the start, or on the way none straight below the figure, or ground more than a step (45 cm) lower than one step before; `TimedOut` when it stayed on the ground but did not arrive in twice the time the route needs plus 5 s, for example in front of an edge it cannot climb |
+| `end` | `Arrived`; `LeftGround` when there is no ground at the start, or on the way none straight below the figure, ground more than a step (45 cm) below the last ground it walked on, or more than 0.1 s in the air, as on a slope too steep to walk; `TimedOut` when it stayed on the ground but did not arrive in twice the time the route needs plus 5 s, for example in front of an edge it cannot climb |
 | `stoppedCm` | Where the feet stood at the end. After `LeftGround`: the last point of the ground below the figure, which is the place to look at |
 | `seconds`, `walkedCm`, `routeCm` | The time of the walk, the way the figure really took and the length of the route as planned |
 
-The figure is the engine's `ACharacter` (a capsule of 34 cm radius and 88 cm half height) at the walking speed of the combat rules, 500 cm/s. It counts a point as reached within 20 cm and rounds corners, so it walks a little less than the route is long. It climbs a step of up to 45 cm and stops in front of a higher one. Left to itself the engine's character hangs over an edge and slides down drops of about 70 cm, which it could never climb again; the probe therefore looks at the ground straight below the figure and ends the walk where that is missing or drops by more than a step. Where ground lies above ground, the walk starts on the upper one. It follows the listed ways only. The probe says nothing about camera, turning circle, oncoming traffic, a pack animal or walls, and nothing about how the ground looks.
+The figure is the engine's `ACharacter` (a capsule of 34 cm radius and 88 cm half height) at the walking speed of the combat rules, 500 cm/s. It counts a point as reached within 20 cm and rounds corners, so it walks a little less than the route is long. It climbs a step of up to 45 cm and stops in front of a higher one. Left to itself the engine's character hangs over an edge and slides down drops of about 70 cm, which it could never climb again; the probe therefore looks at the ground straight below the figure and ends the walk where that is missing or lies more than a step below the last ground it walked on. A figure in the air, sliding down a slope too steep to walk, ends the walk too. Where ground lies above ground, the walk starts on the upper one. It follows the listed ways only. The probe says nothing about camera, turning circle, oncoming traffic, a pack animal or walls, and nothing about how the ground looks.
 
 ## Walk a plan
 
@@ -37,10 +37,10 @@ $project = (Resolve-Path 'game/RoadsOfJade.uproject').Path
 $editor = Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
 & $editor $project '/Engine/Maps/Entry?game=/Script/RoadsOfJade.WalkProbeMode' -game -NullRHI -unattended -NoSound `
     -UseFixedTimeStep -FPS=60 '-RojWalkPlan=<plan.json>' '-RojWalkReport=<report.json>'
-if (-not (Test-Path '<report.json>')) { throw 'No report: the log names the reason after "Walk probe:"' }
+if ($LASTEXITCODE -ne 0) { throw 'No report: the log names the reason after "Walk probe:"' }
 ```
 
-The process ends with exit code 0 either way. A report of an earlier run is deleted at the start, so a report that exists belongs to this run.
+A run that wrote its report ends with exit code 0. Every other run ends with 1: no readable plan, a broken plan, a report of an earlier run that could not be removed, or a report that could not be written. A report of an earlier run is deleted at the start.
 
 `-UseFixedTimeStep -FPS=60` makes every run take the same steps, faster than real time. The report lists the routes in the plan's order, with the walking speed, the capsule radius and the number of triangles.
 
@@ -63,4 +63,4 @@ if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
 }
 ```
 
-`Plan` reads a plan and refuses ten broken ones, each with a reason. `Kink` walks a synthetic kink both ways: two arms that meet at a seam whose corner lies on the other arm's edge, the second arm rising 2 m. Both walks arrive, and their length and time match what `MeasureRoute` of the [region travel rules](region-travel.md) gives for the same points. `Gap` removes 2 m of ground between the arms and expects the place to be found at the edge of the first arm, refuses a start beside the ground without a step, and finds a route that leads over the edge. `Step` puts the second arm 30 cm lower, which is walked both ways, 44 cm lower, which is still a step, 48 cm lower, which leaves the ground at the upper edge, and 60 cm higher, which stops the figure in front of it.
+`Plan` reads a plan and refuses ten broken ones, each with a reason. `Kink` walks a synthetic kink both ways: two arms that meet at a seam whose corner lies on the other arm's edge, the second arm rising 2 m. Both walks arrive, and their length and time match what `MeasureRoute` of the [region travel rules](region-travel.md) gives for the same points. `Gap` removes 2 m of ground between the arms and expects the place to be found at the edge of the first arm, refuses a start beside the ground without a step, and finds a route that leads over the edge. `Step` puts the second arm 30 cm lower, which is walked both ways, 44 cm lower, which is still a step, 48 cm lower, which leaves the ground at the upper edge, lets it fall away at 63 degrees, which leaves the ground at the top though no step there is higher than 17 cm, and 60 cm higher, which stops the figure in front of it.

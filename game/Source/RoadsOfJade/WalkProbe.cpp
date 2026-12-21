@@ -21,6 +21,8 @@ namespace
 {
 // A route point counts as reached within this distance; one step at walking speed and 60 Hz is about 8 cm.
 constexpr double ArriveCm = 20.0;
+// The figure steps down without ever being in the air this long; longer is a fall or a slide.
+constexpr float AirSeconds = 0.1f;
 // The ground is looked for 10 km above and below.
 constexpr double TraceCm = 1000000.0;
 
@@ -209,6 +211,7 @@ void AWalkProbeWalker::StartRoute(const TArray<FVector>& Points)
     Result = FWalkResult();
     Result.RouteCm = RouteLength(Route);
     Next = 1;
+    InAir = 0.0f;
     if (Route.Num() < 2 || !PlaceAt(Route[0]))
     {
         Result.End = EWalkEnd::LeftGround;
@@ -239,16 +242,21 @@ void AWalkProbeWalker::Tick(const float DeltaSeconds)
     Result.Seconds += DeltaSeconds;
     Result.WalkedCm += FVector::Dist2D(Here, Last);
     Last = Here;
-    // The ground straight below the figure. The engine's character hangs over an edge and slides down drops it
-    // could never climb, so its own state does not tell: no ground below, or ground that lies more than a step
-    // lower than one step ago, is where the walk left the ground.
+    // The engine's character hangs over an edge and slides down drops it could never climb while it still counts
+    // as walking, so its own state is not enough: the ground straight below it must exist and may not lie more than
+    // a step below the last ground it walked on. On a slope too steep to walk that ground falls away slowly under
+    // a figure in the air, so being in the air ends the walk as well.
     FVector Below;
-    if (!FindGround(GetActorLocation(), Below) || Grounded.Z - Below.Z > GetCharacterMovement()->MaxStepHeight)
+    InAir = GetCharacterMovement()->IsMovingOnGround() ? 0.0f : InAir + DeltaSeconds;
+    if (!FindGround(GetActorLocation(), Below) || Grounded.Z - Below.Z > GetCharacterMovement()->MaxStepHeight || InAir > AirSeconds)
     {
         Finish(EWalkEnd::LeftGround, Grounded);
         return;
     }
-    Grounded = Below;
+    if (InAir == 0.0f)
+    {
+        Grounded = Below;
+    }
     if (FVector::Dist2D(Here, Route[Next]) < ArriveCm && ++Next == Route.Num())
     {
         Finish(EWalkEnd::Arrived, Here);
@@ -274,7 +282,11 @@ void AWalkProbeMode::Quit(const FString& Reason)
 {
     if (!Reason.IsEmpty())
     {
+        // A run without a valid report ends with exit code 1, so a caller need not trust a file that lies there.
+        // Only a forced exit carries a code on Windows; it flushes the log first, and nothing else is unsaved here.
         UE_LOG(LogTemp, Error, TEXT("Walk probe: %s"), *Reason);
+        FPlatformMisc::RequestExitWithStatus(true, 1);
+        return;
     }
     UKismetSystemLibrary::QuitGame(this, nullptr, EQuitPreference::Quit, false);
 }
@@ -288,6 +300,11 @@ void AWalkProbeMode::StartPlay()
     const bool bReport = FParse::Value(FCommandLine::Get(), TEXT("RojWalkReport="), ReportFile);
     // A report of an earlier run must not pass for this one.
     IFileManager::Get().Delete(*ReportFile);
+    if (bReport && IFileManager::Get().FileExists(*ReportFile))
+    {
+        Quit(TEXT("The report of an earlier run could not be removed"));
+        return;
+    }
     if (!bReport || !FParse::Value(FCommandLine::Get(), TEXT("RojWalkPlan="), PlanFile) || !FFileHelper::LoadFileToString(Json, *PlanFile))
     {
         Quit(TEXT("-RojWalkPlan=<file> must name a readable plan and -RojWalkReport=<file> the report"));

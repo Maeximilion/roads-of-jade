@@ -31,7 +31,7 @@ bool ParseWalkPlan(const FString& Json, FWalkPlan& Plan, FString& Error);
 enum class EWalkEnd : uint8
 {
     Arrived,
-    // No ground below the start, or on the way none below the figure or a drop higher than it can climb.
+    // No ground below the start, or on the way none below the figure, a drop higher than it can climb, or a slide.
     LeftGround,
     // Still on the ground, but not at the end in twice the time the route needs.
     TimedOut,
@@ -79,8 +79,9 @@ private:
     int32 Next = 0;
     bool bWalking = false;
     FVector Last = FVector::ZeroVector;
-    // The ground below the figure one step ago.
+    // The ground below the figure when it last walked on it.
     FVector Grounded = FVector::ZeroVector;
+    float InAir = 0.0f;
     RoadsOfJade::FWalkResult Result;
 };
 

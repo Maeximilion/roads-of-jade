@@ -14,13 +14,13 @@ namespace
 {
 constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
 
-// A synthetic kink: a 6 m wide arm along X, a second arm leaving it to the east and rising 2 m. The second arm
-// starts at GapCm from the first and StepCm above it, so 0 and 0 join them at a seam whose corner lies on the first
-// arm's edge. Each arm lists one triangle in each winding.
-FString KinkJson(const int32 GapCm, const TCHAR* Routes, const int32 StepCm = 0)
+// A synthetic kink: a 6 m wide arm along X, a second arm leaving it to the east and rising by RiseCm. The second
+// arm starts at GapCm from the first and StepCm above it, so 0 and 0 join them at a seam whose corner lies on the
+// first arm's edge. Each arm lists one triangle in each winding.
+FString KinkJson(const int32 GapCm, const TCHAR* Routes, const int32 StepCm = 0, const int32 RiseCm = 200)
 {
     return FString::Printf(TEXT(R"({"vertices":[[0,-300,0],[2300,-300,0],[2300,300,0],[0,300,0],[1700,%d,%d],[2300,%d,%d],[2300,2000,%d],[1700,2000,%d]],)"
-        R"("triangles":[[0,1,2],[0,3,2],[4,5,6],[4,7,6]],"routes":[%s]})"), 300 + GapCm, StepCm, 300 + GapCm, StepCm, StepCm + 200, StepCm + 200, Routes);
+        R"("triangles":[[0,1,2],[0,3,2],[4,5,6],[4,7,6]],"routes":[%s]})"), 300 + GapCm, StepCm, 300 + GapCm, StepCm, StepCm + RiseCm, StepCm + RiseCm, Routes);
 }
 
 const TCHAR* const BothWays = TEXT(R"({"id":"A-B","points":[[200,0],[2000,0],[2000,1800]]},{"id":"B-A","points":[[2000,1800],[2000,0],[200,0]]})");
@@ -142,6 +142,10 @@ bool FWalkProbeStepTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("at the height of the upper arm"), Drop.StoppedCm.Z, 0.0, 5.0);
     TestTrue(TEXT("and at its edge"), Drop.StoppedCm.Y > 250.0 && Drop.StoppedCm.Y <= 300.0);
     TestEqual(TEXT("A drop of 44 cm is a step"), ToString(Walk(*this, KinkJson(0, BothWays, -44), 0).End), ToString(EWalkEnd::Arrived));
+    // The second arm falls away at 63 degrees: no step is higher than 17 cm, but nobody walks down that.
+    const FWalkResult Slide = Walk(*this, KinkJson(0, BothWays, 0, -3400), 0);
+    TestEqual(TEXT("A slope too steep to walk leaves the ground"), ToString(Slide.End), ToString(EWalkEnd::LeftGround));
+    TestTrue(TEXT("at its top"), Slide.StoppedCm.Y > 250.0 && Slide.StoppedCm.Y < 450.0 && Slide.StoppedCm.Z > -300.0);
     const FWalkResult Wall = Walk(*this, KinkJson(0, BothWays, 60), 0);
     TestEqual(TEXT("An edge of 60 cm stops the figure"), ToString(Wall.End), ToString(EWalkEnd::TimedOut));
     TestTrue(TEXT("in front of it"), Wall.StoppedCm.Y < 300.0 && Wall.StoppedCm.Z < 5.0);
