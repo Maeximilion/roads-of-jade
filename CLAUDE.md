@@ -151,6 +151,7 @@ Hand over before context compression: at a clean point late in a long session, p
 - [ ] Normal case and at least two edge cases tested; server-authority paths include a rejected client command.
 - [ ] Affected docs synced (`docs/game.md`, probe and benchmark docs, README links).
 - [ ] The PR follows `.github/PULL_REQUEST_TEMPLATE.md` with the tested revision, commands and results, and exactly one `Closes #<n>` line.
+- [ ] What this work replaced or made useless outside the repository is deleted, and the report names the final state, the working copy and what was deleted (section 11).
 
 ---
 
@@ -190,6 +191,7 @@ Hand over before context compression: at a clean point late in a long session, p
 - Sell or grant combat or PvP power outside normal play without a recorded owner decision.
 - Design paid random rewards (loot boxes, paid draws) without the owner's legal decision; see `docs/content-research.md` for the guardrails.
 - Claim a check passed without running it.
+- Delete what section 11 protects, or leave behind what your own work replaced.
 
 ---
 
@@ -202,3 +204,44 @@ Claude Code builds and verifies: C++ gameplay and server code, automation, tests
 ## 10. Code graph (Graphify)
 
 The Graphify MCP connector indexes `main` of this repository (`repository_id` `Maeximilion/roads-of-jade`). For a question about code structure (where a symbol is defined, who calls it, what a change touches, which tests cover it), ask the graph before the first grep: load the deferred tools once with `ToolSearch` query `graphify code graph find callers impact query`, then use `graphify_find`, `query_graph`, `graphify_callers`, `graphify_impact` or `graphify_tests_for`. A result whose `commitSha` equals `git rev-parse HEAD` needs no grep re-check; files changed on the branch since then are read directly. Literal strings, config values and docs are searched with grep. Where the connector is missing, work without it.
+
+---
+
+## 11. Where work lives and what gets deleted (owner, 2026-12-21)
+
+Work on this game happens in three places, each with one purpose. Nothing has a final state anywhere else.
+
+| Place | Final state of | What belongs there |
+|---|---|---|
+| This repository, `main` | The game: code, rules, tests, the game brief, gates | What is on `main` counts. Checks in Unreal run in the game project under `game/`. Nothing private. |
+| The private planning project | Planning: world and town plans, work orders, hand-overs, private skills | Text, plan data, small scripts and small views. No Unreal projects, image series, videos, models or builds. |
+| The local Unreal workbench | Nothing | Working copies only: probes, models, renders, comparisons. Whatever was taken over or replaced is deleted. |
+
+The planning project holds the overview `WO-LIEGT-WAS.md`: the final state per topic, the place to work on it, and the measured inventory of the workbench. Read it before you create a folder, look for a state or delete something, and correct its row in the same piece of work when a final state changes. A session without access to it (a cloud session) says so and keeps to this section. Private paths, plans and names of local folders stay out of this repository.
+
+**Creating**
+
+- No new top-level folder on the workbench: new work goes into the existing collection folders the overview names.
+- No new Unreal project for a check the game project can run. Pattern: the [walk probe](docs/walk-probe.md) runs in `game/` and gets a private plan as a file.
+- Every hand-over names three things: where the final state is, what is only a working copy, and what was deleted.
+
+**Cleaning up without being asked**
+
+A session deletes what its own work replaced or made useless, as part of the hand-over and without asking, so that nothing is hoarded:
+
+- older versions of a model, plan, view or document once the newer one has replaced them;
+- raw frame sequences and captures after a checked export;
+- folders Unreal regenerates (`Intermediate`, `DerivedDataCache`; `Saved` only when it holds no evidence);
+- scratch files, failed attempts, duplicates, and documents that are outdated or of no use.
+
+Before deleting, check that nothing still points to it (a report, a starter, a script) and that an export is complete (pattern: the film has as many frames as the sequence). Afterwards report what was deleted and how much space it freed, and refresh the inventory in the overview.
+
+**Never deleted without the owner's word**
+
+- sole originals and editable sources, and anything that cannot be made again;
+- reference images, and whatever else may still be needed as a reference;
+- what a report, a starter or the comparison the owner has yet to decide on points to, and the evidence an accepted result rests on;
+- work of another session or of Codex that is still in progress;
+- owner decisions and their records.
+
+When in doubt, keep it and list it as a candidate in the overview; the owner decides on candidates. Leftovers in this repository (uncommitted files, a stash) stay under the rule in section 7: reported, never deleted.
