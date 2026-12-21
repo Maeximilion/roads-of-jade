@@ -146,6 +146,8 @@ bool FWalkProbeStepTest::RunTest(const FString& Parameters)
     const FWalkResult Slide = Walk(*this, KinkJson(0, BothWays, 0, -3400), 0);
     TestEqual(TEXT("A slope too steep to walk leaves the ground"), ToString(Slide.End), ToString(EWalkEnd::LeftGround));
     TestTrue(TEXT("at its top"), Slide.StoppedCm.Y > 250.0 && Slide.StoppedCm.Y < 450.0 && Slide.StoppedCm.Z > -300.0);
+    const FWalkResult Short = Walk(*this, KinkJson(0, TEXT(R"({"id":"Short","points":[[2000,0],[2000,420]]})"), 0, -3400), 0);
+    TestEqual(TEXT("A route that ends just down that slope is not reached in the air"), ToString(Short.End), ToString(EWalkEnd::LeftGround));
     const FWalkResult Wall = Walk(*this, KinkJson(0, BothWays, 60), 0);
     TestEqual(TEXT("An edge of 60 cm stops the figure"), ToString(Wall.End), ToString(EWalkEnd::TimedOut));
     TestTrue(TEXT("in front of it"), Wall.StoppedCm.Y < 300.0 && Wall.StoppedCm.Z < 5.0);

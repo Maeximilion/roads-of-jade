@@ -11,6 +11,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -257,7 +258,8 @@ void AWalkProbeWalker::Tick(const float DeltaSeconds)
     {
         Grounded = Below;
     }
-    if (FVector::Dist2D(Here, Route[Next]) < ArriveCm && ++Next == Route.Num())
+    // A point counts only for a figure that stands on the ground there.
+    if (InAir == 0.0f && FVector::Dist2D(Here, Route[Next]) < ArriveCm && ++Next == Route.Num())
     {
         Finish(EWalkEnd::Arrived, Here);
         return;
@@ -297,17 +299,23 @@ void AWalkProbeMode::StartPlay()
     FString PlanFile;
     FString Json;
     FString Error;
-    const bool bReport = FParse::Value(FCommandLine::Get(), TEXT("RojWalkReport="), ReportFile);
+    // Two different files: the report of an earlier run is removed below, and that must never be the plan.
+    if (!FParse::Value(FCommandLine::Get(), TEXT("RojWalkReport="), ReportFile) || !FParse::Value(FCommandLine::Get(), TEXT("RojWalkPlan="), PlanFile)
+        || FPaths::IsSamePath(PlanFile, ReportFile))
+    {
+        Quit(TEXT("-RojWalkPlan=<file> must name the plan and -RojWalkReport=<file> another file for the report"));
+        return;
+    }
     // A report of an earlier run must not pass for this one.
     IFileManager::Get().Delete(*ReportFile);
-    if (bReport && IFileManager::Get().FileExists(*ReportFile))
+    if (IFileManager::Get().FileExists(*ReportFile))
     {
         Quit(TEXT("The report of an earlier run could not be removed"));
         return;
     }
-    if (!bReport || !FParse::Value(FCommandLine::Get(), TEXT("RojWalkPlan="), PlanFile) || !FFileHelper::LoadFileToString(Json, *PlanFile))
+    if (!FFileHelper::LoadFileToString(Json, *PlanFile))
     {
-        Quit(TEXT("-RojWalkPlan=<file> must name a readable plan and -RojWalkReport=<file> the report"));
+        Quit(TEXT("The plan cannot be read"));
         return;
     }
     if (!ParseWalkPlan(Json, Plan, Error) || Plan.Routes.IsEmpty())
