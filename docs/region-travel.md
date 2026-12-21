@@ -18,6 +18,7 @@ Combat state, deaths, scroll counts and the recall town come from other server s
 ## Not yet
 
 - The walkable 3D map, its modules and the measured gate-to-gate times with a walking character and a loaded camel (the rest of #26).
+- A piece of planned ground can already be walked before the map exists: the [walk probe](walk-probe.md) builds it from a plan and reports where each walk ended.
 - Wiring these rules into the dedicated server's movement and the combat encounter.
 
 ## Reproduce the checks
