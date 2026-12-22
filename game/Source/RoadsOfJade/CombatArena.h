@@ -46,6 +46,8 @@ public:
     // Whether the player's input moved the pawn since the last call. Only such steps count as a move; the steps the
     // server takes for the player only show here.
     bool TakeWalked();
+    // Size of the visible body: larger while unleashed (owner decision 76). No rule reads it; the pawn itself never grows.
+    float GetBodyScale() const;
 
 private:
     UPROPERTY()
@@ -59,6 +61,8 @@ private:
 
     float CameraCm;
     bool bWalked = false;
+    // 0 normal, 1 fully grown.
+    float Growth = 0.0f;
 };
 
 UCLASS()

@@ -24,7 +24,7 @@ The arena can show models of your own computer instead of the cylinder and the b
 | Field | Content |
 | --- | --- |
 | `PlayerMesh` | A skeletal mesh |
-| `PlayerMoves` | A blend space over the ground speed in cm/s: standing, walking, running. The arena walks at 500 and doubles that while unleashed. |
+| `PlayerMoves` | A blend space over the ground speed in cm/s: standing, walking, running. The arena walks at 500 and doubles that while unleashed. The feet stay on the ground when each clip runs at the pace of its speed; the arena already allows for the larger unleashed figure. |
 | `OpponentMesh` | A static mesh |
 | `PlayerPlacement`, `OpponentPlacement` | Offset, turn and scale that put the model on the ground at the origin, facing +X |
 
@@ -80,14 +80,14 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
 | `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, and that its lane lies where the server hits |
-| `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
+| `RoadsOfJade.CombatArena` | 5 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
 
 - **No blur** behind the windows; they are darker instead.
 - **Typeface:** the engine's own sans serif everywhere. The serif for names and titles needs a font with a provenance record.
 - **Icons** are words, the **portrait** is a simple head and shoulders, the dividers have a small knot instead of the cloud scroll.
-- **Flames** are drawn shapes with a few sparks, not particles. The shockwave and the aura around the character are missing.
+- **Flames** are drawn shapes with a few sparks, not particles. The unleashed figure is 12% larger, over one second and back at the end; the shockwave, the aura, the stronger posture and the glowing weapon are missing.
 - **Experience:** the ten segments stay empty and the text shows the sum the server granted. How much experience a level needs is not decided yet. Skill points are not shown for the same reason.
 - **Not shown:** minimap, chat, group frames, and the buttons for character, inventory and shop. Their places stay free.
 
@@ -98,5 +98,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.
 - German and Polish texts: the HUD texts are localizable (`RoadsOfJadeHud` namespace) but not gathered or translated yet.
-- Not yet built: Space to jump, Ctrl to crouch, the return scroll in the ability window, the shockwave and transformation of the unleashing.
+- Not yet built: Space to jump, Ctrl to crouch, the return scroll in the ability window, the shockwave and the rest of the transformation (aura, posture, glowing weapon).
 - The focus bar adds the server's regeneration rule between two commands, as the next command would; it shows no value the rules do not give.

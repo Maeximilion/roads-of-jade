@@ -10,7 +10,7 @@ Every species has light and heavy attacks or only light ones (decision 87). The 
 | --- | --- |
 | Wind-up | Every attack of an enemy in reach starts with a wind-up: `AttackWindUp` names the enemy, the target, the attack and the time to the impact. The enemy stands still meanwhile. |
 | Light impact | It never misses: whoever was in reach when the wind-up started is hit, also after walking away. |
-| Heavy impact | It hits an area. Place, direction and size are fixed when the wind-up starts, who is hit is decided at the impact: every player inside, also one who was not the target or walked in late. Whoever left in time takes nothing. `AreaStruck` carries the number of players hit, also 0, and a `Hit` for each follows. |
+| Heavy impact | It hits an area. Place, direction and size are fixed when the wind-up starts, who is hit is decided at the impact: every player inside, also one who was not the target or walked in late, but nobody who is hidden. Whoever left in time takes nothing. `AreaStruck` carries the number of players hit, also 0, and a `Hit` for each follows. |
 | Guard | A guard raised before the impact lowers the damage of both. |
 | No impact | An enemy that is defeated or removed ends its attack with a `CastInterrupted`. So does a light attack whose target is gone, defeated or hidden at the impact. A heavy one still strikes its area. |
 | Draw | Each attack is drawn at random by weight, one in four heavy, so heavy ones can follow each other directly (decision 56). The server draws by enemy, life and attack number; no client command changes the result. |
@@ -59,7 +59,7 @@ This is our reading of decisions 62 and 64. It differs from the original where t
 | Orbs | Five orbs fill the bar. Only killed enemies give them, by chance: 8% per kill for one orb, 40% for a Giant or Party Giant; a Unique fills the whole bar. From six levels above the enemy the chance falls by 0.25 percentage points per level to at least 0.25%, before the Giant's factor. |
 | Who rolls | Everyone with at least 10% of the hate on the enemy rolls for themselves; on a Unique, at least 1% of its maximum health in credited damage or support is needed. The player must be present and alive. A full bar and a running unleashing gain nothing. `OrbGained` names the enemy the orb flies from and the player's new count. |
 | Channel | Tab sends `Unleash`. With a full bar it starts a 1.5 s channel (`UnleashChannel`). Movement and hits do not stop it; sitting is blocked, potions are not, and an ability waits in the [queue](target-combat.md#rules) for its end. Death or leaving the zone ends it, and the orbs stay. |
-| Transformation | The end of the channel spends the orbs (`Unleashed`): 60 s of double damage with weapon and spells and double speed on foot. The shockwave is a visible and audible signal of this event and affects nobody. |
+| Transformation | The end of the channel spends the orbs (`Unleashed`): 60 s of double damage with weapon and spells and double speed on foot. The shockwave is a visible and audible signal of this event and affects nobody. The visible figure grows by 12% within a second and shrinks again at the end (decision 76); no rule knows its size, so reach and the place where it is hit stay the same. |
 | End | After 60 s or at death (`UnleashEnded`). The time also runs while the player is absent. |
 
 The server refuses the command without a full bar, while seated or changing posture, during a cast, during the channel or the unleashing, and from a defeated or absent character. The orb roll is seeded by kill and player, and a kill is decided once, so a repeated report adds nothing. `GetMoveSpeedPercent` gives the movement check the speed on foot; mounts and caravans keep their own speed.
@@ -84,7 +84,7 @@ The player sets the levels in the HUD settings; they are saved with the other op
 
 ## Not yet
 
-- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight and the attack signs: transformation, shockwave, enemy wind-up animation, sound and effects. The [effect levels](#effect-levels) wait for them.
+- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight, the growth while unleashed and the attack signs: the rest of the transformation (aura, posture, glowing weapon), shockwave, enemy wind-up animation, sound and effects. The [effect levels](#effect-levels) wait for them.
 - The readability tests with people: low preset, reduced volume, competing effects, raid sample.
 - Support credit for orbs on ordinary enemies: with groups ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)).
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.
