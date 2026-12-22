@@ -44,6 +44,10 @@ constexpr float CameraNearestCm = 300.0f;
 constexpr float CameraFarthestCm = 1600.0f;
 constexpr float CameraPitch = -20.0f;
 constexpr float CameraSideDegrees = 32.0f;
+// The visible body stands on the ground, 180 cm tall.
+const FVector BodySize(0.7, 0.7, 1.8);
+constexpr float UnleashedScale = 1.12f;
+constexpr float GrowSeconds = 1.0f;
 constexpr double OpponentDelaySeconds = 5.0;
 constexpr double RestartDelaySeconds = 5.0;
 constexpr double CheckStepSeconds = 0.5;
@@ -111,16 +115,17 @@ ACombatArenaPawn::ACombatArenaPawn()
 {
     PrimaryActorTick.bCanEverTick = true;
     static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    // The camera hangs on the root, so the growing body does not move it.
+    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
     Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+    Body->SetupAttachment(RootComponent);
     Body->SetStaticMesh(Cylinder.Object);
-    Body->SetRelativeScale3D(FVector(0.7, 0.7, 1.8));
+    Body->SetRelativeScale3D(BodySize);
     Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    RootComponent = Body;
     CameraCm = CameraDefaultCm;
     CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
-    CameraArm->SetupAttachment(Body);
+    CameraArm->SetupAttachment(RootComponent);
     CameraArm->SetUsingAbsoluteRotation(true);
-    CameraArm->SetUsingAbsoluteScale(true);
     CameraArm->SetRelativeRotation(FRotator(CameraPitch, CameraSideDegrees, 0.0f));
     CameraArm->TargetArmLength = CameraCm;
     CameraArm->TargetOffset = FVector(0.0, 0.0, 40.0);
@@ -149,6 +154,10 @@ void ACombatArenaPawn::Tick(const float DeltaSeconds)
     CameraArm->TargetArmLength = FMath::FInterpTo(CameraArm->TargetArmLength, CameraCm, DeltaSeconds, 10.0f);
     const ACombatArenaMode* Arena = GetWorld()->GetAuthGameMode<ACombatArenaMode>();
     const FCombatant* Player = Arena && Arena->GetEncounter() ? Arena->GetEncounter()->Find(Arena->GetPlayerId()) : nullptr;
+    // Also after a defeat or a new fight, so the size always finds its way back.
+    Growth = FMath::FInterpConstantTo(Growth, Player && Player->UnleashState == EUnleashState::Active ? 1.0f : 0.0f, DeltaSeconds, 1.0f / GrowSeconds);
+    Body->SetRelativeScale3D(BodySize * GetBodyScale());
+    Body->SetRelativeLocation(FVector(0.0, 0.0, GroundZ * (1.0 - GetBodyScale())));
     if (!Player || Player->IsDefeated())
     {
         return;
@@ -175,6 +184,11 @@ void ACombatArenaPawn::Tick(const float DeltaSeconds)
     bWalked = true;
     const FVector2D Step = MoveInput.GetSafeNormal().GetRotated(CameraArm->GetComponentRotation().Yaw) * Speed * DeltaSeconds;
     AddActorWorldOffset(FVector(Step.X, Step.Y, 0.0));
+}
+
+float ACombatArenaPawn::GetBodyScale() const
+{
+    return FMath::Lerp(1.0f, UnleashedScale, FMath::SmoothStep(0.0f, 1.0f, Growth));
 }
 
 bool ACombatArenaPawn::TakeWalked()
@@ -279,7 +293,7 @@ void ACombatArenaMode::PlaceFigures(const float DeltaSeconds)
     const FCombatant* Player = Encounter->Find(PlayerId);
     const FCombatant* Enemy = Encounter->Find(OpponentId);
     const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
-    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    ACombatArenaPawn* Pawn = Controller ? Cast<ACombatArenaPawn>(Controller->GetPawn()) : nullptr;
     if (!Figures || !Player || !Enemy || !Pawn)
     {
         return;
@@ -289,7 +303,7 @@ void ACombatArenaMode::PlaceFigures(const float DeltaSeconds)
     if (Figures->HasPlayer())
     {
         Pawn->SetActorHiddenInGame(true);
-        Figures->FollowPlayer(Ground, Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, DeltaSeconds);
+        Figures->FollowPlayer(Ground, Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, Pawn->GetBodyScale(), DeltaSeconds);
     }
     if (Figures->HasOpponent())
     {

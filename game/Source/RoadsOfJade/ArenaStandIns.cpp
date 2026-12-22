@@ -83,12 +83,13 @@ bool AArenaFigures::HasOpponent() const
     return Opponent->GetStaticMesh() != nullptr;
 }
 
-void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>& LookAt, const float DeltaSeconds)
+void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>& LookAt, const float Scale, const float DeltaSeconds)
 {
     const FVector Step = Ground - PlayerRoot->GetComponentLocation();
     const bool bJump = Step.Size2D() > JumpCm;
     const float Speed = bJump || DeltaSeconds <= 0.0f ? 0.0f : static_cast<float>(Step.Size2D() / DeltaSeconds);
     PlayerRoot->SetWorldLocation(Ground);
+    PlayerRoot->SetWorldScale3D(FVector(Scale));
     if (Speed > WalkingCmPerSecond)
     {
         Face(*PlayerRoot, Step, DeltaSeconds);
@@ -99,7 +100,8 @@ void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>&
     }
     if (UAnimSingleNodeInstance* Moves = Player->GetSingleNodeInstance())
     {
-        Moves->SetBlendSpacePosition(FVector(Speed, 0.0, 0.0));
+        // A larger figure takes longer steps, so its feet need the pace of a slower walk to stay on the ground.
+        Moves->SetBlendSpacePosition(FVector(Speed / Scale, 0.0, 0.0));
     }
 }
 

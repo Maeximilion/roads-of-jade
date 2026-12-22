@@ -53,7 +53,7 @@ public:
     bool HasOpponent() const;
 
     // Follows the player's point on the ground and turns to where the player runs, at rest towards LookAt.
-    void FollowPlayer(FVector Ground, const TOptional<FVector>& LookAt, float DeltaSeconds);
+    void FollowPlayer(FVector Ground, const TOptional<FVector>& LookAt, float Scale, float DeltaSeconds);
     // An unset Ground hides the opponent; it always faces LookAt.
     void FollowOpponent(const TOptional<FVector>& Ground, FVector LookAt, float DeltaSeconds);
 

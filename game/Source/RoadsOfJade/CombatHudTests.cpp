@@ -6,10 +6,12 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Rendering/DrawElements.h"
 #include "Widgets/SWindow.h"
 
@@ -349,6 +351,86 @@ bool FArenaWalkTest::RunTest(const FString& Parameters)
         Walk(FVector2D::ZeroVector);
     }
     TestTrue(TEXT("It follows the server"), Pawn->GetActorLocation().Equals(FVector(300.0, 100.0, 0.0), 1.0) && !Pawn->TakeWalked());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaGrowthTest, "RoadsOfJade.CombatArena.GrowsWhileUnleashed", TestFlags)
+
+bool FArenaGrowthTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    ACombatArenaPawn* Pawn = Rig.World->SpawnActor<ACombatArenaPawn>();
+    const UStaticMeshComponent* Body = Pawn->FindComponentByClass<UStaticMeshComponent>();
+    USpringArmComponent* Arm = Pawn->FindComponentByClass<USpringArmComponent>();
+    const UCameraComponent* Camera = Pawn->FindComponentByClass<UCameraComponent>();
+    const ACombatArenaMode* Arena = Rig.Controller->GetArena();
+    FCombatEncounter& Fight = *const_cast<FCombatEncounter*>(Arena->GetEncounter());
+    const int32 Player = Arena->GetPlayerId();
+    const int32 Foe = Fight.Find(Player)->TargetId.Get(0);
+    // Without a target the camera does not turn, so any movement would come from the growing body.
+    const auto Step = [&](const float Seconds)
+    {
+        Fight.ClearTarget(Player, Fight.GetNowMs());
+        Pawn->Tick(Seconds);
+        Arm->TickComponent(Seconds, LEVELTICK_All, nullptr);
+    };
+    Step(0.1f);
+    const FVector CameraAt = Camera->GetComponentLocation();
+
+    // Everything the rules and other figures could touch: the pawn's own place and size, its reach, and where it can be hit.
+    const auto Unchanged = [&](const TCHAR* When)
+    {
+        TestTrue(FString::Printf(TEXT("%s: the pawn keeps its place and size and touches nothing"), When), Pawn->GetActorLocation().IsNearlyZero()
+            && Pawn->GetActorScale3D().Equals(FVector::OneVector)
+            && Body->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+        TestTrue(FString::Printf(TEXT("%s: the camera stays"), When), Camera->GetComponentLocation().Equals(CameraAt, 0.01));
+        Fight.SelectTarget(Player, Foe, Fight.GetNowMs());
+        for (const int32 Cm : { 300, 301 })
+        {
+            Fight.MoveCombatant(Foe, { Cm, 0 }, Fight.GetNowMs());
+            TestTrue(FString::Printf(TEXT("%s: reach of the cut at %d cm"), When, Cm),
+                (Fight.GetTargetStatus(Player, Cut) == ECombatResult::Accepted) == (Cm == 300));
+        }
+        FCombatant Striker = *Fight.Find(Foe);
+        Striker.Attack = &GetChinaEncounterContent().FindFamily(TEXT("RoadBandit"))->Attacks[1];
+        for (const int32 Cm : { 300, 301 })
+        {
+            Striker.AreaFromCm = { Cm, 0 };
+            TestEqual(FString::Printf(TEXT("%s: hit by a circle of 3 m from %d cm"), When, Cm), IsInArea(Striker, Fight.Find(Player)->PositionCm), Cm == 300);
+        }
+    };
+    const auto Feet = [Body] { return Body->Bounds.Origin.Z - Body->Bounds.BoxExtent.Z; };
+
+    Unchanged(TEXT("Before"));
+    TestEqual(TEXT("Normal size"), Pawn->GetBodyScale(), 1.0f);
+    const double Ground = Feet();
+    Fight.SetOrbs(Player, GetBaseCombatRules().Unleash.MaxOrbs);
+    TestTrue(TEXT("The channel starts"), Fight.Unleash(Player, 0) == ECombatResult::Accepted);
+    Step(0.5f);
+    TestEqual(TEXT("The channel does not change the size"), Pawn->GetBodyScale(), 1.0f);
+    Fight.AdvanceTo(1500);
+    float Last = Pawn->GetBodyScale();
+    for (int32 Tenth = 1; Tenth <= 10; ++Tenth)
+    {
+        Step(0.1f);
+        TestTrue(TEXT("It grows steadily, without a jump"), Pawn->GetBodyScale() > Last && Pawn->GetBodyScale() - Last < 0.025f);
+        Last = Pawn->GetBodyScale();
+        if (Tenth == 5)
+        {
+            Unchanged(TEXT("While growing"));
+        }
+    }
+    TestEqual(TEXT("12% larger after a second"), Last, 1.12f, 0.0001f);
+    TestEqual(TEXT("The feet stay on the ground"), Feet(), Ground, 0.1);
+    Step(0.1f);
+    Unchanged(TEXT("Unleashed"));
+    Fight.AdvanceTo(61500);
+    Step(0.5f);
+    TestTrue(TEXT("It shrinks at the end"), Pawn->GetBodyScale() < 1.12f && Pawn->GetBodyScale() > 1.0f);
+    Unchanged(TEXT("While shrinking"));
+    Step(0.6f);
+    TestEqual(TEXT("Back to normal"), Pawn->GetBodyScale(), 1.0f);
+    Unchanged(TEXT("After"));
     return true;
 }
 }
