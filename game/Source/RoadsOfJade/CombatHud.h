@@ -34,6 +34,8 @@ public:
     void ToggleMenu() { bMenuOpen = !bMenuOpen; }
     // Owner decisions 65 and 87: only a Unique's heavy attacks are announced, by the HUD and on the ground.
     static bool IsAnnounced(const RoadsOfJade::FCombatant& Foe);
+    // Whether the announced attack would hit someone who stays at this point.
+    static bool Threatens(const RoadsOfJade::FCombatant& Foe, FIntPoint PointCm);
     // Esc: the menu first, then the top-most window; false when nothing was open.
     bool CloseTop();
 

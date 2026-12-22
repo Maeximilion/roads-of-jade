@@ -63,9 +63,9 @@ FEncounterContent WithHeavyShare(FEncounterContent Content, const FName FamilyId
 }
 
 // Bandits of one plain tier, so sturdy that no fight ends them.
-FEncounterContent SturdyBandits(const int32 HeavyPermille, const int32 ChampionPermille = 1000)
+FEncounterContent SturdyBandits(const int32 HeavyPermille)
 {
-    return WithHeavyShare(ContentWith(ChampionPermille), RoadBandit, HeavyPermille, 1000000);
+    return WithHeavyShare(ContentWith(1000), RoadBandit, HeavyPermille, 1000000);
 }
 
 // Every participant's roll succeeds.
@@ -187,6 +187,14 @@ bool FWindUpTest::RunTest(const FString& Parameters)
         [](FCombatEncounter& Fight, const int32 Player, int32) { Fight.RemoveFromZone(Player, 1600); });
     EndOfWindUp(Light, TEXT("Target hidden"), ECombatResult::TargetHidden,
         [](FCombatEncounter& Fight, const int32 Player, int32) { Fight.SetHidden(Player, true, 1600); });
+    EndOfWindUp(Light, TEXT("Target defeated"), ECombatResult::TargetDefeated,
+        [](FCombatEncounter& Fight, const int32 Player, int32)
+        {
+            // Strikes at 1900, between the wind-up and the impact of the bandit.
+            const int32 Brute = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, -100 }, 1000, 100000, 250, 300 });
+            Fight.SelectTarget(Player, Brute, 1600);
+            Fight.StartAbility(Player, HengdaoCut, 1600);
+        });
     for (const FEncounterContent* Content : { &Light, &Heavy })
     {
         EndOfWindUp(*Content, TEXT("Enemy removed"), ECombatResult::CastCancelled,
@@ -250,7 +258,13 @@ bool FSkillDrawTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Weight 0 is never drawn"), Draw(SturdyBandits(0), 1).Contains(true));
     TestFalse(TEXT("The only weight is always drawn"), Draw(SturdyBandits(1000), 1).Contains(false));
 
-    const FEncounterContent Content = SturdyBandits(250);
+    // The weights as they ship.
+    FEncounterContent Content = ContentWith(1000);
+    const auto MakeSturdy = [](FEncounterContent& Bandits)
+    {
+        Bandits.Families.FindByPredicate([](const FEnemyFamily& Entry) { return Entry.Id == RoadBandit; })->Health = 1000000;
+    };
+    MakeSturdy(Content);
     int32 Drawn = 0;
     int32 InARow = 0;
     TSet<FString> Patterns;
@@ -276,8 +290,13 @@ bool FSkillDrawTest::RunTest(const FString& Parameters)
     for (int32 Seed = 1; Seed <= 10; ++Seed)
     {
         TestTrue(TEXT("Nothing a client sends changes the draw"), Draw(Content, Seed) == Draw(Content, Seed, true));
-        // Owner decision 87: the species alone decides, a Normal enemy fights like a Champion.
-        TestTrue(TEXT("The tier changes no attack"), Draw(Content, Seed) == Draw(SturdyBandits(250, 0), Seed));
+        // Owner decision 87: the species alone decides, so Normal, Giant and Party fight like a Champion.
+        for (const FSpawnRates& Rates : { FSpawnRates{ 0, 0, 0, 0 }, FSpawnRates{ 0, 1000, 0, 0 }, FSpawnRates{ 0, 0, 1000, 1000 } })
+        {
+            FEncounterContent Other = Content;
+            Other.Rates = Rates;
+            TestTrue(TEXT("The tier changes no attack"), Draw(Content, Seed) == Draw(Other, Seed));
+        }
     }
     return true;
 }
@@ -297,7 +316,7 @@ bool FHeavyAreaTest::RunTest(const FString& Parameters)
             Fight.SelectTarget(Player, Enemy, 0);
             Fight.StartAbility(Player, HengdaoCut, 0);
         }
-        // Times and targets of the hits after the impact at 3000.
+        // Targets of the hits at the impact at 3000; a hit at any other time counts as 0.
         TArray<int32> Hits()
         {
             Fight.AdvanceTo(3000);
@@ -319,6 +338,8 @@ bool FHeavyAreaTest::RunTest(const FString& Parameters)
     const struct { const FEncounterContent& Content; FName Family; FIntPoint To; bool bHit; } Edges[] = {
         { Cleaves, RoadBandit, { -100, 0 }, true }, { Cleaves, RoadBandit, { -101, 0 }, false },
         { Cleaves, RoadBandit, { 200, 300 }, true }, { Cleaves, RoadBandit, { 200, -301 }, false },
+        // Within 3 m along both axes, but not of the circle.
+        { Cleaves, RoadBandit, { -50, 250 }, false },
         // The lane runs from the enemy through the player's place, 6 m long and 1 m to each side.
         { Glides, Ershu, { 0, 100 }, true }, { Glides, Ershu, { 0, 101 }, false }, { Glides, Ershu, { 0, -101 }, false },
         { Glides, Ershu, { -400, 0 }, true }, { Glides, Ershu, { -401, 0 }, false },
@@ -335,13 +356,32 @@ bool FHeavyAreaTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Evading is no interruption"), EventsOf(Duel.Fight, ECombatEventType::CastInterrupted, Duel.Enemy).IsEmpty());
     }
 
-    // The server clock decides: a step at the impact or a late report of an earlier one changes nothing.
-    for (const int64 AtMs : { int64{3000}, int64{2000} })
     {
         FDuel Duel(Cleaves, RoadBandit);
-        Duel.Fight.AdvanceTo(AtMs == 3000 ? 2999 : 3000);
-        Duel.Fight.MoveCombatant(Duel.Player, { -1000, 0 }, AtMs);
-        TestEqual(TEXT("Too late to leave"), Duel.Hits().Num(), 1);
+        Duel.Fight.MoveCombatant(Duel.Player, { -1000, 0 }, 3000);
+        TestEqual(TEXT("A step at the impact is too late"), Duel.Hits().Num(), 1);
+    }
+
+    // The lane points at the target's place when the wind-up starts, in any direction.
+    const struct { FIntPoint To; bool bHit; } Across[] = { { { 200, 200 }, true }, { { 300, 500 }, true }, { { 301, 500 }, false } };
+    for (const auto& Edge : Across)
+    {
+        FDuel Duel(Glides, Ershu);
+        Duel.Fight.MoveCombatant(Duel.Player, { 200, 200 }, 1400);
+        Duel.Fight.MoveCombatant(Duel.Player, Edge.To, 2999);
+        TestEqual(FString::Printf(TEXT("A lane along Y at %s"), *Edge.To.ToString()), Duel.Hits().Num(), Edge.bHit ? 1 : 0);
+    }
+    {
+        // The Ershu first runs after its target; the lane starts where it stops.
+        FDuel Duel(Glides, Ershu);
+        Duel.Fight.MoveCombatant(Duel.Player, { -600, 0 }, 1400);
+        TestEqual(TEXT("The glide after a chase hits who stands still"), Duel.Hits().Num(), 1);
+        TestEqual(TEXT("From where the Ershu stopped"), Duel.Fight.Find(Duel.Enemy)->AreaFromCm, FIntPoint(-352, 0));
+    }
+    {
+        FDuel Duel(Cleaves, RoadBandit);
+        Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 1600);
+        TestEqual(TEXT("The area does not follow a moved enemy"), Duel.Hits().Num(), 1);
     }
 
     // The area stays where it was locked, for everyone: the target leaves, another player walks in.

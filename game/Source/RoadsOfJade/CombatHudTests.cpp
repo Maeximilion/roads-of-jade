@@ -308,6 +308,13 @@ bool FHudWarningTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The lane lies on the ground where the server hits"), !Arena->GetDangerArea()->IsHidden()
         && FMath::IsNearlyEqual(Lane.Min.X, 0.0, 1.0) && FMath::IsNearlyEqual(Lane.Max.X, 200.0, 1.0)
         && FMath::IsNearlyEqual(Lane.Min.Y, 0.0, 1.0) && FMath::IsNearlyEqual(Lane.Max.Y, 600.0, 1.0));
+    TestTrue(TEXT("It threatens who stands in it"), SCombatHud::Threatens(Ershu, { 100, 300 }));
+    TestFalse(TEXT("and nobody beside it, also not its target"), SCombatHud::Threatens(Ershu, { 300, 300 }));
+    Ershu.bWindingUp = false;
+    Arena->Tick(0.016f);
+    TestTrue(TEXT("The impact removes the area"), Arena->GetDangerArea()->IsHidden());
+    TestFalse(TEXT("and the threat"), SCombatHud::Threatens(Ershu, { 100, 300 }));
+    Ershu.bWindingUp = true;
     Ershu.Attack = &GetChinaEncounterContent().FindFamily(TEXT("Ershu"))->Attacks[0];
     Arena->Tick(0.016f);
     TestTrue(TEXT("A light bite shows none"), Arena->GetDangerArea()->IsHidden());

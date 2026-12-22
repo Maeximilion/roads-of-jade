@@ -62,7 +62,7 @@ Only a Unique's heavy attacks are announced (decisions 65 and 87); the HUD decid
 - **Heavy attack of a Unique:** its area lies on the ground from the start of the wind-up to the impact, and whoever leaves it takes no damage. Two rows of teeth above the enemy close during the wind-up. The target frame names the attack and counts down on a striped bar. While the player stands in the area, every usable guard ability has a thick outline.
 - **Everything else shows nothing here:** light attacks, which always hit, and the heavy attacks of ordinary enemies. Movement and sound will announce the heavy ones; until they exist, nothing shows such a blow coming.
 - The impact (`AreaStruck`) and the end of a wind-up without one (`CastInterrupted`) remove the sign and the area at once.
-- Which attack comes next is drawn at random by the server (decision 56); the sign is the only warning.
+- Which attack comes next is drawn at random by the server (decision 56).
 
 ## Slots
 
