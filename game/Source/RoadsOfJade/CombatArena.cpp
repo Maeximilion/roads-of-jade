@@ -231,8 +231,8 @@ void ACombatArenaMode::StartPlay()
     SpawnPrimitive(Plane, FVector(0.0, 0.0, GroundZ), FVector(60.0, 60.0, 1.0), FLinearColor(0.07f, 0.08f, 0.065f));
     // One light from behind the camera so the faces turned to the player are lit.
     ADirectionalLight* Light = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-50.0f, 210.0f, 0.0f));
-    Light->GetComponent()->SetMobility(EComponentMobility::Movable);
-    Light->GetComponent()->SetIntensity(6.0f);
+    Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    Light->GetLightComponent()->SetIntensity(6.0f);
     Opponent = SpawnPrimitive(Cube, FVector::ZeroVector, FVector(1.1, 1.1, 1.4), FLinearColor(0.8f, 0.15f, 0.08f));
     DangerArea = SpawnPrimitive(Cube, FVector::ZeroVector, FVector::OneVector, FLinearColor(1.0f, 0.45f, 0.03f));
     DangerArea->SetActorHiddenInGame(true);
