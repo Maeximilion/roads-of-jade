@@ -10,7 +10,9 @@ Build the editor once as in [target combat](target-combat.md#reproduce-the-check
 & (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') (Resolve-Path 'game/RoadsOfJade.uproject').Path '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode' -game -windowed -ResX=1920 -ResY=1080
 ```
 
-Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD and the auto attack option are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
+Add `-RojArenaWalkToCast` to compare the open question of #27: an ability out of range then walks up to the target and acts, as the basic attack does; without it the server refuses it with "Too far away". With auto attack off both refuse.
+
+Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD, the auto attack option and the effect levels are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
 
 ## Local stand-ins (optional)
 
@@ -54,20 +56,20 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 | Grip of the own bar | Drag the bar; the arrow folds it |
 | Title of a window | Drag the window; it stays inside the screen and clear of the main bar |
 
-The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when the slider is released), arrangement A or B, and the own bar's options: orientation, lines, transparent, lock slots, lock bar and its size (80, 100, 120%), and auto attack on or off. Lock slots covers both bars and the ability window.
+The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when the slider is released), arrangement A or B, and the own bar's options: orientation, lines, transparent, lock slots, lock bar and its size (80, 100, 120%), auto attack on or off, and the [effect level](combat-signals.md#effect-levels) for the player, the group and others (a click goes to the next). Lock slots covers both bars and the ability window.
 
 ## What the arena does for you
 
 - The player is a level 12 China character with the hengdao, Fire and Ice: `HengdaoCut`, `RisingSlash`, `HengdaoGuard`, `FireBolt`, `FrostGuard`, three kinds of potion, the basic attack and sitting.
 - The camera stays behind the player, a little to the left, and turns with the target. It starts at 6.5 m; the wheel sets 3 to 16 m. These are placeholders for this arena and no rule for the game's camera.
-- The opponent is the Unique Ershu at level 12, so it has a skill (`ErshuGlideStrike`) and a kill fills the whole cord. The skill is drawn at random, on average on every fourth attack: it can come twice in a row or not at all in a short fight. Five seconds after a kill a fresh one appears; a defeat restarts the fight after five seconds and keeps the orbs.
-- `-RojArenaOpponent=RoadBandit` or `FieldRat` on the start command brings ordinary enemies instead; each draws its tier, mostly Normal. Their attacks show no warning. They are always the box, because a local model stands for the Ershu.
+- The opponent is the Unique Ershu at level 12, so its heavy attack `ErshuGlideStrike` is announced and a kill fills the whole cord. A yellow lane on the ground shows where it lands; whoever stands beside it at the impact takes nothing. It is drawn at random, on average on every fourth attack: it can come twice in a row or not at all in a short fight. Five seconds after a kill a fresh one appears; a defeat restarts the fight after five seconds and keeps the orbs.
+- `-RojArenaOpponent=RoadBandit` or `FieldRat` on the start command brings ordinary enemies instead; each draws its tier, mostly Normal. The bandit's heavy cleave hits 3 m around it. Until enemies have animations and sounds, their attacks show no warning, so the cleave cannot be read yet. They are always the box, because a local model stands for the Ershu.
 - The arena selects each new opponent as the target, at any distance. Target keys and selecting another enemy with a click are not part of this placeholder.
 - One `FCombatEncounter` runs in the game mode, which is the authority. The controller sends content IDs through server calls, the game mode decides them and a refused command comes back with its reason. Steps from the player's keys are reported to the rules; steps the server takes for the player only move the figure. The HUD reads the encounter directly, which only works where the authority runs (here: one local process).
 
 ## Check run
 
-`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then a click on the opponent that starts the basic attack, now and then a cut that hands back to it, a guard against the skill, a full cord for three seconds, the unleashing), runs a few steps to the side, opens both windows, attacks from afar so that the player walks up by itself, then opens the menu with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. The player is level 1 there, so that the fight also reaches low health. `-RojArenaHud=<size><A or B>`, for example `-RojArenaHud=150B`, sets size and arrangement for the check. It always plays the same seeded fight, with a basic strike first and then skills in a row, and with `-RojArenaOpponent=RoadBandit` a Champion that uses its skill; a normal start draws a new one. Add `-RenderOffscreen -ForceRes` to run it without a window at the full resolution. It always shows the first layout and neither reads nor changes the saved settings.
+`-RojArenaCheck=<folder>` plays a short scripted fight (fire bolt, then a click on the opponent that starts the basic attack, now and then a cut that hands back to it, a guard against the heavy attack, a full cord for three seconds, the unleashing), runs a few steps to the side, opens both windows, attacks from afar so that the player walks up by itself, then opens the menu with a horizontal own bar on page F2, saves 31 screenshots with the HUD to the folder and quits. The player is level 1 there, so that the fight also reaches low health. `-RojArenaHud=<size><A or B>`, for example `-RojArenaHud=150B`, sets size and arrangement for the check. It always plays the same seeded fight, with a light attack first and then heavy ones in a row, and with `-RojArenaOpponent=RoadBandit` a Champion that does the same; a normal start draws a new one. Add `-RenderOffscreen -ForceRes` to run it without a window at the full resolution. It always shows the first layout and neither reads nor changes the saved settings.
 
 ## Tests
 
@@ -77,7 +79,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | --- | ---: | --- |
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
-| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, the auto attack option, who gets the mouse wheel, the round button in both arrangements, and that only a Unique's skill is announced |
+| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, and that its lane lies where the server hits |
 | `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
@@ -91,7 +93,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 
 ## Open
 
-- Real icons, frames, typeface, animation, effects, sound and the effect levels (own, group, others).
+- Real icons, frames, typeface, animation, effects and sound.
 - The readability tests with people of the acceptance criteria: 1080p low, 1440p with the larger HUD, without colour, with reduced volume.
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.

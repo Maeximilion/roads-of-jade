@@ -136,6 +136,8 @@ struct FCombatRules
     int32 AttackRetryMs = 100;
     // Speed on foot, a prototype value; GetMoveSpeedPercent scales it.
     int32 WalkCmPerSecond = 500;
+    // Open owner decision (#27): an ability out of reach walks up like the basic attack, or is refused.
+    bool bWalkToCast = false;
 
     const FCombatAbility* FindAbility(FName Id) const;
     const FBasicAttack* FindBasicAttack(FName Weapon) const;
@@ -168,7 +170,6 @@ enum class ECombatResult : uint8
     UnknownAbility,
     AbilityNotEquipped,
     AlreadyCasting,
-    GlobalCooldown,
     AbilityCooldown,
     NotEnoughFocus,
     NotCasting,
@@ -213,9 +214,11 @@ enum class ECombatEventType : uint8
     Healed,
     // TargetId carries the drop ID, AbilityId the item and Amount the quantity.
     PickedUp,
-    // An enemy announces its attack on TargetId: AbilityId carries the skill, none for the basic strike, and Amount
-    // the time to the strike. A Hit or a CastInterrupted with the same IDs ends it.
+    // An enemy starts its attack AbilityId on TargetId; Amount carries the time to the impact. A Hit (light), an
+    // AreaStruck (heavy) or a CastInterrupted with the same IDs ends it.
     AttackWindUp,
+    // The impact of a heavy attack, also when nobody is hit; Amount carries how many are. A Hit for each follows.
+    AreaStruck,
     // An orb flies from the enemy SourceId to the player TargetId; Amount is the player's new count.
     OrbGained,
     UnleashChannel,
@@ -225,6 +228,8 @@ enum class ECombatEventType : uint8
     AttackStarted,
     // Reason tells why; Accepted after the single swing of a player without auto attack.
     AttackEnded,
+    // The queued ability AbilityId of the player SourceId could not start; Reason tells why.
+    QueueRefused,
 };
 
 struct FCombatEvent
@@ -385,6 +390,10 @@ struct FCombatant
     int32 CastTargetId = 0;
     int64 CastEndsMs = 0;
     bool bCasting = false;
+    // The one ability that starts when the running action and the shared cooldown are over, none if empty.
+    FName QueuedAbility;
+    // Its next try on the way to a target out of reach.
+    int64 QueueRetryMs = 0;
     int64 NextRegenMs = 0;
     bool bSeated = false;
     // Sitting down and standing up take a moment; nothing regenerates and no ability starts before it.
@@ -415,16 +424,20 @@ struct FCombatant
     int32 AttackDamage = 0;
     int32 AttackRangeCm = 0;
     int32 AttackIntervalMs = 0;
+    // Of the light attack.
     int32 WindUpMs = 0;
-    TArray<FEnemySkill> Skills;
     // Attacks started in this life.
     int32 AttackCount = 0;
-    // The announced attack; its target is locked when the wind-up starts.
+    // The running attack, null for a plain strike; target and area are locked when the wind-up starts.
     bool bWindingUp = false;
+    const FEnemyAttack* Attack = nullptr;
     FName WindUpSkill;
     int32 WindUpTargetId = 0;
     int32 WindUpDamage = 0;
     int64 WindUpEndsMs = 0;
+    // The area of a heavy attack: a lane from From to To, or a circle around From.
+    FIntPoint AreaFromCm = FIntPoint::ZeroValue;
+    FIntPoint AreaToCm = FIntPoint::ZeroValue;
     // The target seat; only enemies that attack hold one.
     TOptional<int32> AggroId;
     int64 NextAttackMs = 0;
@@ -454,7 +467,11 @@ struct FCombatant
     int64 RespawnAtMs = 0;
 
     bool IsDefeated() const { return Health == 0; }
+    bool IsWindingUpHeavy() const { return bWindingUp && Attack && Attack->bHeavy; }
 };
+
+// Whether the point lies in the locked area of the enemy's heavy attack.
+bool IsInArea(const FCombatant& Enemy, FIntPoint PointCm);
 
 // Server-side state of one fight. Client commands carry IDs only; the server clock is the
 // only time source and never runs backwards, so the same command sequence gives the same log.
@@ -493,8 +510,9 @@ public:
     ECombatResult SelectTarget(int32 CasterId, int32 TargetId, int64 NowMs);
     ECombatResult SelectNextEnemy(int32 CasterId, int64 NowMs);
     ECombatResult ClearTarget(int32 CasterId, int64 NowMs);
+    // During a cast, the channel or the shared cooldown the ability is queued instead and replaces the one queued before.
     ECombatResult StartAbility(int32 CasterId, FName AbilityId, int64 NowMs);
-    // Ends a running cast, or else a running attack.
+    // Ends a running cast, or else a running attack; either way the queued ability is dropped.
     ECombatResult CancelCast(int32 CasterId, int64 NowMs);
     // Attacks the selected enemy with the weapon's basic attack: again and again with auto attack, following it, else once.
     ECombatResult StartAttack(int32 PlayerId, int64 NowMs);
@@ -537,19 +555,32 @@ private:
     FCombatant* FindNextTarget(const FCombatant& Enemy);
     bool CanChase(const FCombatant& Enemy, const FCombatant* Target) const;
     void RecordKill(FCombatant& Enemy);
+    ECombatResult CheckAbilityUser(const FCombatant& Caster, const FCombatAbility* Ability) const;
+    // When the running action and the shared cooldown are over.
+    static int64 GetFreeMs(const FCombatant& Player);
+    int64 GetQueueDueMs(const FCombatant& Player) const;
+    // Starts the ability now, or with bWalkToCast takes a step towards its target and keeps it queued.
+    ECombatResult UseAbility(FCombatant& Caster, const FCombatAbility& Ability);
+    ECombatResult BeginAbility(FCombatant& Caster, const FCombatAbility& Ability);
+    void StartQueued(FCombatant& Player);
+    void StepIntoReach(FCombatant& Player, int32 TargetId, int32 RangeCm);
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
     int32 ScaleWeaponDamage(const FCombatant& Player, int32 Damage) const;
     void BeginAttack(FCombatant& Player, int32 TargetId);
     void Swing(FCombatant& Player);
     void EndAttack(FCombatant& Player, ECombatResult Reason);
     void StartEnemyAttack(FCombatant& Enemy);
+    const FEnemyAttack* ChooseAttack(const FCombatant& Enemy) const;
     void ResolveEnemyStrike(FCombatant& Enemy);
+    void StrikeArea(FCombatant& Enemy);
+    void HitPlayer(FCombatant& Enemy, FCombatant& Target);
     void CancelWindUp(FCombatant& Enemy, ECombatResult Reason);
     void AdvanceUnleash(FCombatant& Player);
     void EndUnleash(FCombatant& Player, ECombatResult Reason);
     void GrantOrbs(const FKillRecord& Kill);
     // Seeded by the key: a replayed decision rolls the same result.
-    bool RollChance(const FString& Key, int32 Chance, int32 OutOf) const;
+    int32 Roll(const FString& Key, int32 OutOf) const;
+    bool RollChance(const FString& Key, int32 Chance, int32 OutOf) const { return Roll(Key, OutOf) < Chance; }
     void ApplyDamage(FCombatant& Source, FCombatant& Target, FName AbilityId, int32 Amount, int32 Intended);
     void Interrupt(FCombatant& Caster, ECombatResult Reason);
 

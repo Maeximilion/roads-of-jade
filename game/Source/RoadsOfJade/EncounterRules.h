@@ -36,15 +36,30 @@ struct FEncounterTierRules
 
 const FEncounterTierRules& GetTierRules(EEncounterTier Tier);
 
-// An announced attack of a stronger enemy; a Normal enemy only uses its basic strike.
-struct FEnemySkill
+// Where a heavy attack lands. Place and size are fixed when the attack starts, who is hit only at the impact.
+enum class EAttackArea : uint8
+{
+    // Light attacks: the target that was in reach at the start.
+    Target,
+    // From the enemy through the place of the target: LengthCm long and HalfWidthCm to each side.
+    Lane,
+    // LengthCm around the enemy.
+    AroundSelf,
+};
+
+// One attack of a species (owner decision 87): a light one always hits, a heavy one hits an area that can be left.
+struct FEnemyAttack
 {
     FName Id;
-    int32 WindUpMs;
-    int32 DamagePercent;
-    // Chance per attack in per mille, drawn anew each time, so the skill can also come twice in a row (owner decision
-    // 56). With several skills, the first in the list whose draw succeeds. 250 is a prototype value for #55.
-    int32 ChancePermille;
+    // From the start of the attack to its impact.
+    int32 StrikeMs = 0;
+    // Each attack is drawn anew by weight, so a heavy one can also come twice in a row (owner decision 56).
+    int32 Weight = 1;
+    bool bHeavy = false;
+    int32 DamagePercent = 100;
+    EAttackArea Area = EAttackArea::Target;
+    int32 LengthCm = 0;
+    int32 HalfWidthCm = 0;
 };
 
 // Normal-tier values of one enemy family. A Unique family carries its own values.
@@ -59,9 +74,9 @@ struct FEnemyFamily
     // Distance from home beyond which the enemy gives up its target.
     int32 LeashRangeCm;
     int32 Experience;
-    // The basic strike's announcement; the interval runs from strike to strike and is never shorter.
-    int32 WindUpMs = 0;
-    TArray<FEnemySkill> Skills;
+    // The same for every tier of the species, a light one first. The interval runs from one light impact to the next.
+    // Without attacks the family strikes at once with its damage.
+    TArray<FEnemyAttack> Attacks;
 };
 
 struct FLootRow

@@ -3,6 +3,7 @@
 #include "CombatRules.h"
 #include "Containers/Set.h"
 #include "Containers/UnrealString.h"
+#include "EffectLevels.h"
 #include "Math/Vector2D.h"
 #include "UObject/NameTypes.h"
 
@@ -111,6 +112,7 @@ public:
     EHudArrangement Arrangement = EHudArrangement::Classic;
     // Owner decision 62: on by default. Only the wish; the server repeats the attack or not.
     bool bAutoAttack = true;
+    FEffectLevels Effects;
     // The nearest size the HUD offers.
     static int32 SnapHudPercent(double Percent);
 

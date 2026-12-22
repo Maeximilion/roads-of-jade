@@ -172,6 +172,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     Bars.HudPercent = 135;
     Bars.Arrangement = EHudArrangement::Centre;
     Bars.bAutoAttack = false;
+    Bars.Effects = { { EEffectLevel::Ultra, EEffectLevel::Reduced, EEffectLevel::SignalsOnly } };
 
     bool bDamaged = true;
     const FActionBars Loaded = FActionBars::Load(Bars.Save(), Known, bDamaged);
@@ -180,6 +181,8 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Saved page"), Loaded.GetPage(), 3);
     TestEqual(TEXT("Saved slot on the last page"), Loaded.Get(MainSlot(39)), Slash);
     TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre && !Loaded.bAutoAttack);
+    TestTrue(TEXT("Saved effect levels"), Loaded.Effects[EEffectSource::Own] == EEffectLevel::Ultra
+        && Loaded.Effects[EEffectSource::Group] == EEffectLevel::Reduced && Loaded.Effects[EEffectSource::Others] == EEffectLevel::SignalsOnly);
     TestEqual(TEXT("Saved position"), Loaded.Options.Position, FVector2D(0.25, 0.5));
 
     const FString Defaults = FActionBars().Save();
@@ -221,6 +224,12 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
         const FActionBars Fallback = LoadWith(TEXT("\"arrangement\": \"B\""), Odd);
         TestTrue(FString::Printf(TEXT("Arrangement falls back: %s"), Odd), bDamaged && Fallback.Arrangement == EHudArrangement::Classic);
         TestTrue(TEXT("The rest of the save stays"), Fallback.HudPercent == 135 && Fallback.Get(MainSlot(0)) == Cut);
+    }
+    for (const TCHAR* Odd : { TEXT("\"effectsOthers\": 4"), TEXT("\"effectsOthers\": -1"), TEXT("\"effectsOthers\": 0.5"), TEXT("\"effectsOthers\": \"0\""), TEXT("\"other\": 0") })
+    {
+        const FActionBars Fallback = LoadWith(TEXT("\"effectsOthers\": 0"), Odd);
+        TestTrue(FString::Printf(TEXT("Effect level falls back: %s"), Odd), bDamaged && Fallback.Effects[EEffectSource::Others] == EEffectLevel::Standard);
+        TestTrue(TEXT("The other levels stay"), Fallback.Effects[EEffectSource::Own] == EEffectLevel::Ultra);
     }
     TestTrue(TEXT("A save from before auto attack has it on"), LoadWith(TEXT("\"autoAttack\": false"), TEXT("\"other\": 1")).bAutoAttack);
     TestTrue(TEXT("Wrong type keeps the default"), LoadWith(TEXT("\"vertical\": false"), TEXT("\"vertical\": 3")).Options.bVertical);

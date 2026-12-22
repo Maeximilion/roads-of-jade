@@ -48,15 +48,18 @@ const FEncounterContent& GetChinaEncounterContent()
     static const FEncounterContent Content = []
     {
         FEncounterContent Result;
-        // Id, health, damage, attack range, interval, move cm/s, leash, experience, wind-up, skills. Prototype
-        // values: a small animal strikes faster and weaker, so damage per second stays comparable.
+        // Id, health, damage, attack range, interval, move cm/s, leash, experience, attacks (id, strike ms, weight,
+        // heavy, damage %, area, length, half width). Prototype values: a small animal strikes faster and weaker, so
+        // damage per second stays comparable; one attack in four is heavy where the species has one.
         Result.Families = {
-            { FName(TEXT("FieldRat")), 60, 6, 250, 1500, 400, 2500, 10, 300,
-                { { FName(TEXT("FieldRatLeap")), 1000, 200, 250 } } },
-            { FName(TEXT("RoadBandit")), 70, 9, 250, 2000, 450, 3000, 12, 500,
-                { { FName(TEXT("RoadBanditCleave")), 1500, 200, 250 } } },
-            { FName(TEXT("Ershu")), 150, 10, 250, 2000, 500, 3000, 60, 500,
-                { { FName(TEXT("ErshuGlideStrike")), 1500, 200, 250 } } },
+            { FName(TEXT("FieldRat")), 60, 6, 250, 1500, 400, 2500, 10,
+                { { FName(TEXT("FieldRatBite")), 300 } } },
+            { FName(TEXT("RoadBandit")), 70, 9, 250, 2000, 450, 3000, 12,
+                { { FName(TEXT("RoadBanditSlash")), 500, 3 },
+                    { FName(TEXT("RoadBanditCleave")), 1500, 1, true, 200, EAttackArea::AroundSelf, 300 } } },
+            { FName(TEXT("Ershu")), 150, 10, 250, 2000, 500, 3000, 60,
+                { { FName(TEXT("ErshuBite")), 500, 3 },
+                    { FName(TEXT("ErshuGlideStrike")), 1500, 1, true, 200, EAttackArea::Lane, 600, 100 } } },
         };
 
         const auto Add = [&Result](const TCHAR* Profile, const TCHAR* Item, const int32 Permille, const int32 Quantity,
