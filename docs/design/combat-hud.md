@@ -35,7 +35,7 @@ Arrangement A, "classic", is the default (decision 58).
 
 The default is small, as in a classic MMO, so that the picture stays free and group frames have room (decision 59). At 100% no text is smaller than 12 pixels.
 
-- **HUD settings** open from the menu and from the gear at the own bar: a size slider from 70% to 150% in steps of 5 with its value and a reset, the arrangement A or B, the options of the own bar, and auto attack on or off (on by default, decision 62).
+- **HUD settings** open from the menu and from the gear at the own bar: a size slider from 70% to 150% in steps of 5 with its value and a reset, the arrangement A or B, the options of the own bar, auto attack on or off (on by default, decision 62), and the [effect level](../combat-signals.md#effect-levels) for the player, the group and others.
 - One size scales the HUD and the windows together. Size and arrangement are saved like the options of the own bar.
 - The range and the steps are the draft's values, not a rule.
 

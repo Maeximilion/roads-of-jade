@@ -270,7 +270,9 @@ void SCombatHud::PaintScreenEdge(FCombatHudPainter& Paint) const
     {
         const float Age = static_cast<float>(Now - (Self->UnleashEndsMs - GetBaseCombatRules().Unleash.DurationMs));
         Edge(Rgb(0x0a3b2b, 0.6f * FMath::Clamp(Age / 1200.0f, 0.0f, 1.0f)));
-        if (Age < FlashMs && !bReducedMotion)
+        // The flash over the whole screen is decoration; the cord and the ring show the start at every level.
+        const bool bFlash = ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0) != EEffectShow::Hidden;
+        if (Age < FlashMs && !bReducedMotion && bFlash)
         {
             const float Share = Age / FlashMs;
             Paint.Box(FVector2D::ZeroVector, LocalSize, FLinearColor(1.0f, 1.0f, 1.0f, 0.7f * (Share < 0.12f ? Share / 0.12f : (1.0f - Share) / 0.88f)));
@@ -967,7 +969,7 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     const FVector2D BarAt = Bars.GetOwnBarPosition(LocalSize, U);
     const double BarWidth = Bars.GetOwnBarSize(U).X;
     const bool bLeft = BarAt.X + BarWidth * 0.5 > LocalSize.X * 0.5;
-    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 296.0),
+    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 358.0),
         FVector2D(bLeft ? BarAt.X - (WidthPx + 8.0) * U : BarAt.X + BarWidth + 8.0 * U, BarAt.Y));
     const double Width = (WidthPx - 30.0) * U;
 
@@ -1024,6 +1026,21 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     Paint.Text(At + FVector2D(0.0, 227.5 * U), LOCTEXT("AutoAttack", "Auto attack"), 13.0f, Dim, LeftMiddle);
     PaintButton(Paint, Auto, AutoSize, OnOff(Bars.bAutoAttack), Bars.bAutoAttack);
     Hits.Add({ FBox2D(Auto, Auto + AutoSize), EHit::Option, {}, 6 });
+
+    // One click goes to the next level; the three follow EEffectSource.
+    Paint.Text(At + FVector2D(0.0, 248.0 * U), LOCTEXT("EffectLevels", "Effects"), 13.0f, Dim);
+    const FText Sources[] = { LOCTEXT("EffectsOwn", "Own"), LOCTEXT("EffectsGroup", "Group"), LOCTEXT("EffectsOthers", "Others") };
+    const FText Levels[] = { LOCTEXT("EffectSignals", "Signals only"), LOCTEXT("EffectReduced", "Reduced"), LOCTEXT("EffectStandard", "Standard"),
+        LOCTEXT("EffectUltra", "Ultra") };
+    static_assert(UE_ARRAY_COUNT(Levels) == static_cast<int32>(EEffectLevel::Count));
+    const FVector2D LevelSize((Width - 16.0 * U) / 3.0, 21.0 * U);
+    for (int32 Source = 0; Source < UE_ARRAY_COUNT(Sources); ++Source)
+    {
+        const FVector2D Button = At + FVector2D(Source * (LevelSize.X + 8.0 * U), 283.0 * U);
+        Paint.Text(Button - FVector2D(0.0, 16.0 * U), Sources[Source], 12.0f, Paper);
+        PaintButton(Paint, Button, LevelSize, Levels[static_cast<int32>(Bars.Effects.Levels[Source])], false);
+        Hits.Add({ FBox2D(Button, Button + LevelSize), EHit::Option, {}, 7 + Source });
+    }
 }
 
 void SCombatHud::PaintOrbFlights(FCombatHudPainter& Paint) const

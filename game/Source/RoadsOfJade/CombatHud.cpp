@@ -327,6 +327,14 @@ void SCombatHud::ToggleOption(const int32 Option)
         Controller->Bars.bAutoAttack = !Controller->Bars.bAutoAttack;
         Controller->StateAutoAttack();
         break;
+    case 7:
+    case 8:
+    case 9:
+    {
+        EEffectLevel& Level = Controller->Bars.Effects.Levels[Option - 7];
+        Level = static_cast<EEffectLevel>((static_cast<int32>(Level) + 1) % static_cast<int32>(EEffectLevel::Count));
+        break;
+    }
     default: Options.SizePercent = Options.SizePercent == 100 ? 120 : Options.SizePercent == 120 ? 80 : 100; break;
     }
 }

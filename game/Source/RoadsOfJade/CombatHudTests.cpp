@@ -236,6 +236,13 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     Rig.Click(Rig.Settings(340.0 - 30.0, 227.0));
     TestTrue(TEXT("Auto attack on reaches the server"), Bars.bAutoAttack && Rig.Player().bAutoAttack);
 
+    // Each source has its own button; a click goes on by one level and wraps around after Ultra.
+    Rig.Click(Rig.Settings(50.0, 293.0));
+    Rig.Click(Rig.Settings(290.0, 293.0));
+    Rig.Click(Rig.Settings(290.0, 293.0));
+    TestTrue(TEXT("Effect levels by click"), Bars.Effects[EEffectSource::Own] == EEffectLevel::Ultra
+        && Bars.Effects[EEffectSource::Group] == EEffectLevel::Standard && Bars.Effects[EEffectSource::Others] == EEffectLevel::SignalsOnly);
+
     // Over the window nothing beneath it reacts, and Esc closes the top-most window first.
     Bars.Options = FOwnBarOptions();
     Bars.Assign({ EActionBar::Main, 0 }, Guard);
