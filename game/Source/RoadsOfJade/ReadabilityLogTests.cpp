@@ -67,8 +67,14 @@ bool FReadabilityLogTest::RunTest(const FString& Parameters)
     Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.SetHidden(Player, true, 2000); });
     Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.RemoveFromZone(Player, 2000); });
     Counts(TEXT("Hidden or gone is not walking out"), 2, 1);
+    Heavy([](FCombatEncounter& Fight, const int32 Player)
+    {
+        Fight.MoveCombatant(Player, { -1000, 0 }, 2000);
+        Fight.SetHidden(Player, true, 3000);
+    });
+    Counts(TEXT("Hidden only after the impact, read later"), 3, 1);
     Heavy([](FCombatEncounter&, int32) {}, 1);
-    Counts(TEXT("A light attack does not count"), 2, 1);
+    Counts(TEXT("A light attack does not count"), 3, 1);
 
     TestEqual(TEXT("No response yet"), Log.GetResponse(0.5), 0.0);
     for (int32 Value = 20; Value >= 1; --Value)
@@ -78,7 +84,7 @@ bool FReadabilityLogTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Median"), Log.GetResponse(0.5), 10.0);
     TestEqual(TEXT("95% within"), Log.GetResponse(0.95), 19.0);
     TestEqual(TEXT("Summary"), Log.GetSummary(),
-        TEXT("heavy attacks: 2 of 3 walked out of; key to picture: 20 presses, median 10.0 ms, 95% within 19.0 ms"));
+        TEXT("heavy attacks: 3 of 4 walked out of; key to picture: 20 presses, median 10.0 ms, 95% within 19.0 ms"));
     return true;
 }
 }

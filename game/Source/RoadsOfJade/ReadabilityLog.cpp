@@ -11,11 +11,11 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         Cursor = 0;
     }
     NowMs = Fight.GetNowMs();
-    const FCombatant* Player = Fight.Find(PlayerId);
     for (; Cursor < Events.Num(); ++Cursor)
     {
         const FCombatEvent& Event = Events[Cursor];
-        if (Event.Type != ECombatEventType::AreaStruck || Event.TargetId != PlayerId)
+        // Who was already defeated, gone or hidden at the impact walked out of nothing.
+        if (Event.Type != ECombatEventType::AreaStruck || Event.TargetId != PlayerId || Event.Reason != ECombatResult::Accepted)
         {
             continue;
         }
@@ -24,11 +24,6 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         for (int32 Next = Cursor + 1; Next < Events.Num() && Events[Next].TimeMs == Event.TimeMs; ++Next)
         {
             bHit |= Events[Next].Type == ECombatEventType::Hit && Events[Next].SourceId == Event.SourceId && Events[Next].TargetId == PlayerId;
-        }
-        // Who was already defeated, gone or hidden walked out of nothing.
-        if (!bHit && (!Player || Player->IsDefeated() || Player->bGone || Player->bHidden))
-        {
-            continue;
         }
         ++(bHit ? Hit : Evaded);
         Rows += FString::Printf(TEXT("%lld;heavy;%s;%s\n"), Event.TimeMs, *Event.AbilityId.ToString(), bHit ? TEXT("hit") : TEXT("evaded"));

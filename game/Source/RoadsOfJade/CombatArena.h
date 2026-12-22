@@ -208,8 +208,8 @@ private:
     // Waits for the next try while another program holds the file.
     FString UnwrittenRows;
     FDelegateHandle FrameEnd;
-    // When the key of this frame was read, 0 for none.
-    double PressedAt = 0.0;
+    // When each key of this frame was read.
+    TArray<double> PressedAt;
     // Filled by the render threads once the picture is on its way.
     TSharedRef<TQueue<double, EQueueMode::Mpsc>, ESPMode::ThreadSafe> ResponseTimes = MakeShared<TQueue<double, EQueueMode::Mpsc>, ESPMode::ThreadSafe>();
 };

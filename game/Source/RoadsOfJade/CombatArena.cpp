@@ -535,19 +535,25 @@ void ACombatArenaController::StartReadability()
 
 void ACombatArenaController::MarkPress()
 {
-    PressedAt = FPlatformTime::Seconds();
+    PressedAt.Add(FPlatformTime::Seconds());
 }
 
 void ACombatArenaController::OnFrameEnd()
 {
     // The HUD has painted the answer in this frame. The mark runs through the render threads behind that picture.
-    if (PressedAt > 0.0)
+    if (!PressedAt.IsEmpty())
     {
-        ENQUEUE_RENDER_COMMAND(RojResponseTime)([Pressed = PressedAt, Times = ResponseTimes](FRHICommandListImmediate& Commands)
+        ENQUEUE_RENDER_COMMAND(RojResponseTime)([Pressed = MoveTemp(PressedAt), Times = ResponseTimes](FRHICommandListImmediate& Commands)
         {
-            Commands.EnqueueLambda([Pressed, Times](FRHICommandListImmediate&) { Times->Enqueue((FPlatformTime::Seconds() - Pressed) * 1000.0); });
+            Commands.EnqueueLambda([Pressed, Times](FRHICommandListImmediate&)
+            {
+                for (const double At : Pressed)
+                {
+                    Times->Enqueue((FPlatformTime::Seconds() - At) * 1000.0);
+                }
+            });
         });
-        PressedAt = 0.0;
+        PressedAt.Reset();
     }
 }
 

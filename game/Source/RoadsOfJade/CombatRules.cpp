@@ -1769,6 +1769,12 @@ const FEnemyAttack* FCombatEncounter::ChooseAttack(const FCombatant& Enemy) cons
     return Family->Attacks.FindByPredicate([&Draw](const FEnemyAttack& Attack) { return (Draw -= Attack.Weight) < 0; });
 }
 
+static ECombatResult FindAbsence(const FCombatant& Target)
+{
+    return Target.bGone ? ECombatResult::TargetGone : Target.IsDefeated() ? ECombatResult::TargetDefeated
+        : Target.bHidden ? ECombatResult::TargetHidden : ECombatResult::Accepted;
+}
+
 // Owner decision 87: a light strike never misses, whoever was in reach when the wind-up started is hit, also after
 // walking away. A heavy one hits whoever stands in its area at the impact.
 void FCombatEncounter::ResolveEnemyStrike(FCombatant& Enemy)
@@ -1779,10 +1785,9 @@ void FCombatEncounter::ResolveEnemyStrike(FCombatant& Enemy)
         return;
     }
     FCombatant& Target = *FindMutable(Enemy.WindUpTargetId);
-    if (Target.bGone || Target.IsDefeated() || Target.bHidden)
+    if (const ECombatResult Absence = FindAbsence(Target); Absence != ECombatResult::Accepted)
     {
-        CancelWindUp(Enemy, Target.bGone ? ECombatResult::TargetGone
-            : Target.IsDefeated() ? ECombatResult::TargetDefeated : ECombatResult::TargetHidden);
+        CancelWindUp(Enemy, Absence);
         return;
     }
     Enemy.bWindingUp = false;
@@ -1801,7 +1806,8 @@ void FCombatEncounter::StrikeArea(FCombatant& Enemy)
             Hit.Add(&Player);
         }
     }
-    Events.Add({ NowMs, ECombatEventType::AreaStruck, Enemy.Id, Enemy.WindUpTargetId, Enemy.WindUpSkill, Hit.Num(), ECombatResult::Accepted });
+    Events.Add({ NowMs, ECombatEventType::AreaStruck, Enemy.Id, Enemy.WindUpTargetId, Enemy.WindUpSkill, Hit.Num(),
+        FindAbsence(*FindMutable(Enemy.WindUpTargetId)) });
     for (FCombatant* Player : Hit)
     {
         HitPlayer(Enemy, *Player);
