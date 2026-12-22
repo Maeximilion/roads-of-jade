@@ -711,7 +711,7 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
     const int64 FreeMs = GetFreeMs(*Caster);
     if (NowMs >= FreeMs)
     {
-        return UseAbility(*Caster, *Ability);
+        return UseAbility(*Caster, *Ability, Caster->TargetId.Get(0));
     }
     // Focus, target and range can still change; they are checked at the start.
     if (FreeMs < Caster->AbilityReadyMs.FindRef(AbilityId))
@@ -719,6 +719,7 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
         return ECombatResult::AbilityCooldown;
     }
     Caster->QueuedAbility = AbilityId;
+    Caster->QueueTargetId = 0;
     Caster->QueueRetryMs = 0;
     return ECombatResult::Accepted;
 }
@@ -756,34 +757,36 @@ void FCombatEncounter::StartQueued(FCombatant& Player)
 {
     const FCombatAbility* Ability = Rules.FindAbility(Player.QueuedAbility);
     Player.QueuedAbility = NAME_None;
+    const int32 TargetId = Player.QueueTargetId != 0 ? Player.QueueTargetId : Player.TargetId.Get(0);
     ECombatResult Result = CheckAbilityUser(Player, Ability);
     if (Result == ECombatResult::Accepted)
     {
-        Result = UseAbility(Player, *Ability);
+        Result = UseAbility(Player, *Ability, TargetId);
     }
     if (Result != ECombatResult::Accepted)
     {
-        Events.Add({ NowMs, ECombatEventType::QueueRefused, Player.Id, Player.TargetId.Get(0), Ability->Id, 0, Result });
+        Events.Add({ NowMs, ECombatEventType::QueueRefused, Player.Id, TargetId, Ability->Id, 0, Result });
     }
 }
 
-ECombatResult FCombatEncounter::UseAbility(FCombatant& Caster, const FCombatAbility& Ability)
+ECombatResult FCombatEncounter::UseAbility(FCombatant& Caster, const FCombatAbility& Ability, const int32 TargetId)
 {
-    const ECombatResult Result = BeginAbility(Caster, Ability);
-    // Like the basic attack, nobody walks by itself with auto attack off.
-    if (Result != ECombatResult::TargetOutOfRange || !Rules.bWalkToCast || !Caster.bAutoAttack)
+    const ECombatResult Result = BeginAbility(Caster, Ability, TargetId);
+    // Owner, 2026-12-22: as in Silkroad Online the character walks up and then acts. Like the basic attack, nobody
+    // walks by itself with auto attack off.
+    if (Result != ECombatResult::TargetOutOfRange || !Caster.bAutoAttack)
     {
         return Result;
     }
-    // shortcut: it follows the current selection, not the one at the press; lock the target if the owner picks this variant.
     EndAttack(Caster, ECombatResult::Replaced);
-    StepIntoReach(Caster, Caster.TargetId.GetValue(), Ability.RangeCm);
+    StepIntoReach(Caster, TargetId, Ability.RangeCm);
     Caster.QueuedAbility = Ability.Id;
+    Caster.QueueTargetId = TargetId;
     Caster.QueueRetryMs = Caster.StepReadyMs;
     return ECombatResult::Accepted;
 }
 
-ECombatResult FCombatEncounter::BeginAbility(FCombatant& Caster, const FCombatAbility& Ability)
+ECombatResult FCombatEncounter::BeginAbility(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId)
 {
     if (NowMs < Caster.AbilityReadyMs.FindRef(Ability.Id))
     {
@@ -794,8 +797,8 @@ ECombatResult FCombatEncounter::BeginAbility(FCombatant& Caster, const FCombatAb
     {
         return ECombatResult::NotEnoughFocus;
     }
-    // The selection at the start is locked for the whole cast.
-    const int32 TargetId = Ability.IsSelfBuff() ? Caster.Id : Caster.TargetId.Get(0);
+    // The target is locked for the whole cast.
+    TargetId = Ability.IsSelfBuff() ? Caster.Id : TargetId;
     if (!Ability.IsSelfBuff())
     {
         const ECombatResult TargetCheck = CheckTarget(Caster, TargetId, Ability.RangeCm, true);
@@ -880,6 +883,11 @@ ECombatResult FCombatEncounter::StartAttack(const int32 PlayerId, const int64 At
         return Status;
     }
     EndAttack(*Player, ECombatResult::Replaced);
+    // The last command counts: an ability still walking up gives way. One that only waits goes first, as before.
+    if (Player->QueueTargetId != 0)
+    {
+        Player->QueuedAbility = NAME_None;
+    }
     BeginAttack(*Player, TargetId);
     Swing(*Player);
     return ECombatResult::Accepted;
