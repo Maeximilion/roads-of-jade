@@ -22,7 +22,7 @@ Every species has light and heavy attacks or only light ones (decision 87). The 
 | `RoadBandit` | 9 | 2 s | `RoadBanditSlash` | 0.5 s | `RoadBanditCleave` | 1.5 s | 200% | Circle of 3 m around the bandit |
 | `Ershu` (Unique) | 10 | 2 s | `ErshuBite` | 0.5 s | `ErshuGlideStrike` | 1.5 s | 200% | Lane from the Ershu through the target's place, 6 m long, 1 m to each side |
 
-The heavy wind-up follows the proposal of [#188](https://github.com/Maeximilion/roads-of-jade/issues/188): at least the way out on foot plus half a second, never below 1 s. Each family has its own pace: small animals strike faster and weaker, heavy creatures slower and harder, and the light damage per second stays between 4 and 5. No heavy family exists yet.
+The heavy wind-up follows the proposal of [#188](https://github.com/Maeximilion/roads-of-jade/issues/188): at least the way out on foot plus half a second, never below 1 s. Each family has its own pace: small animals strike faster and weaker, large creatures slower and harder, and the light damage per second stays between 4 and 5. No family of large creatures exists yet.
 
 **What the player sees.** Movement and sound will announce every heavy attack; only a Unique also shows its area on the ground. The animations and sounds do not exist yet, so today nothing shows an ordinary enemy's blow coming, also not a bandit's cleave. For them a client needs the attack's ID and time from `AttackWindUp`, and for the ground the locked area (`AreaFromCm`, `AreaToCm`, and length and width from the family data).
 
