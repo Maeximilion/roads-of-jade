@@ -10,7 +10,7 @@ Every species has light and heavy attacks or only light ones (decision 87). The 
 | --- | --- |
 | Wind-up | Every attack of an enemy in reach starts with a wind-up: `AttackWindUp` names the enemy, the target, the attack and the time to the impact. The enemy stands still meanwhile. |
 | Light impact | It never misses: whoever was in reach when the wind-up started is hit, also after walking away. |
-| Heavy impact | It hits an area. Place, direction and size are fixed when the wind-up starts, who is hit is decided at the impact: every player inside, also one who was not the target or walked in late. Whoever left in time takes nothing. `AreaStruck` carries the number of players hit, also 0, and a `Hit` for each follows. |
+| Heavy impact | It hits an area. Place, direction and size are fixed when the wind-up starts, who is hit is decided at the impact: every player inside, also one who was not the target or walked in late, but nobody who is hidden. Whoever left in time takes nothing. `AreaStruck` carries the number of players hit, also 0, and a `Hit` for each follows. |
 | Guard | A guard raised before the impact lowers the damage of both. |
 | No impact | An enemy that is defeated or removed ends its attack with a `CastInterrupted`. So does a light attack whose target is gone, defeated or hidden at the impact. A heavy one still strikes its area. |
 | Draw | Each attack is drawn at random by weight, one in four heavy, so heavy ones can follow each other directly (decision 56). The server draws by enemy, life and attack number; no client command changes the result. |
@@ -84,7 +84,7 @@ The player sets the levels in the HUD settings; they are saved with the other op
 
 ## Not yet
 
-- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight and the attack signs: transformation, shockwave, enemy wind-up animation, sound and effects. The [effect levels](#effect-levels) wait for them.
+- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight, the growth while unleashed and the attack signs: the rest of the transformation (aura, posture, glowing weapon), shockwave, enemy wind-up animation, sound and effects. The [effect levels](#effect-levels) wait for them.
 - The readability tests with people: low preset, reduced volume, competing effects, raid sample.
 - Support credit for orbs on ordinary enemies: with groups ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)).
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.

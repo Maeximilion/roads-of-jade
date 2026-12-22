@@ -2,12 +2,15 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArenaStandIns.h"
 #include "CombatArena.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Input/Events.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
@@ -391,12 +394,16 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
             TestTrue(FString::Printf(TEXT("%s: reach of the cut at %d cm"), When, Cm),
                 (Fight.GetTargetStatus(Player, Cut) == ECombatResult::Accepted) == (Cm == 300));
         }
-        FCombatant Striker = *Fight.Find(Foe);
-        Striker.Attack = &GetChinaEncounterContent().FindFamily(TEXT("RoadBandit"))->Attacks[1];
+        // A cleave of 3 m that lands right now, resolved by the server.
+        FCombatant& Striker = const_cast<FCombatant&>(*Fight.Find(Foe));
         for (const int32 Cm : { 300, 301 })
         {
+            Striker.Attack = &GetChinaEncounterContent().FindFamily(TEXT("RoadBandit"))->Attacks[1];
             Striker.AreaFromCm = { Cm, 0 };
-            TestEqual(FString::Printf(TEXT("%s: hit by a circle of 3 m from %d cm"), When, Cm), IsInArea(Striker, Fight.Find(Player)->PositionCm), Cm == 300);
+            Striker.bWindingUp = true;
+            Striker.WindUpEndsMs = Fight.GetNowMs();
+            Fight.AdvanceTo(Fight.GetNowMs());
+            TestEqual(FString::Printf(TEXT("%s: hit from %d cm"), When, Cm), Fight.GetEvents().Last().Type == ECombatEventType::Hit, Cm == 300);
         }
     };
     const auto Feet = [Body] { return Body->Bounds.Origin.Z - Body->Bounds.BoxExtent.Z; };
@@ -404,6 +411,7 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
     Unchanged(TEXT("Before"));
     TestEqual(TEXT("Normal size"), Pawn->GetBodyScale(), 1.0f);
     const double Ground = Feet();
+    const double Height = Body->Bounds.BoxExtent.Z;
     Fight.SetOrbs(Player, GetBaseCombatRules().Unleash.MaxOrbs);
     TestTrue(TEXT("The channel starts"), Fight.Unleash(Player, 0) == ECombatResult::Accepted);
     Step(0.5f);
@@ -421,15 +429,26 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
         }
     }
     TestEqual(TEXT("12% larger after a second"), Last, 1.12f, 0.0001f);
+    TestEqual(TEXT("and so is the visible body"), Body->Bounds.BoxExtent.Z, Height * 1.12, 0.1);
     TestEqual(TEXT("The feet stay on the ground"), Feet(), Ground, 0.1);
     Step(0.1f);
     Unchanged(TEXT("Unleashed"));
+    // A local model takes the size over; an engine mesh stands in for it.
+    UArenaStandIns* StandIns = NewObject<UArenaStandIns>();
+    StandIns->PlayerMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EditorMeshes/SkeletalMesh/DefaultSkeletalMesh.DefaultSkeletalMesh"));
+    ACombatArenaMode* Mode = Rig.World->GetAuthGameMode<ACombatArenaMode>();
+    Rig.Controller->Possess(Pawn);
+    Mode->ShowStandIns(*StandIns);
+    Mode->Tick(0.016f);
+    const TActorIterator<AArenaFigures> Figures(Rig.World);
+    TestTrue(TEXT("The model grows with the body"), Figures && Figures->GetPlayer()->GetComponentScale().Equals(FVector(1.12), 0.001));
     Fight.AdvanceTo(61500);
     Step(0.5f);
     TestTrue(TEXT("It shrinks at the end"), Pawn->GetBodyScale() < 1.12f && Pawn->GetBodyScale() > 1.0f);
     Unchanged(TEXT("While shrinking"));
     Step(0.6f);
     TestEqual(TEXT("Back to normal"), Pawn->GetBodyScale(), 1.0f);
+    TestEqual(TEXT("The visible body too"), Body->Bounds.BoxExtent.Z, Height, 0.1);
     Unchanged(TEXT("After"));
     return true;
 }
