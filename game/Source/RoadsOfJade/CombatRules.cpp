@@ -772,9 +772,8 @@ void FCombatEncounter::StartQueued(FCombatant& Player)
 ECombatResult FCombatEncounter::UseAbility(FCombatant& Caster, const FCombatAbility& Ability, const int32 TargetId)
 {
     const ECombatResult Result = BeginAbility(Caster, Ability, TargetId);
-    // Owner, 2026-12-22: as in Silkroad Online the character walks up and then acts. Like the basic attack, nobody
-    // walks by itself with auto attack off.
-    if (Result != ECombatResult::TargetOutOfRange || !Caster.bAutoAttack)
+    // Owner decision 114: as in Silkroad Online the character walks up and then acts, also with auto attack off.
+    if (Result != ECombatResult::TargetOutOfRange)
     {
         return Result;
     }

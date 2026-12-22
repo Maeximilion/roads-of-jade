@@ -36,12 +36,12 @@ The reconnect probe reuses the same server combatant after leaving the zone and 
 
 ### Weapon choice
 
-Use level 1, 100 health, no mastery allocation and either starter weapon. Auto attack is off; with it on, the character walks into reach instead of being refused. The enemy stands at 12 m, has 32 health and swings for 9 damage at 2.5 m every second after the first hit.
+Use level 1, 100 health, no mastery allocation and either starter weapon. The enemy stands at 12 m, has 32 health and swings for 9 damage at 2.5 m every second after the first hit.
 
 | Build | Decision and input | Observed result |
 | --- | --- | --- |
 | Bow | Start `BowShot` at 0 s, move at 0.5 s to interrupt it, and release the instant `PinningArrow` at 1 s for 10 damage. Reposition at 1.2 s, then stand still and fire `BowShot` at 2 s and 3.5 s. | Win at 5 s with 100 health. |
-| Hengdao | Try `RisingSlash` at 12 m and get an out-of-range result. Close to 2.5 m at 1 s, commit to the 0.5 s cast for 22 damage, then finish with `HengdaoCut` at 2.5 s after the enemy's return hit. | Win at 2.5 s with 91 health. |
+| Hengdao | `RisingSlash` does not reach 12 m; pressed there, it would walk the character in. Close to 2.5 m at 1 s instead, commit to the 0.5 s cast for 22 damage, then finish with `HengdaoCut` at 2.5 s after the enemy's return hit. | Win at 2.5 s with 91 health. |
 
 The trial uses the starter kit from #22. `PinningArrow` is the quick-shot identifier from that kit. Its trial behavior is an instant hit.
 

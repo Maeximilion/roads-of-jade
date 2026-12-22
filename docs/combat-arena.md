@@ -38,7 +38,7 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 
 | Input | Action |
 | --- | --- |
-| 1 to 0 | Use the slot of the shown main page; with auto attack on, the server first walks the player into reach |
+| 1 to 0 | Use the slot of the shown main page; out of reach the server first walks the player up to the target |
 | Alt with 1 to 0 | Use the slot of the own bar |
 | F1 to F4, or the arrows beside the slots | Show page 1 to 4 of the main bar |
 | Attack slot (key 1 in the first layout), or left click on the targeted enemy | Attack; with auto attack the server repeats it and walks the player up to the target |

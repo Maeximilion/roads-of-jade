@@ -307,7 +307,7 @@ bool FEncounterSoloTest::RunTest(const FString& Parameters)
 
     // Aggro and chase: the first hit pulls the rat, which follows the retreating player.
     Fight.SelectTarget(Player, Rat, 0);
-    Same(*this, TEXT("Four metres is too far for a cut"), Fight.StartAbility(Player, HengdaoCut, 0), ECombatResult::TargetOutOfRange);
+    Same(*this, TEXT("Four metres is too far for a cut"), Fight.GetTargetStatus(Player, HengdaoCut), ECombatResult::TargetOutOfRange);
     Fight.MoveCombatant(Player, { 150, 0 }, 500);
     Same(*this, TEXT("The first cut lands"), Fight.StartAbility(Player, HengdaoCut, 1000), ECombatResult::Accepted);
     TestEqual(TEXT("The first hitter holds aggro"), Fight.Find(Rat)->AggroId.Get(0), Player);
