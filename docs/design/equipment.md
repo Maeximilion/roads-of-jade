@@ -171,7 +171,7 @@ The table shows the pure sets for a caster without that bonus (elemental damage 
 | Half and half | 1.35 | 1.29 | 1.14 |
 | Spells only | 1.47 | 1.26 | 0.94 |
 
-The script compares all 65 allowed combinations at every share of spell damage in steps of 1%. The best mix gains at most 1.4% over the best pure set for a caster and 0.8% for a pure weapon fighter, less than the bonus of a pure medium set is worth. Medium is the best choice for a caster only while 19 to 28% of the damage comes from spells; otherwise it is the safe middle.
+The script compares all 65 allowed combinations at every share of spell damage in steps of 1%. The best mix gains at most 1.4% over the best pure set for a caster and 0.8% for a pure weapon fighter. Medium is the best choice for a caster only while 19 to 28% of the damage comes from spells; otherwise it is the safe middle.
 
 Others see the armour class with the larger share of the weight, and the character carries its mark, also on Low and over a skin (proposal).
 
@@ -238,7 +238,7 @@ A shield goes in the off-hand beside the hengdao, for fighters and for casters a
 | Cap with stones and passives | 25% | 1.43 | 1.39 |
 
 - **The roll keeps an account** per character, as the reference does it: every miss raises the next chance a little and every success lowers it, so the rate is right over many hits and streaks stay short.
-- **Caps:** at most 25% from shield, stones (#192) and passive skills together, at most 50% while a short active skill runs. In the reference a plain shield has 10% and stones raise it to 20%; a passive skill adds up to 15% at the highest rank, and a late active skill 41% for 15 s once a minute. Whether the hengdao line gets such skills is up to #189. The last row of the table shows why the cap matters.
+- **Caps:** at most 25% from shield, stones (#192) and passive skills together, at most 50% while a short active skill runs. In the reference a plain shield has 10% and stones raise it to 20%; a [passive skill](https://srocodex.com/skill/shield-protection) adds up to 15% at the highest rank, and a late [active skill](https://srocodex.com/skill/giant-shield) 41% against weapons for 15 s once a minute. Whether the hengdao line gets such skills is up to #189. The last row of the table shows why the cap matters.
 - **Protection:** a shield also has an own value and a share like armour: 12% of a full heavy set against weapons and 12% of a full cloth set against spells. It never adds attack and never lowers elemental damage.
 - **Levels** are those of the weapon. The price is 12% of a set on top. It has the durability of its quality and loses 1 point per 5 blocked hits; the blocked hit wears no armour. A point costs twice as much to repair as one of the hands piece, in line with its price; the economy table leaves the shield out. At 0 it blocks nothing.
 - The character shows the shield on the arm in combat and on the back otherwise. A skin may change its look, never its outline class (decision 101).
@@ -357,7 +357,7 @@ Base values stay in the game data. One row per item instance:
 | Field | Content |
 | --- | --- |
 | `ItemInstanceId` | Permanent and unique |
-| `ItemId` | Row in the game data: slot, weapon kind, hands (one or two), armour kind, grade, variant, level, set, block chance |
+| `ItemId` | Row in the game data: slot, weapon kind, hands (one or two), armour kind, grade, variant, level needed to wear it, level that sets its values, set, block chance. The two levels differ only for the rare steps: an `Exquisite` piece has the values of variant C and is worn from the level of variant A |
 | `OwnerId`, `Location`, `LocationSlot` | Exactly one place: worn, skin, bag, storage, trade, mail or ground, with the slot there. The only record of what is worn |
 | `Quality` | `Common`, `Uncommon`, `Rare`, `Exquisite`; fixed when the item is created. A rare step fixes the variant (A, B, C) |
 | `Plus` | 0 to 7, default 0 |
@@ -369,7 +369,7 @@ Base values stay in the game data. One row per item instance:
 | `Origin`, `GrantKey` | Drop, merchant, quest, craft or admin; the key makes the grant idempotent |
 | `CreatedAt`, `Version` | UTC; a counter against two changes at once |
 
-Worn equipment and appearance are two separate views on these rows (#29): `Location` worn with the slots `Weapon`, `OffHand`, `Head`, `Shoulders`, `Chest`, `Hands`, `Legs`, `Feet`, `Earring`, `Necklace`, `Ring1`, `Ring2` and `JobClothing`, and `Location` skin with the slots that can show one. An empty slot has no row, and one slot never holds two items. A skin is an item of its own kind without quality, plus, durability or values. Body, face, hair and colours stay in the separate appearance record of #29. Not stored: attack, protection, set state and "broken", which follow from the fields above. The server refuses a level that is too high, a wrong slot, a foreign owner, an item in two places and a shield beside a two-handed weapon. Changing to a two-handed weapon moves the shield to the bag in the same transaction. The account of the block roll is part of the running fight and is not stored.
+Worn equipment and appearance are two separate views on these rows (#29): `Location` worn with the slots `Weapon`, `OffHand`, `Head`, `Shoulders`, `Chest`, `Hands`, `Legs`, `Feet`, `Earring`, `Necklace`, `Ring1`, `Ring2` and `JobClothing`, and `Location` skin with the slots that can show one. An empty slot has no row, and one slot never holds two items. A skin is an item of its own kind without quality, plus, durability or values. Body, face, hair and colours stay in the separate appearance record of #29. Not stored: attack, protection, set state and "broken", which follow from the fields above. The server refuses a level that is too high, a wrong slot, a foreign owner, an item in two places, a shield beside a two-handed weapon and a cloth piece beside another armour kind (E2a). Changing to a two-handed weapon moves the shield to the bag in the same transaction. The account of the block roll is part of the running fight and is not stored.
 
 ## Decided by the owner
 
