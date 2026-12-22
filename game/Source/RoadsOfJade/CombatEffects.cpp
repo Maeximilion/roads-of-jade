@@ -182,6 +182,11 @@ int32 RoadsOfJade::PickTake(const int32 Takes, const int32 Last, FRandomStream& 
     return Takes < 2 || Last < 0 || Last >= Takes ? Random.RandRange(0, FMath::Max(0, Takes - 1)) : (Last + Random.RandRange(1, Takes - 1)) % Takes;
 }
 
+ACombatEffects::ACombatEffects()
+{
+    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
 void ACombatEffects::SetUp(UCombatEffectSet* InSet)
 {
     Set = InSet;
@@ -207,6 +212,11 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
     {
         return;
     }
+    if (OwnFigure && RootComponent->GetAttachParent() != OwnFigure)
+    {
+        RootComponent->AttachToComponent(OwnFigure, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+        RootComponent->SetWorldLocation(FVector(OwnFigure->GetComponentLocation().X, OwnFigure->GetComponentLocation().Y, GroundZ));
+    }
     TArray<FCombatCue> New;
     if (Cues.Read(Fight, New))
     {
@@ -220,7 +230,7 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
     {
         if (!Cue.bEnds)
         {
-            Start(Cue, Fight, OwnId, Levels, OwnFigure, CameraAt, GroundZ);
+            Start(Cue, Fight, OwnId, Levels, CameraAt, GroundZ);
             continue;
         }
         for (int32 Index = Running.Num() - 1; Index >= 0; --Index)
@@ -280,17 +290,17 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
 }
 
 void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels,
-    USceneComponent* OwnFigure, const FVector CameraAt, const double GroundZ)
+    const FVector CameraAt, const double GroundZ)
 {
     const bool bOwn = Cue.SourceId == OwnId;
     const bool bLasting = IsLasting(Cue.Cue);
     // What lasts on the own character moves with it; everything else stays where it happened.
-    USceneComponent* Carrier = bOwn && bLasting ? OwnFigure : nullptr;
+    USceneComponent* Carrier = bOwn && bLasting && RootComponent->GetAttachParent() ? RootComponent.Get() : nullptr;
     FCombatPlace Place = PlaceOf(Cue, Fight, GroundZ);
     if (Carrier)
     {
         // The figure glides after the server's steps; what it carries starts at the figure, not at the step ahead.
-        Place.At = FVector(Carrier->GetComponentLocation().X, Carrier->GetComponentLocation().Y, GroundZ);
+        Place.At = Carrier->GetComponentLocation();
     }
     const TArray<FCombatPart> Parts = Choose(Cue, bOwn, Levels, FVector::Dist(CameraAt, Place.At));
     if (Parts.IsEmpty())
@@ -387,7 +397,11 @@ bool ACombatEffects::ShowsDangerArea(const FName Attack) const
     Cue.Cue = ECombatCue::DangerArea;
     Cue.Subject = Attack;
     const FCombatEffect* Entry = Set ? FindCombatEffect(*Set, Cue) : nullptr;
-    return Entry && Entry->Signal.Effect;
+#if UE_SERVER
+    return false;
+#else
+    return Entry && Cast<UNiagaraSystem>(Entry->Signal.Effect);
+#endif
 }
 
 bool ACombatEffects::IsRunning(const ECombatCue Cue, const int32 SourceId) const

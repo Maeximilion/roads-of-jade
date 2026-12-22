@@ -7,6 +7,9 @@
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Particles/ParticleSystem.h"
+#if !UE_SERVER
+#include "NiagaraSystem.h"
+#endif
 #include "Sound/SoundWave.h"
 
 namespace RoadsOfJade::CombatEffectsTests
@@ -300,7 +303,11 @@ bool FCombatEffectPartsTest::RunTest(const FString& Parameters)
     FCombatEffect Area = Entry(ECombatCue::DangerArea, Glide);
     Area.Signal.Effect = NewObject<UParticleSystem>();
     Set->Effects.Add(Area);
+    TestFalse(TEXT("Only a Niagara system is played"), Effects->ShowsDangerArea(Glide));
+#if !UE_SERVER
+    Set->Effects.Last().Signal.Effect = NewObject<UNiagaraSystem>();
     TestTrue(TEXT("An entry with an effect"), Effects->ShowsDangerArea(Glide));
+#endif
     TestFalse(TEXT("Not for another attack"), Effects->ShowsDangerArea(TEXT("RoadBanditCleave")));
     Set->Effects.Insert(Entry(ECombatCue::DangerArea), 0);
     TestFalse(TEXT("A general entry before it plays instead"), Effects->ShowsDangerArea(Glide));
@@ -330,7 +337,14 @@ bool FCombatEffectLastingTest::RunTest(const FString& Parameters)
     };
 
     FScene Scene(RoadBandit, 1);
-    const auto Follow = [&](const FCombatEncounter& Fight) { Effects->Follow(Fight, Scene.Player, FEffectLevels(), nullptr, FVector::ZeroVector, -90.0); };
+    // A hidden pawn, as with a local model: what lasts must hang on the visible actor of the effects and move with the pawn.
+    AActor* Pawn = World->SpawnActor<AActor>();
+    USceneComponent* Figure = NewObject<USceneComponent>(Pawn);
+    Pawn->SetRootComponent(Figure);
+    Figure->RegisterComponent();
+    Pawn->SetActorLocation(FVector(40.0, 0.0, 0.0));
+    Pawn->SetActorHiddenInGame(true);
+    const auto Follow = [&](const FCombatEncounter& Fight) { Effects->Follow(Fight, Scene.Player, FEffectLevels(), Figure, FVector::ZeroVector, -90.0); };
     Follow(Scene.Fight);
     Scene.Fight.SetOrbs(Scene.Player, 5);
     Scene.Fight.Unleash(Scene.Player, 0);
@@ -339,6 +353,11 @@ bool FCombatEffectLastingTest::RunTest(const FString& Parameters)
     const TWeakObjectPtr<UAudioComponent> Channel = Sounds().IsEmpty() ? nullptr : Sounds()[0];
     // Only with an audio device: without one no component may stay behind.
     TestTrue(TEXT("One sound that plays, or none at all"), Sounds().Num() <= 1 && (!Channel.IsValid() || Channel->GetPlayState() == EAudioComponentPlayState::Playing));
+    Pawn->SetActorLocation(FVector(140.0, 50.0, 0.0));
+    TestTrue(TEXT("The carrier is on the ground under the pawn, follows it and is not hidden"),
+        Effects->GetActorLocation().Equals(FVector(140.0, 50.0, -90.0)) && !Effects->IsHidden());
+    TestTrue(TEXT("and carries the sound"), !Channel.IsValid() || (Channel->GetAttachParent() == Effects->GetRootComponent()
+        && Channel->GetComponentLocation().Equals(FVector(140.0, 50.0, -90.0))));
     Scene.Fight.AdvanceTo(1500);
     Follow(Scene.Fight);
     TestTrue(TEXT("The success ends it and the aura lasts"), !Effects->IsRunning(ECombatCue::UnleashChannel, Scene.Player)

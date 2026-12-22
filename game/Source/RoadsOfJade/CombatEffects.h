@@ -203,11 +203,13 @@ class ACombatEffects : public AActor
     GENERATED_BODY()
 
 public:
+    ACombatEffects();
     // Never on a dedicated server.
     static bool RunsIn(const ENetMode Mode) { return Mode != NM_DedicatedServer; }
 
     void SetUp(UCombatEffectSet* InSet);
-    // OwnFigure carries what lasts on the player's own character.
+    // This actor rides on OwnFigure and carries what lasts on the player's own character: the pawn itself is hidden while
+    // a local model stands in for it, and would hide everything attached to it.
     void Follow(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure,
         FVector CameraAt, double GroundZ);
 
@@ -228,7 +230,7 @@ private:
     };
 
     void Start(const RoadsOfJade::FCombatCue& Cue, const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId,
-        const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure, FVector CameraAt, double GroundZ);
+        const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt, double GroundZ);
     static void Stop(FRunning& Lasting);
 
     UPROPERTY()
