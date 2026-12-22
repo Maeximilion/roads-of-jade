@@ -533,6 +533,27 @@ bool FCombatWalkToCastTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("and the new selection is not"), HitTimes(Fight, Other, HengdaoCut).IsEmpty());
     }
     {
+        // The next ability that only waits for the cooldown takes the new selection, not the target of the last walk.
+        FCombatEncounter Fight;
+        const int32 Player = Setup(Fight, Opponent);
+        const int32 Other = Fight.AddNonPlayer(Enemy({ 1000, 200 }, 1000));
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        Fight.SelectTarget(Player, Other, 2200);
+        Fight.StartAbility(Player, HengdaoCut, 2300);
+        Fight.AdvanceTo(3000);
+        TestTrue(TEXT("The walk's target is not kept"), HitTimes(Fight, Opponent, HengdaoCut) == TArray<int64>{ 2000 }
+            && HitTimes(Fight, Other, HengdaoCut) == TArray<int64>{ 3000 });
+    }
+    {
+        FCombatEncounter Fight;
+        const int32 Player = Setup(Fight, Opponent);
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        Same(*this, TEXT("Cancelled on the way"), Fight.CancelCast(Player, 500), ECombatResult::Accepted);
+        const FIntPoint Stopped = Fight.Find(Player)->PositionCm;
+        Fight.AdvanceTo(5000);
+        TestTrue(TEXT("Cancelling ends the walk"), Fight.Find(Player)->PositionCm == Stopped && HitTimes(Fight, Opponent, HengdaoCut).IsEmpty());
+    }
+    {
         // The last command counts: an attack takes the place of the walking ability, another ability too.
         FCombatEncounter Fight;
         const int32 Player = Setup(Fight, Opponent);
@@ -551,21 +572,22 @@ bool FCombatWalkToCastTest::RunTest(const FString& Parameters)
             && HitTimes(Again, Opponent, RisingSlash) == TArray<int64>{ 2500 });
     }
     // What makes the target impossible ends the walk with its reason and without cost.
-    const auto Ends = [&](const TCHAR* Case, TFunctionRef<void(FCombatEncounter&)> Change, const ECombatResult Reason)
+    const auto Ends = [&](const TCHAR* Case, TFunctionRef<void(FCombatEncounter&, int32)> Change, const ECombatResult Reason)
     {
         FCombatEncounter Fight;
         const int32 Player = Setup(Fight, Opponent);
         Fight.StartAbility(Player, HengdaoCut, 0);
         Fight.AdvanceTo(500);
-        Change(Fight);
+        Change(Fight, Player);
         const FIntPoint Stopped = Fight.Find(Player)->PositionCm;
         Fight.AdvanceTo(5000);
         const FCombatEvent* Refused = Fight.GetEvents().FindByPredicate([](const FCombatEvent& Event) { return Event.Type == ECombatEventType::QueueRefused; });
         TestTrue(Case, Refused && Refused->Reason == Reason && Refused->TargetId == Opponent && Fight.Find(Player)->PositionCm == Stopped
             && Fight.Find(Player)->Focus == 100);
     };
-    Ends(TEXT("Hidden"), [&](FCombatEncounter& Fight) { Fight.SetHidden(Opponent, true, 500); }, ECombatResult::TargetHidden);
-    Ends(TEXT("Gone"), [&](FCombatEncounter& Fight) { Fight.RemoveFromZone(Opponent, 500); }, ECombatResult::TargetGone);
+    Ends(TEXT("Hidden"), [&](FCombatEncounter& Fight, int32) { Fight.SetHidden(Opponent, true, 500); }, ECombatResult::TargetHidden);
+    Ends(TEXT("Gone"), [&](FCombatEncounter& Fight, int32) { Fight.RemoveFromZone(Opponent, 500); }, ECombatResult::TargetGone);
+    Ends(TEXT("Auto attack off"), [](FCombatEncounter& Fight, const int32 Player) { Fight.SetAutoAttack(Player, false, 500); }, ECombatResult::TargetOutOfRange);
     {
         // An ability that waited for the shared cooldown walks as well.
         FCombatEncounter Fight;

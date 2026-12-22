@@ -36,7 +36,7 @@ The reconnect probe reuses the same server combatant after leaving the zone and 
 
 ### Weapon choice
 
-Use level 1, 100 health, no mastery allocation and either starter weapon. The enemy stands at 12 m, has 32 health and swings for 9 damage at 2.5 m every second after the first hit.
+Use level 1, 100 health, no mastery allocation and either starter weapon. Auto attack is off; with it on, the character walks into reach instead of being refused. The enemy stands at 12 m, has 32 health and swings for 9 damage at 2.5 m every second after the first hit.
 
 | Build | Decision and input | Observed result |
 | --- | --- | --- |
