@@ -6,7 +6,9 @@ Status: design for [#190](https://github.com/Maeximilion/roads-of-jade/issues/19
 
 - **Hard control** lasts at most 3 s against players and pack animals. Then 12 s of protection from every hard state follow, and 5 s from being rooted. Nobody is helpless for more than 12 of 60 seconds, however many attack. Giants and all party enemies: half the duration and 10 s of protection.
 - **Damage over time** of the same kind is refreshed and never adds up.
-- **Pack animals** count with their own tier. NPC hunters count as players, NPC thieves as enemies. The owner's remedies also work on the owner's animal, with the same lock.
+- **State level** is the rank of the last raise of the ability that caused the state, for enemies their level. A cleanse is certain up to the level named in its step; above it the chance is 100% divided by the difference.
+- **Remedies** are consumables. The elemental remedy (20 s lock) ends all of these at once: frozen, chilled, burning, poisoned, electrified, potions inverted. The clearing remedy (30 s lock) ends one of the states that name it as their cure, at random.
+- **Pack animals** count with their own animal level. NPC hunters count as players, NPC thieves as enemies. The owner's remedies also work on the owner's animal, with the same lock.
 - **Blocking** is not possible during hard control.
 - Every state is readable by the shape of its symbol, without colour, without sound and at the lowest graphics level.
 
@@ -254,7 +256,7 @@ The same for every state:
 - **Cure:** Clearing remedy (30 s lock, removes one state), the support line's cleanse
 - **Sources:** Proposed enemy: death spirit from level 55
 - **Symbol:** Cross with a slanting stroke
-- **Pack animals:** Works as on players, here on the animal's food and remedies. Healing from players never works on animals. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** Works as on players, here on the animal's food and healing items. Healing from players never works on animals. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Power blocked (`PowerBlocked`)
 
@@ -272,7 +274,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), the support line's cleanse
 - **Sources:** Proposed enemy: undead warrior from level 60
 - **Symbol:** Bottle upside down
-- **Pack animals:** Works as on players, also on remedies for the animal. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** Works as on players, here on healing items for the animal. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Confused (`Confused`)
 
