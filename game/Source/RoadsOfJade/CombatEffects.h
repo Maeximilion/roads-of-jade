@@ -1,0 +1,243 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "CombatRules.h"
+#include "EffectLevels.h"
+#include "Engine/DataAsset.h"
+#include "GameFramework/Actor.h"
+#include "CombatEffects.generated.h"
+
+class UFXSystemAsset;
+class UFXSystemComponent;
+class UAudioComponent;
+class USoundAttenuation;
+class USoundBase;
+class USoundClass;
+class USoundConcurrency;
+
+// Moments of a fight that can be heard and seen (docs/combat-effects.md). The client derives them from the server's
+// events; none of them changes the fight. BlueprintType, here and below, lets the scripts that build the set reach it.
+UENUM(BlueprintType)
+enum class ECombatCue : uint8
+{
+    // Lasts from Tab to the success or the abort.
+    UnleashChannel,
+    UnleashAbort,
+    UnleashSuccess,
+    // Lasts from the success to the end.
+    UnleashAura,
+    UnleashEnd,
+    // A weapon attack of a player, at the attacker; the server reports it together with its hit.
+    Swing,
+    Hit,
+    // A heavy attack of any enemy, at the enemy. Lasts to the impact.
+    HeavyWindUp,
+    // Its area on the ground, for Uniques only. Lasts to the impact.
+    DangerArea,
+    HeavyImpact,
+};
+
+// What one layer class of an effect plays; both parts are optional.
+USTRUCT(BlueprintType)
+struct FCombatEffectLayer
+{
+    GENERATED_BODY()
+
+    // Takes; one is drawn each time, never the same twice in a row.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    TArray<TObjectPtr<USoundBase>> Sounds;
+
+    // A Niagara system. It gets the numbers User.Seconds, User.Length, User.Width and User.Small.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    TObjectPtr<UFXSystemAsset> Effect;
+};
+
+USTRUCT(BlueprintType)
+struct FCombatEffect
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    ECombatCue Cue = ECombatCue::Hit;
+
+    // The attack, ability or weapon, for example RoadBanditCleave or Hengdao; none for all.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FName Subject;
+
+    // What is hit, from UCombatEffectSet::Surfaces; none for all.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FName Surface;
+
+    // Only while the attacker is unleashed.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    bool bUnleashed = false;
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FCombatEffectLayer Signal;
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FCombatEffectLayer Body;
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FCombatEffectLayer Decor;
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FCombatEffectLayer Extra;
+};
+
+// How the sounds of one kind are mixed.
+USTRUCT(BlueprintType)
+struct FCombatSoundRoute
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    TObjectPtr<USoundClass> Class;
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    TObjectPtr<USoundAttenuation> Attenuation;
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    TObjectPtr<USoundConcurrency> Concurrency;
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    float Volume = 1.0f;
+};
+
+// All sounds and effects of a fight. The asset and everything it names may live outside the repository.
+UCLASS()
+class UCombatEffectSet : public UDataAsset
+{
+    GENERATED_BODY()
+
+public:
+    // The first entry that fits is played, so special ones stand before general ones.
+    UPROPERTY(EditAnywhere, Category = "Effects")
+    TArray<FCombatEffect> Effects;
+
+    // Enemy family to surface, for example FieldRat to Fur.
+    UPROPERTY(EditAnywhere, Category = "Effects")
+    TMap<FName, FName> Surfaces;
+
+    // HeavyWindUp, DangerArea and HeavyImpact, whoever causes them.
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    FCombatSoundRoute Danger;
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    FCombatSoundRoute Own;
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    FCombatSoundRoute Group;
+
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    FCombatSoundRoute Others;
+
+    // The Decor and Extra layers of every cue.
+    UPROPERTY(EditAnywhere, Category = "Sound")
+    FCombatSoundRoute Decor;
+};
+
+namespace RoadsOfJade
+{
+// A cue as it follows from the events: it starts something, or ends what lasts.
+struct FCombatCue
+{
+    ECombatCue Cue = ECombatCue::Hit;
+    bool bEnds = false;
+    int32 SourceId = 0;
+    int32 TargetId = 0;
+    FName Subject;
+    // The attacker's weapon if it struck with it.
+    FName Weapon;
+    FName TargetFamily;
+    bool bUnleashed = false;
+    // Until the impact or the end; 0 for a moment.
+    float Seconds = 0.0f;
+};
+
+// Reads the server's event log once, with a cursor of its own like the HUD's.
+class FCombatCueReader
+{
+public:
+    // Adds the cues of all new events. True for another fight than before: whatever still plays belongs to the old one.
+    bool Read(const FCombatEncounter& Fight, TArray<FCombatCue>& OutCues);
+
+private:
+    const FCombatEncounter* Seen = nullptr;
+    int32 Cursor = 0;
+    TSet<int32> Channels;
+    TSet<int32> Unleashed;
+};
+
+// The first entry that fits the cue, or null.
+const FCombatEffect* FindCombatEffect(const UCombatEffectSet& Set, const FCombatCue& Cue);
+
+// A take other than the last one, if there is another.
+int32 PickTake(int32 Takes, int32 Last, FRandomStream& Random);
+
+// Where a cue plays: on the ground, +X towards the other side or along the area.
+struct FCombatPlace
+{
+    FVector At = FVector::ZeroVector;
+    FRotator Facing = FRotator::ZeroRotator;
+    float LengthCm = 0.0f;
+    float WidthCm = 0.0f;
+};
+FCombatPlace PlaceOf(const FCombatCue& Cue, const FCombatEncounter& Fight, double GroundZ);
+
+// One layer of a cue as it is about to play.
+struct FCombatPart
+{
+    USoundBase* Sound = nullptr;
+    const FCombatSoundRoute* Route = nullptr;
+    float Volume = 1.0f;
+    UFXSystemAsset* Effect = nullptr;
+    bool bSmall = false;
+};
+}
+
+// Plays the sounds and effects of a fight on the client. It only follows the events and decides nothing.
+UCLASS(NotPlaceable)
+class ACombatEffects : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    // Never on a dedicated server.
+    static bool RunsIn(const ENetMode Mode) { return Mode != NM_DedicatedServer; }
+
+    void SetUp(UCombatEffectSet* InSet);
+    // OwnFigure carries what lasts on the player's own character.
+    void Follow(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure,
+        FVector CameraAt, double GroundZ);
+
+    // What the set and the effect levels give for a cue; draws the takes.
+    TArray<RoadsOfJade::FCombatPart> Choose(const RoadsOfJade::FCombatCue& Cue, bool bOwn, const RoadsOfJade::FEffectLevels& Levels, double DistanceCm);
+
+    // Whether the set draws the ground area of this attack itself, so the arena's placeholder can go.
+    bool ShowsDangerArea(FName Attack) const;
+    bool IsRunning(ECombatCue Cue, int32 SourceId) const;
+
+private:
+    struct FRunning
+    {
+        ECombatCue Cue;
+        int32 SourceId;
+        TArray<TWeakObjectPtr<UFXSystemComponent>> Effects;
+        TArray<TWeakObjectPtr<UAudioComponent>> Sounds;
+    };
+
+    void Start(const RoadsOfJade::FCombatCue& Cue, const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId,
+        const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure, FVector CameraAt, double GroundZ);
+    static void Stop(FRunning& Lasting);
+
+    UPROPERTY()
+    TObjectPtr<UCombatEffectSet> Set;
+
+    RoadsOfJade::FCombatCueReader Cues;
+    TArray<FRunning> Running;
+    // Effects of the group and others that still play, for the limits of ShowEffectLayer.
+    TArray<TWeakObjectPtr<UFXSystemComponent>> Foreign;
+    TMap<const FCombatEffectLayer*, int32> LastTakes;
+    FRandomStream Random{ 1 };
+};

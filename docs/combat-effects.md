@@ -1,0 +1,61 @@
+# Combat sounds and effects
+
+The client half of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) that can be heard and seen. `ACombatEffects` reads the server's [event log](combat-signals.md) with a cursor of its own, as the HUD does, and starts sounds and Niagara systems. It decides nothing: without it the fight is the same. The [effect levels](combat-signals.md#effect-levels) say per layer what is shown.
+
+The repository holds no sound and no effect yet. A data asset of the class `CombatEffectSet` names them; it and everything it uses can live in a content plugin of one computer, outside every clone, like the [stand-in models](combat-arena.md#local-stand-ins-optional). Without it the [test arena](combat-arena.md) stays silent.
+
+```powershell
+'-PLUGIN=<folder>/CombatEffects.uplugin' '-RojArenaEffects=/CombatEffects/Effects.Effects'
+```
+
+The plugin file lists `Niagara` under `Plugins`. `-LogCmds="LogCombatEffects Verbose"` names every sound and effect that starts.
+
+## Cues
+
+| Cue | When | Where | How long |
+| --- | --- | --- | --- |
+| `UnleashChannel` | The channel starts | At the character, moves with the player's own | To the success or the abort |
+| `UnleashAbort` | Death or leaving during the channel | At the character | A moment |
+| `UnleashSuccess` | `Unleashed` | At the character | A moment |
+| `UnleashAura` | From the success | At the character, moves with the player's own | To the end |
+| `UnleashEnd` | The unleashing ends, also at death | At the character | A moment |
+| `Swing` | A player's weapon hits | At the attacker | A moment, together with `Hit` |
+| `Hit` | Every hit | 1 m above the ground at the target, +X along the blow | A moment |
+| `HeavyWindUp` | Any enemy starts a heavy attack | At the enemy, +X to its target | To the impact |
+| `DangerArea` | The same for a Unique only (decision 87) | The locked area on the ground | To the impact |
+| `HeavyImpact` | The impact, also when it hits nobody | The locked area on the ground | A moment |
+
+A lane starts at its beginning with +X along it, a circle at its centre. Everything except `Hit` stands on the ground. Light enemy attacks have no cue before their hit.
+
+## The set
+
+- **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, `Surface` what is hit, `bUnleashed` an attack during the unleashing; left empty they fit everything. Nothing that fits means silence.
+- **Layers:** `Signal`, `Body`, `Decor` and `Extra`, each with takes and one Niagara system, both optional. A take never plays twice in a row.
+- **`Surfaces`:** enemy family to surface, for example `FieldRat` to `Fur`. The server knows no materials.
+- **`Danger`, `Own`, `Group`, `Others`, `Decor`:** sound class, attenuation, concurrency and volume. `Danger` carries `HeavyWindUp`, `DangerArea` and `HeavyImpact`, `Decor` the layers `Decor` and `Extra`; otherwise it depends on who causes the cue.
+
+A system gets four numbers, all optional: `User.Seconds` to the impact or the end, `User.Length` and `User.Width` in centimetres (a lane's length and full width, a circle's diameter twice) and `User.Small` (1 for `Body` at the level Reduced, else 0). **For a moment without an area the first three are 0,** so a system has to fall back to its own values, or it stays invisible. The sound of a small layer plays at half volume. A lasting sound fades out within 30 ms. A lasting system has to fade by itself after its deactivation, a moment has to end by itself. If the entry that plays for `DangerArea` has an effect in `Signal`, it replaces the arena's yellow lane.
+
+## Server
+
+`Niagara` is enabled for the project and denied to the server target; the module leaves it out there, and `ACombatEffects` is never created on a dedicated server.
+
+## Not yet
+
+- **Remote clients:** the events are read where the authority runs, as the HUD does. A client on a server needs them replicated first.
+- **Start of a cast and critical hits:** the server reports neither, so neither has a cue.
+- **The weapon's glow:** needs the weapon's model.
+- **Groups:** nobody is in a group before [#142](https://github.com/Maeximilion/roads-of-jade/issues/142); until then everyone else counts as others.
+- **Cooking:** effects inside the project would need their folder in the client's cook; none are there yet.
+- **Measured:** picture and sound at most 50 ms apart, ten unleashed players side by side, and frame times wait for the real assets.
+
+## Tests
+
+Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) with the filter `RoadsOfJade.CombatEffects`; they need no asset.
+
+| Test | Covers |
+| --- | --- |
+| `Cues` | Every cue from real fights: the unleashing with success, abort by death and by leaving, a cut and a spell, light and heavy attacks of a bandit and the Ershu, an impact into the void and an enemy removed during its wind-up |
+| `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
+| `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
+| `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |

@@ -1,0 +1,396 @@
+#include "CombatEffects.h"
+
+#include "Components/AudioComponent.h"
+#include "Engine/World.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "Sound/SoundBase.h"
+#if !UE_SERVER
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#endif
+
+using namespace RoadsOfJade;
+
+// Verbose names every sound and effect that starts: -LogCmds="LogCombatEffects Verbose".
+DEFINE_LOG_CATEGORY_STATIC(LogCombatEffects, Log, All);
+
+namespace
+{
+constexpr double HitHeightCm = 100.0;
+// Short, so that an aborted build-up does not run into the sound of the abort.
+constexpr float FadeSeconds = 0.03f;
+constexpr float SmallVolume = 0.5f;
+
+bool IsDanger(const ECombatCue Cue)
+{
+    return Cue == ECombatCue::HeavyWindUp || Cue == ECombatCue::DangerArea || Cue == ECombatCue::HeavyImpact;
+}
+
+bool IsLasting(const ECombatCue Cue)
+{
+    return Cue == ECombatCue::UnleashChannel || Cue == ECombatCue::UnleashAura || Cue == ECombatCue::HeavyWindUp || Cue == ECombatCue::DangerArea;
+}
+}
+
+FCombatPlace RoadsOfJade::PlaceOf(const FCombatCue& Cue, const FCombatEncounter& Fight, const double GroundZ)
+{
+    const auto OnGround = [GroundZ](const FIntPoint Cm) { return FVector(Cm.X, Cm.Y, GroundZ); };
+    const FCombatant* Source = Fight.Find(Cue.SourceId);
+    const FCombatant* Target = Fight.Find(Cue.TargetId);
+    FCombatPlace Place;
+    if (!Source)
+    {
+        return Place;
+    }
+    const FVector From = OnGround(Source->PositionCm);
+    const FVector To = Target ? OnGround(Target->PositionCm) : From;
+    Place.At = Cue.Cue == ECombatCue::Hit ? To + FVector(0.0, 0.0, HitHeightCm) : From;
+    Place.Facing = (To - From).Rotation();
+    if (const FEnemyAttack* Attack = IsDanger(Cue.Cue) ? Source->Attack : nullptr)
+    {
+        const bool bLane = Attack->Area == EAttackArea::Lane;
+        Place.LengthCm = static_cast<float>(bLane ? Attack->LengthCm : 2 * Attack->LengthCm);
+        Place.WidthCm = static_cast<float>(bLane ? 2 * Attack->HalfWidthCm : 2 * Attack->LengthCm);
+        if (Cue.Cue != ECombatCue::HeavyWindUp)
+        {
+            Place.At = OnGround(Source->AreaFromCm);
+            Place.Facing = bLane ? (OnGround(Source->AreaToCm) - Place.At).Rotation() : Place.Facing;
+        }
+    }
+    return Place;
+}
+
+bool FCombatCueReader::Read(const FCombatEncounter& Fight, TArray<FCombatCue>& OutCues)
+{
+    const TArray<FCombatEvent>& Events = Fight.GetEvents();
+    const bool bNew = &Fight != Seen || Events.Num() < Cursor;
+    if (bNew)
+    {
+        // What happened before is over.
+        Seen = &Fight;
+        Cursor = Events.Num();
+        Channels.Reset();
+        Unleashed.Reset();
+    }
+    for (; Cursor < Events.Num(); ++Cursor)
+    {
+        const FCombatEvent& Event = Events[Cursor];
+        const FCombatant* Source = Fight.Find(Event.SourceId);
+        const FCombatant* Target = Fight.Find(Event.TargetId);
+        FCombatCue Cue;
+        Cue.SourceId = Event.SourceId;
+        Cue.TargetId = Event.TargetId;
+        Cue.Subject = Event.AbilityId;
+        Cue.TargetFamily = Target ? Target->Family : NAME_None;
+        Cue.bUnleashed = Unleashed.Contains(Event.SourceId);
+        const auto Add = [&OutCues, &Cue](const ECombatCue Kind, const float Seconds = 0.0f)
+        {
+            Cue.Cue = Kind;
+            Cue.bEnds = false;
+            Cue.Seconds = Seconds;
+            OutCues.Add(Cue);
+        };
+        const auto End = [&OutCues, &Cue](const ECombatCue Kind)
+        {
+            Cue.Cue = Kind;
+            Cue.bEnds = true;
+            OutCues.Add(Cue);
+        };
+        switch (Event.Type)
+        {
+        case ECombatEventType::UnleashChannel:
+            Channels.Add(Event.SourceId);
+            Add(ECombatCue::UnleashChannel, Event.Amount / 1000.0f);
+            break;
+        case ECombatEventType::Unleashed:
+            Channels.Remove(Event.SourceId);
+            Unleashed.Add(Event.SourceId);
+            End(ECombatCue::UnleashChannel);
+            Add(ECombatCue::UnleashSuccess);
+            Add(ECombatCue::UnleashAura, Event.Amount / 1000.0f);
+            break;
+        case ECombatEventType::UnleashEnded:
+            // The same event ends the channel and the unleashing.
+            if (Channels.Remove(Event.SourceId) > 0)
+            {
+                End(ECombatCue::UnleashChannel);
+                Add(ECombatCue::UnleashAbort);
+            }
+            else
+            {
+                Unleashed.Remove(Event.SourceId);
+                End(ECombatCue::UnleashAura);
+                // The time runs out for the absent too, but there is nobody to see.
+                if (Source && !Source->bGone)
+                {
+                    Add(ECombatCue::UnleashEnd);
+                }
+            }
+            break;
+        case ECombatEventType::Hit:
+            if (Source && Source->Kind == ECombatantKind::Player)
+            {
+                const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(Event.AbilityId);
+                Cue.Weapon = Ability && !Ability->Element.IsNone() ? NAME_None : Source->Weapon;
+            }
+            if (!Cue.Weapon.IsNone())
+            {
+                Add(ECombatCue::Swing);
+            }
+            Add(ECombatCue::Hit);
+            break;
+        case ECombatEventType::AttackWindUp:
+            // Light attacks show no warning (owner decision 87).
+            if (Source && Source->Attack && Source->Attack->bHeavy && Source->Attack->Id == Event.AbilityId)
+            {
+                Add(ECombatCue::HeavyWindUp, Event.Amount / 1000.0f);
+                if (Source->Tier == EEncounterTier::Unique)
+                {
+                    Add(ECombatCue::DangerArea, Event.Amount / 1000.0f);
+                }
+            }
+            break;
+        case ECombatEventType::AreaStruck:
+        case ECombatEventType::CastInterrupted:
+            End(ECombatCue::HeavyWindUp);
+            End(ECombatCue::DangerArea);
+            if (Event.Type == ECombatEventType::AreaStruck)
+            {
+                Add(ECombatCue::HeavyImpact);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return bNew;
+}
+
+const FCombatEffect* RoadsOfJade::FindCombatEffect(const UCombatEffectSet& Set, const FCombatCue& Cue)
+{
+    const FName Surface = Set.Surfaces.FindRef(Cue.TargetFamily);
+    return Set.Effects.FindByPredicate([&](const FCombatEffect& Entry)
+    {
+        return Entry.Cue == Cue.Cue && (Entry.Subject.IsNone() || Entry.Subject == Cue.Subject || Entry.Subject == Cue.Weapon)
+            && (Entry.Surface.IsNone() || Entry.Surface == Surface) && (!Entry.bUnleashed || Cue.bUnleashed);
+    });
+}
+
+int32 RoadsOfJade::PickTake(const int32 Takes, const int32 Last, FRandomStream& Random)
+{
+    return Takes < 2 || Last < 0 || Last >= Takes ? Random.RandRange(0, FMath::Max(0, Takes - 1)) : (Last + Random.RandRange(1, Takes - 1)) % Takes;
+}
+
+void ACombatEffects::SetUp(UCombatEffectSet* InSet)
+{
+    Set = InSet;
+#if WITH_EDITORONLY_DATA && !UE_SERVER
+    // An uncooked system compiles when it is first used, up to half a second too late for the blow.
+    for (const FCombatEffect& Entry : Set ? Set->Effects : TArray<FCombatEffect>())
+    {
+        for (const FCombatEffectLayer* Layer : { &Entry.Signal, &Entry.Body, &Entry.Decor, &Entry.Extra })
+        {
+            if (UNiagaraSystem* System = Cast<UNiagaraSystem>(Layer->Effect))
+            {
+                System->WaitForCompilationComplete();
+            }
+        }
+    }
+#endif
+}
+
+void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, USceneComponent* OwnFigure,
+    const FVector CameraAt, const double GroundZ)
+{
+    if (!Set)
+    {
+        return;
+    }
+    TArray<FCombatCue> New;
+    if (Cues.Read(Fight, New))
+    {
+        for (FRunning& Lasting : Running)
+        {
+            Stop(Lasting);
+        }
+        Running.Reset();
+    }
+    for (const FCombatCue& Cue : New)
+    {
+        if (!Cue.bEnds)
+        {
+            Start(Cue, Fight, OwnId, Levels, OwnFigure, CameraAt, GroundZ);
+            continue;
+        }
+        for (int32 Index = Running.Num() - 1; Index >= 0; --Index)
+        {
+            if (Running[Index].Cue == Cue.Cue && Running[Index].SourceId == Cue.SourceId)
+            {
+                Stop(Running[Index]);
+                Running.RemoveAt(Index);
+            }
+        }
+    }
+    // Who leaves the zone takes the aura along, although the unleashing goes on.
+    for (int32 Index = Running.Num() - 1; Index >= 0; --Index)
+    {
+        if (const FCombatant* Source = Fight.Find(Running[Index].SourceId); !Source || Source->bGone)
+        {
+            Stop(Running[Index]);
+            Running.RemoveAt(Index);
+        }
+    }
+}
+
+TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOwn, const FEffectLevels& Levels, const double DistanceCm)
+{
+    TArray<FCombatPart> Parts;
+    const FCombatEffect* Entry = FindCombatEffect(*Set, Cue);
+    if (!Entry)
+    {
+        return Parts;
+    }
+    Foreign.RemoveAll([](const TWeakObjectPtr<UFXSystemComponent>& Effect) { return !Effect.IsValid() || !Effect->IsActive(); });
+    // shortcut: nobody is in a group yet; Group comes with #142.
+    const EEffectSource Source = bOwn ? EEffectSource::Own : EEffectSource::Others;
+    const TPair<EEffectLayer, const FCombatEffectLayer*> Stack[] = { { EEffectLayer::Signal, &Entry->Signal }, { EEffectLayer::Body, &Entry->Body },
+        { EEffectLayer::Decor, &Entry->Decor }, { EEffectLayer::Extra, &Entry->Extra } };
+    for (const TPair<EEffectLayer, const FCombatEffectLayer*>& Layer : Stack)
+    {
+        const EEffectShow Show = ShowEffectLayer(Layer.Key, Source, Levels, DistanceCm, Foreign.Num());
+        if (Show == EEffectShow::Hidden)
+        {
+            continue;
+        }
+        const bool bDecor = Layer.Key == EEffectLayer::Decor || Layer.Key == EEffectLayer::Extra;
+        FCombatPart& Part = Parts.AddDefaulted_GetRef();
+        Part.bSmall = Show == EEffectShow::Small;
+        Part.Effect = Layer.Value->Effect;
+        Part.Route = bDecor ? &Set->Decor : IsDanger(Cue.Cue) ? &Set->Danger : bOwn ? &Set->Own : &Set->Others;
+        Part.Volume = Part.Route->Volume * (Part.bSmall ? SmallVolume : 1.0f);
+        if (!Layer.Value->Sounds.IsEmpty())
+        {
+            int32& Last = LastTakes.FindOrAdd(Layer.Value, INDEX_NONE);
+            Last = PickTake(Layer.Value->Sounds.Num(), Last, Random);
+            Part.Sound = Layer.Value->Sounds[Last];
+        }
+    }
+    return Parts;
+}
+
+void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels,
+    USceneComponent* OwnFigure, const FVector CameraAt, const double GroundZ)
+{
+    const bool bOwn = Cue.SourceId == OwnId;
+    const bool bLasting = IsLasting(Cue.Cue);
+    // What lasts on the own character moves with it; everything else stays where it happened.
+    USceneComponent* Carrier = bOwn && bLasting ? OwnFigure : nullptr;
+    FCombatPlace Place = PlaceOf(Cue, Fight, GroundZ);
+    if (Carrier)
+    {
+        // The figure glides after the server's steps; what it carries starts at the figure, not at the step ahead.
+        Place.At = FVector(Carrier->GetComponentLocation().X, Carrier->GetComponentLocation().Y, GroundZ);
+    }
+    const TArray<FCombatPart> Parts = Choose(Cue, bOwn, Levels, FVector::Dist(CameraAt, Place.At));
+    if (Parts.IsEmpty())
+    {
+        return;
+    }
+    FRunning Lasting{ Cue.Cue, Cue.SourceId };
+    for (const FCombatPart& Part : Parts)
+    {
+        if (Part.Sound)
+        {
+            // Built by hand: the class has to be set before it plays, and the engine's helpers play at once.
+            UAudioComponent* Sound = NewObject<UAudioComponent>(this);
+            Sound->bAutoActivate = false;
+            Sound->bAutoDestroy = true;
+            Sound->SetSound(Part.Sound);
+            Sound->SoundClassOverride = Part.Route->Class;
+            Sound->AttenuationSettings = Part.Route->Attenuation;
+            if (Part.Route->Concurrency)
+            {
+                Sound->ConcurrencySet.Add(Part.Route->Concurrency);
+            }
+            Sound->SetVolumeMultiplier(Part.Volume);
+            Sound->SetWorldLocation(Place.At);
+            Sound->RegisterComponent();
+            if (Carrier)
+            {
+                Sound->AttachToComponent(Carrier, FAttachmentTransformRules::KeepWorldTransform);
+            }
+            Sound->Play();
+            UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, playing %d"), *UEnum::GetValueAsString(Cue.Cue), *Part.Sound->GetName(), Sound->IsPlaying());
+            if (Sound->IsPlaying())
+            {
+                Lasting.Sounds.Add(Sound);
+            }
+            else
+            {
+                // Without an audio device it would never end by itself.
+                Sound->DestroyComponent();
+            }
+        }
+#if !UE_SERVER
+        if (UNiagaraSystem* System = Cast<UNiagaraSystem>(Part.Effect))
+        {
+            // Moments come from the pool; what lasts is destroyed once it has faded.
+            const ENCPoolMethod Pool = bLasting ? ENCPoolMethod::None : ENCPoolMethod::AutoRelease;
+            UNiagaraComponent* Effect = Carrier
+                ? UNiagaraFunctionLibrary::SpawnSystemAttached(System, Carrier, NAME_None, Place.At, Place.Facing, EAttachLocation::KeepWorldPosition, true, false, Pool)
+                : UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, Place.At, Place.Facing, FVector::OneVector, true, false, Pool);
+            if (Effect)
+            {
+                Effect->SetVariableFloat(TEXT("User.Seconds"), Cue.Seconds);
+                Effect->SetVariableFloat(TEXT("User.Length"), Place.LengthCm);
+                Effect->SetVariableFloat(TEXT("User.Width"), Place.WidthCm);
+                Effect->SetVariableFloat(TEXT("User.Small"), Part.bSmall ? 1.0f : 0.0f);
+                Effect->Activate();
+                UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
+                Lasting.Effects.Add(Effect);
+                if (!bOwn)
+                {
+                    Foreign.Add(Effect);
+                }
+            }
+        }
+#endif
+    }
+    if (bLasting)
+    {
+        Running.Add(MoveTemp(Lasting));
+    }
+}
+
+void ACombatEffects::Stop(FRunning& Lasting)
+{
+    for (const TWeakObjectPtr<UFXSystemComponent>& Effect : Lasting.Effects)
+    {
+        if (Effect.IsValid())
+        {
+            Effect->Deactivate();
+        }
+    }
+    for (const TWeakObjectPtr<UAudioComponent>& Sound : Lasting.Sounds)
+    {
+        if (Sound.IsValid())
+        {
+            Sound->FadeOut(FadeSeconds, 0.0f);
+        }
+    }
+}
+
+bool ACombatEffects::ShowsDangerArea(const FName Attack) const
+{
+    FCombatCue Cue;
+    Cue.Cue = ECombatCue::DangerArea;
+    Cue.Subject = Attack;
+    const FCombatEffect* Entry = Set ? FindCombatEffect(*Set, Cue) : nullptr;
+    return Entry && Entry->Signal.Effect;
+}
+
+bool ACombatEffects::IsRunning(const ECombatCue Cue, const int32 SourceId) const
+{
+    return Running.ContainsByPredicate([&](const FRunning& Lasting) { return Lasting.Cue == Cue && Lasting.SourceId == SourceId; });
+}

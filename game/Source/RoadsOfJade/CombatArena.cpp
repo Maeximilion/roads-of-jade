@@ -4,6 +4,7 @@
 
 #include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
+#include "CombatEffects.h"
 #include "CombatHud.h"
 #include "CombatHudText.h"
 #include "Components/DirectionalLightComponent.h"
@@ -377,7 +378,7 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
     if (DangerArea && Enemy)
     {
         // shortcut: lanes only, the one shape a Unique has today; a circle needs its own mesh.
-        const bool bShown = SCombatHud::IsAnnounced(*Enemy) && Enemy->Attack->Area == EAttackArea::Lane;
+        const bool bShown = bDangerPlaceholder && SCombatHud::IsAnnounced(*Enemy) && Enemy->Attack->Area == EAttackArea::Lane;
         DangerArea->SetActorHiddenInGame(!bShown);
         if (bShown)
         {
@@ -483,6 +484,20 @@ void ACombatArenaController::BeginPlay()
     {
         Viewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
     }
+    if (FString Path; ACombatEffects::RunsIn(GetNetMode()) && FParse::Value(FCommandLine::Get(), TEXT("RojArenaEffects="), Path))
+    {
+        UCombatEffectSet* Set = LoadObject<UCombatEffectSet>(nullptr, *Path);
+        UE_CLOG(!Set, LogCombatArena, Warning, TEXT("No combat effects at %s; the arena stays silent"), *Path);
+        Effects = Set ? GetWorld()->SpawnActor<ACombatEffects>() : nullptr;
+        if (Effects)
+        {
+            Effects->SetUp(Set);
+        }
+        if (ACombatArenaMode* Mode = Effects && Effects->ShowsDangerArea(TEXT("ErshuGlideStrike")) ? GetWorld()->GetAuthGameMode<ACombatArenaMode>() : nullptr)
+        {
+            Mode->HideDangerPlaceholder();
+        }
+    }
     if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder))
     {
         FString Settings;
@@ -544,6 +559,11 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
             return (IsInputKeyDown(Plus) ? 1.0 : 0.0) - (IsInputKeyDown(Minus) ? 1.0 : 0.0);
         };
         Body->MoveInput = bCheckRuns ? FVector2D(0.0, 1.0) : FVector2D(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A));
+    }
+    if (const ACombatArenaMode* Arena = GetArena(); Effects && Arena && Arena->GetEncounter() && PlayerCameraManager)
+    {
+        Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
+            PlayerCameraManager->GetCameraLocation(), GroundZ);
     }
     if (!CheckFolder.IsEmpty() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {

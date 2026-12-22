@@ -9,6 +9,7 @@
 #include "CombatArena.generated.h"
 
 class AArenaFigures;
+class ACombatEffects;
 class SCombatHud;
 class UArenaStandIns;
 class UCameraComponent;
@@ -91,6 +92,8 @@ public:
     FVector GetCombatantLocation(int32 Id) const;
     // Shows local models instead of the cylinder and the box; the fight does not change.
     void ShowStandIns(const UArenaStandIns& StandIns);
+    // The yellow lane steps back when the client's effects draw the area themselves.
+    void HideDangerPlaceholder() { bDangerPlaceholder = false; }
 
 private:
     void StartFight(int32 Orbs);
@@ -102,6 +105,7 @@ private:
     int32 PlayerId = 0;
     int32 OpponentId = 0;
     bool bAutoAttack = false;
+    bool bDangerPlaceholder = true;
     // -RojArenaOpponent=<family>, for example RoadBandit.
     FName OpponentFamily = TEXT("Ershu");
     double NextOpponentAt = -1.0;
@@ -179,6 +183,11 @@ private:
     void ClickOpponent(const RoadsOfJade::FCombatant& Foe);
 
     TSharedPtr<SCombatHud> Hud;
+
+    // Sounds and effects of this computer, with -RojArenaEffects=<object path>.
+    UPROPERTY()
+    TObjectPtr<ACombatEffects> Effects;
+
     FString CheckFolder;
     double NextCheckStep = 0.0;
     int32 CheckSteps = 0;
