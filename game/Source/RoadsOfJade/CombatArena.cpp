@@ -551,14 +551,14 @@ void ACombatArenaController::OnFrameEnd()
     }
 }
 
-void ACombatArenaController::WriteReadability()
+bool ACombatArenaController::WriteReadability()
 {
     double Milliseconds = 0.0;
     while (ResponseTimes->Dequeue(Milliseconds))
     {
         Readability.AddResponse(Milliseconds);
     }
-    if (FString Rows = Readability.TakeRows(); !Rows.IsEmpty())
+    if (const FString Rows = Readability.TakeRows(); !Rows.IsEmpty())
     {
         if (!bReadabilityHead)
         {
@@ -569,11 +569,18 @@ void ACombatArenaController::WriteReadability()
             int32 Width = 0;
             int32 Height = 0;
             GetViewportSize(Width, Height);
-            Rows = FString::Printf(TEXT("# %dx%d;HUD %d%%;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"), Width, Height, Bars.HudPercent,
-                Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality) + Rows;
+            UnwrittenRows += FString::Printf(TEXT("# %dx%d;HUD %d%%;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"), Width, Height, Bars.HudPercent,
+                Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality);
         }
-        FFileHelper::SaveStringToFile(Rows, *ReadabilityFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+        UnwrittenRows += Rows;
     }
+    if (!UnwrittenRows.IsEmpty()
+        && !FFileHelper::SaveStringToFile(UnwrittenRows, *ReadabilityFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append))
+    {
+        return false;
+    }
+    UnwrittenRows.Reset();
+    return true;
 }
 
 void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
@@ -583,8 +590,9 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
         FCoreDelegates::OnEndFrame.Remove(FrameEnd);
         FlushRenderingCommands();
         WriteReadability();
-        FFileHelper::SaveStringToFile(TEXT("# ") + Readability.GetSummary() + TEXT("\n"), *ReadabilityFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
-            &IFileManager::Get(), FILEWRITE_Append);
+        UnwrittenRows += TEXT("# ") + Readability.GetSummary() + TEXT("\n");
+        const bool bWritten = WriteReadability();
+        UE_CLOG(!bWritten, LogCombatArena, Error, TEXT("%s is in use; its last rows:\n%s"), *ReadabilityFile, *UnwrittenRows);
     }
     if (Hud.IsValid())
     {

@@ -182,7 +182,7 @@ private:
     void StartReadability();
     void MarkPress();
     void OnFrameEnd();
-    void WriteReadability();
+    bool WriteReadability();
     // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
     // -RojArenaHud=<size><A or B>, for example 150B, shows it with these settings without saving them.
     void RunCheckStep();
@@ -205,6 +205,8 @@ private:
     RoadsOfJade::FReadabilityLog Readability;
     FString ReadabilityFile;
     bool bReadabilityHead = false;
+    // Waits for the next try while another program holds the file.
+    FString UnwrittenRows;
     FDelegateHandle FrameEnd;
     // When the key of this frame was read, 0 for none.
     double PressedAt = 0.0;
