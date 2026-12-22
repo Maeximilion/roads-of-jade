@@ -25,7 +25,7 @@ Arrangement A, "classic", is the default (decision 58).
 | Own bar | Starts below the minimap, vertical, two lines | Ten slots, Alt with 1 to 0 |
 | Chat | Bottom left | Channel tabs and lines; its own rules are open |
 | Above the main bar | Centre | Own cast or channel, active buffs with seconds, one line of text for a refused action |
-| In the world | At the enemy | Name, target ring, the sign of a Unique's skill, damage numbers |
+| In the world | At the enemy | Name, target ring, the sign and the ground area of a Unique's heavy attack, damage numbers |
 
 - **Arrangement B, "centre":** health and focus are wide thin bars directly above the main bar with the cord between them; the top left keeps only portrait, name and level. The player chooses A or B in the HUD settings.
 - **Group frames** ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)) get the space below the own frame at the left edge; four placeholder frames fit there at 100%. Their design is open.
@@ -57,12 +57,11 @@ Five jade beads on a red silk cord are the bar of the unleashing. They fill from
 
 ## Attack signs
 
-Only a Unique's own skills are announced, as our reading of decision 65; the HUD decides it from the tier the server reports.
+Only a Unique's heavy attacks are announced (decisions 65 and 87); the HUD decides it from the tier and the attack the server reports.
 
-- **Skill of a Unique:** two rows of teeth above the enemy close during the wind-up. The target frame names the skill and counts down on a striped bar, and every usable guard ability gets a thick outline.
-- **Everything else shows nothing:** every attack of an ordinary enemy, also the skill of a Champion or Giant, and a Unique's basic strike. Until enemy attack animations exist, nothing shows such a blow coming.
-- **No area on the ground.** A strike cannot be avoided by walking (decision 52), so a marked area would mislead.
-- The end of a wind-up without a hit (`CastInterrupted`) removes the sign at once.
+- **Heavy attack of a Unique:** its area lies on the ground from the start of the wind-up to the impact, and whoever leaves it takes no damage. Two rows of teeth above the enemy close during the wind-up. The target frame names the attack and counts down on a striped bar. While the player stands in the area, every usable guard ability has a thick outline.
+- **Everything else shows nothing here:** light attacks, which always hit, and the heavy attacks of ordinary enemies. Movement and sound will announce the heavy ones; until they exist, nothing shows such a blow coming.
+- The impact (`AreaStruck`) and the end of a wind-up without one (`CastInterrupted`) remove the sign and the area at once.
 - Which attack comes next is drawn at random by the server (decision 56); the sign is the only warning.
 
 ## Slots
@@ -102,7 +101,7 @@ The draft also shows the inventory, the equipment and a merchant, so that the HU
 
 - The size slider replaces the fixed second size.
 - The lowest effect level drops glow, blur and particles and keeps signs, beads, outlines and texts. Reduced motion in the system settings is respected.
-- The acceptance test of #27 repeats the same fight at 1080p low, at 1440p with a larger size, without colour and with reduced volume. Readable warnings there mean the skills of Uniques; for other enemies it checks hits, health and the target (decision 65).
+- The acceptance test of #27 repeats the same fight at 1080p low, at 1440p with a larger size, without colour and with reduced volume. Readable warnings there mean the heavy attacks of Uniques, and those of other enemies once they have animation and sound (decision 87); besides these it checks hits, health and the target.
 
 ## Open
 

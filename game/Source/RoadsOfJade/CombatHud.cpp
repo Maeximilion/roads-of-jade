@@ -133,7 +133,7 @@ void SCombatHud::ToggleWindow(const EWindow Window)
 
 bool SCombatHud::IsAnnounced(const FCombatant& Foe)
 {
-    return Foe.bWindingUp && !Foe.WindUpSkill.IsNone() && Foe.Tier == EEncounterTier::Unique;
+    return Foe.IsWindingUpHeavy() && Foe.Tier == EEncounterTier::Unique;
 }
 
 bool SCombatHud::CloseTop()
@@ -269,9 +269,9 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
         View.bFar = !Ability->IsSelfBuff() && Fight->GetTargetStatus(Self->Id, Content) == ECombatResult::TargetOutOfRange;
         View.bActive = Self->bCasting && Self->CastAbility == Content;
         View.bQueued = Self->QueuedAbility == Content;
-        // A skill announced on the player outlines every guard that can still be raised.
+        // While the player stands in the announced area, every guard that can still be raised is outlined.
         const FCombatant* Foe = Target();
-        const bool bSkillAnnounced = Foe && IsAnnounced(*Foe) && Foe->WindUpTargetId == Self->Id;
+        const bool bSkillAnnounced = Foe && IsAnnounced(*Foe) && IsInArea(*Foe, Self->PositionCm);
         const bool bBuffRunning = Self->ActiveBuff.IsSet() && Self->ActiveBuff->EndsMs > Now;
         View.bGuardCue = bSkillAnnounced && Ability->SelfBuff.IncomingDamagePercent < 100 && Ready <= Now && !View.bLowFocus
             && !bBuffRunning;

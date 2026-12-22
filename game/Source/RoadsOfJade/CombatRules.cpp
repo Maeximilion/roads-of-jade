@@ -49,6 +49,22 @@ FIntPoint MoveToward(const FIntPoint From, const FIntPoint To, const int64 StepC
 }
 }
 
+bool IsInArea(const FCombatant& Enemy, const FIntPoint PointCm)
+{
+    if (!Enemy.Attack || !Enemy.Attack->bHeavy)
+    {
+        return false;
+    }
+    if (Enemy.Attack->Area == EAttackArea::AroundSelf)
+    {
+        return WithinRange(Enemy.AreaFromCm, PointCm, Enemy.Attack->LengthCm);
+    }
+    const FVector2D Way = FVector2D(Enemy.AreaToCm - Enemy.AreaFromCm).GetSafeNormal();
+    const FVector2D Offset(PointCm - Enemy.AreaFromCm);
+    const double Along = Offset | Way;
+    return Along >= 0.0 && Along <= Enemy.Attack->LengthCm && FMath::Abs(Offset ^ Way) <= Enemy.Attack->HalfWidthCm;
+}
+
 const FCombatAbility* FCombatRules::FindAbility(const FName Id) const
 {
     return Abilities.FindByPredicate([Id](const FCombatAbility& Ability) { return Ability.Id == Id; });
@@ -215,8 +231,7 @@ void FCombatEncounter::SpawnEnemy(FCombatant& Enemy)
     Enemy.AttackDamage = ScaleDamage(Family.Damage, Tier.DamagePercent);
     Enemy.AttackRangeCm = Family.AttackRangeCm;
     Enemy.AttackIntervalMs = Family.AttackIntervalMs;
-    Enemy.WindUpMs = FMath::Min(Family.WindUpMs, Family.AttackIntervalMs);
-    Enemy.Skills = Enemy.Tier == EEncounterTier::Normal ? TArray<FEnemySkill>{} : Family.Skills;
+    Enemy.WindUpMs = Family.Attacks.IsEmpty() ? 0 : FMath::Min(Family.Attacks[0].StrikeMs, Family.AttackIntervalMs);
     Enemy.MoveCmPerSecond = Family.MoveCmPerSecond;
     Enemy.LeashRangeCm = Family.LeashRangeCm;
     Enemy.Experience = ScalePercent(Family.Experience, Tier.ExperiencePercent);
@@ -1306,10 +1321,10 @@ ECombatResult FCombatEncounter::RecordSupport(const FSupportReport& Report, cons
     return ECombatResult::Accepted;
 }
 
-bool FCombatEncounter::RollChance(const FString& Key, const int32 Chance, const int32 OutOf) const
+int32 FCombatEncounter::Roll(const FString& Key, const int32 OutOf) const
 {
-    FRandomStream Roll(static_cast<int32>(HashCombine(GetTypeHash(Seed), GetTypeHash(Key))));
-    return Roll.RandRange(0, OutOf - 1) < Chance;
+    FRandomStream Stream(static_cast<int32>(HashCombine(GetTypeHash(Seed), GetTypeHash(Key))));
+    return Stream.RandRange(0, OutOf - 1);
 }
 
 void FCombatEncounter::GrantOrbs(const FKillRecord& Kill)
@@ -1706,18 +1721,22 @@ void FCombatEncounter::StartEnemyAttack(FCombatant& Enemy)
         return;
     }
     ++Enemy.AttackCount;
-    // Keyed by the attack's number in this life, so no client command can shift the draw.
-    const FEnemySkill* Skill = Enemy.Skills.FindByPredicate([this, &Enemy](const FEnemySkill& Entry)
-    {
-        return RollChance(FString::Printf(TEXT("%d:%d:%d:%s"), Enemy.Id, Enemy.Life, Enemy.AttackCount, *Entry.Id.ToString()),
-            Entry.ChancePermille, 1000);
-    });
-    const int32 WindUpMs = Skill ? Skill->WindUpMs : Enemy.WindUpMs;
-    Enemy.WindUpSkill = Skill ? Skill->Id : NAME_None;
-    Enemy.WindUpDamage = Skill ? ScaleDamage(Enemy.AttackDamage, Skill->DamagePercent) : Enemy.AttackDamage;
+    const FEnemyAttack* Attack = ChooseAttack(Enemy);
+    const int32 WindUpMs = Attack ? Attack->StrikeMs : 0;
+    Enemy.Attack = Attack;
+    Enemy.WindUpSkill = Attack ? Attack->Id : NAME_None;
+    Enemy.WindUpDamage = Attack ? ScaleDamage(Enemy.AttackDamage, Attack->DamagePercent) : Enemy.AttackDamage;
     Enemy.WindUpTargetId = Target->Id;
-    // The next basic strike lands one interval after this one.
+    // A light strike that follows lands one interval after this impact.
     Enemy.NextAttackMs = NowMs + WindUpMs + Enemy.AttackIntervalMs - Enemy.WindUpMs;
+    Enemy.AreaFromCm = Enemy.AreaToCm = Enemy.PositionCm;
+    if (Attack && Attack->Area == EAttackArea::Lane)
+    {
+        // A target on the very same spot gives no direction; then the lane points along X.
+        const FVector2D ToTarget(Target->PositionCm - Enemy.PositionCm);
+        const FVector2D Way = (ToTarget.IsZero() ? FVector2D(1.0, 0.0) : ToTarget.GetSafeNormal()) * Attack->LengthCm;
+        Enemy.AreaToCm += FIntPoint(FMath::RoundToInt32(Way.X), FMath::RoundToInt32(Way.Y));
+    }
     if (WindUpMs <= 0)
     {
         ResolveEnemyStrike(Enemy);
@@ -1729,10 +1748,36 @@ void FCombatEncounter::StartEnemyAttack(FCombatant& Enemy)
         ECombatResult::Accepted });
 }
 
-// As in Silkroad Online a strike never misses (owner decision 52): whoever was in reach when the wind-up started is
-// hit. Protection comes from skills; walking away does not help.
+const FEnemyAttack* FCombatEncounter::ChooseAttack(const FCombatant& Enemy) const
+{
+    const FEnemyFamily* Family = Content.FindFamily(Enemy.Family);
+    if (!Family)
+    {
+        return nullptr;
+    }
+    int32 Total = 0;
+    for (const FEnemyAttack& Attack : Family->Attacks)
+    {
+        Total += Attack.Weight;
+    }
+    if (Total <= 0)
+    {
+        return nullptr;
+    }
+    // Keyed by the attack's number in this life, so no client command can shift the draw.
+    int32 Draw = Roll(FString::Printf(TEXT("%d:%d:%d:Attack"), Enemy.Id, Enemy.Life, Enemy.AttackCount), Total);
+    return Family->Attacks.FindByPredicate([&Draw](const FEnemyAttack& Attack) { return (Draw -= Attack.Weight) < 0; });
+}
+
+// Owner decision 87: a light strike never misses, whoever was in reach when the wind-up started is hit, also after
+// walking away. A heavy one hits whoever stands in its area at the impact.
 void FCombatEncounter::ResolveEnemyStrike(FCombatant& Enemy)
 {
+    if (Enemy.Attack && Enemy.Attack->bHeavy)
+    {
+        StrikeArea(Enemy);
+        return;
+    }
     FCombatant& Target = *FindMutable(Enemy.WindUpTargetId);
     if (Target.bGone || Target.IsDefeated() || Target.bHidden)
     {
@@ -1741,6 +1786,30 @@ void FCombatEncounter::ResolveEnemyStrike(FCombatant& Enemy)
         return;
     }
     Enemy.bWindingUp = false;
+    HitPlayer(Enemy, Target);
+}
+
+void FCombatEncounter::StrikeArea(FCombatant& Enemy)
+{
+    Enemy.bWindingUp = false;
+    // Also players the attack was not meant for, and also when its target is gone.
+    TArray<FCombatant*> Hit;
+    for (FCombatant& Player : Combatants)
+    {
+        if (Player.Kind == ECombatantKind::Player && !Player.bGone && !Player.IsDefeated() && !Player.bHidden && IsInArea(Enemy, Player.PositionCm))
+        {
+            Hit.Add(&Player);
+        }
+    }
+    Events.Add({ NowMs, ECombatEventType::AreaStruck, Enemy.Id, Enemy.WindUpTargetId, Enemy.WindUpSkill, Hit.Num(), ECombatResult::Accepted });
+    for (FCombatant* Player : Hit)
+    {
+        HitPlayer(Enemy, *Player);
+    }
+}
+
+void FCombatEncounter::HitPlayer(FCombatant& Enemy, FCombatant& Target)
+{
     int32 Damage = ScaleDamage(Enemy.WindUpDamage, Target.Armor.IncomingDamagePercent);
     if (const FCombatBuffEffect* Buff = FindActiveBuff(Target))
     {

@@ -16,8 +16,10 @@ const FName HengdaoCut(TEXT("HengdaoCut"));
 const FName HengdaoGuard(TEXT("HengdaoGuard"));
 const FName FireBolt(TEXT("FireBolt"));
 const FName RoadBandit(TEXT("RoadBandit"));
+const FName RoadBanditSlash(TEXT("RoadBanditSlash"));
 const FName RoadBanditCleave(TEXT("RoadBanditCleave"));
 const FName Ershu(TEXT("Ershu"));
+const FName ErshuGlideStrike(TEXT("ErshuGlideStrike"));
 const FName Target(TEXT("Target"));
 
 constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
@@ -50,14 +52,20 @@ FEncounterContent ContentWith(const int32 ChampionPermille, const int32 GiantPer
     return Content;
 }
 
-// Champions only, so sturdy that no fight ends them, with this chance per attack for their skill.
-FEncounterContent ContentWithSkillChance(const int32 ChancePermille)
+// This share of the family's attacks is its heavy one.
+FEncounterContent WithHeavyShare(FEncounterContent Content, const FName FamilyId, const int32 Permille, const int32 Health = 0)
 {
-    FEncounterContent Content = ContentWith(1000);
-    FEnemyFamily& Family = *Content.Families.FindByPredicate([](const FEnemyFamily& Entry) { return Entry.Id == RoadBandit; });
-    Family.Health = 1000000;
-    Family.Skills[0].ChancePermille = ChancePermille;
+    FEnemyFamily& Family = *Content.Families.FindByPredicate([FamilyId](const FEnemyFamily& Entry) { return Entry.Id == FamilyId; });
+    Family.Attacks[0].Weight = 1000 - Permille;
+    Family.Attacks[1].Weight = Permille;
+    Family.Health = Health > 0 ? Health : Family.Health;
     return Content;
+}
+
+// Bandits of one plain tier, so sturdy that no fight ends them.
+FEncounterContent SturdyBandits(const int32 HeavyPermille, const int32 ChampionPermille = 1000)
+{
+    return WithHeavyShare(ContentWith(ChampionPermille), RoadBandit, HeavyPermille, 1000000);
 }
 
 // Every participant's roll succeeds.
@@ -88,21 +96,31 @@ bool FWindUpTest::RunTest(const FString& Parameters)
     for (const FEnemyFamily& Family : GetChinaEncounterContent().Families)
     {
         const FString Name = Family.Id.ToString();
-        TestTrue(Name + TEXT(" announces its basic strike inside the interval"),
-            Family.WindUpMs > 0 && Family.WindUpMs <= Family.AttackIntervalMs);
+        const FEnemyAttack& Light = Family.Attacks[0];
+        TestTrue(Name + TEXT(" has a light attack that strikes inside the interval"),
+            !Light.bHeavy && Light.StrikeMs > 0 && Light.StrikeMs <= Family.AttackIntervalMs && Light.DamagePercent == 100);
         // Fast and weak or slow and strong: the basic damage per second stays in one band.
         const int32 DamagePerSecondTenths = Family.Damage * 10000 / Family.AttackIntervalMs;
         TestTrue(Name + TEXT(" keeps the damage per second band"), DamagePerSecondTenths >= 40 && DamagePerSecondTenths <= 50);
-        TestFalse(Name + TEXT(" has its own skill"), Family.Skills.IsEmpty());
-        for (const FEnemySkill& Skill : Family.Skills)
+        TestEqual(Name + TEXT(" has its number of attacks"), Family.Attacks.Num(), Family.Id == FName(TEXT("FieldRat")) ? 1 : 2);
+        for (int32 Index = 1; Index < Family.Attacks.Num(); ++Index)
         {
-            TestTrue(Name + TEXT(" announces its skill longer than its basic strike"), Skill.WindUpMs > Family.WindUpMs);
+            const FEnemyAttack& Heavy = Family.Attacks[Index];
+            TestTrue(Name + TEXT(" has a heavy attack with an area"), Heavy.bHeavy && Heavy.Area != EAttackArea::Target);
+            // #188: the way out on foot plus half a second, at least one second; 1.5 to 2 times the light damage; 3 s apart.
+            const int32 WayCm = Heavy.Area == EAttackArea::Lane ? Heavy.HalfWidthCm : Heavy.LengthCm;
+            TestTrue(Name + TEXT(" leaves time to walk out"),
+                Heavy.StrikeMs >= FMath::Max(1000, WayCm * 1000 / GetBaseCombatRules().WalkCmPerSecond + 500));
+            TestTrue(Name + TEXT(" keeps the heavy damage band"), Heavy.DamagePercent >= 150 && Heavy.DamagePercent <= 200);
+            TestTrue(Name + TEXT(" keeps heavy impacts three seconds apart"),
+                Heavy.StrikeMs + Family.AttackIntervalMs - Light.StrikeMs >= 3000);
+            TestTrue(Name + TEXT(" covers its reach"), Heavy.LengthCm >= Family.AttackRangeCm);
         }
     }
 
     {
-        // A Normal enemy: the strike is announced and hits although the target walks away during the wind-up.
-        const FEncounterContent Content = ContentWith(0);
+        // A light strike is announced and hits although the target walks away during the wind-up.
+        const FEncounterContent Content = WithHeavyShare(ContentWith(0), RoadBandit, 0);
         FCombatEncounter Fight(GetBaseCombatRules(), Content, 1);
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
         const int32 Bandit = Fight.AddSpawnZone(Zone(RoadBandit, 12))[0];
@@ -113,24 +131,22 @@ bool FWindUpTest::RunTest(const FString& Parameters)
         Fight.AdvanceTo(2000);
         TestTrue(TEXT("The wind-up names the target and the time to the strike"),
             EventsOf(Fight, ECombatEventType::AttackWindUp, Bandit) == TArray<FCombatEvent>{
-                { 1500, ECombatEventType::AttackWindUp, Bandit, Player, NAME_None, 500, ECombatResult::Accepted } });
+                { 1500, ECombatEventType::AttackWindUp, Bandit, Player, RoadBanditSlash, 500, ECombatResult::Accepted } });
         TestTrue(TEXT("Walking away does not avoid the strike"),
             EventsOf(Fight, ECombatEventType::Hit, Bandit) == TArray<FCombatEvent>{
-                { 2000, ECombatEventType::Hit, Bandit, Player, NAME_None, 9, ECombatResult::Accepted } });
-        Fight.AdvanceTo(20000);
-        TestTrue(TEXT("A Normal enemy never uses the skill"), EventsOf(Fight, ECombatEventType::Hit, Bandit).Num() > 6
-            && !Fight.GetEvents().ContainsByPredicate([](const FCombatEvent& Event) { return Event.AbilityId == RoadBanditCleave; }));
+                { 2000, ECombatEventType::Hit, Bandit, Player, RoadBanditSlash, 9, ECombatResult::Accepted } });
+        TestTrue(TEXT("A light strike has no area"), EventsOf(Fight, ECombatEventType::AreaStruck, Bandit).IsEmpty());
     }
     {
-        // A Champion whose every attack is the skill: a guard raised during the wind-up softens the blow.
-        const FEncounterContent Content = ContentWithSkillChance(1000);
+        // Who stays in the area is hit; a guard raised during the wind-up softens the blow.
+        const FEncounterContent Content = SturdyBandits(1000);
         FCombatEncounter Fight(GetBaseCombatRules(), Content, 1);
         const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
         const int32 Champion = Fight.AddSpawnZone(Zone(RoadBandit, 12))[0];
         Fight.SelectTarget(Player, Champion, 0);
         Fight.StartAbility(Player, HengdaoCut, 0);
         Fight.AdvanceTo(1500);
-        TestEqual(TEXT("The skill is announced"), Fight.GetEvents().Last(),
+        TestEqual(TEXT("The heavy attack is announced"), Fight.GetEvents().Last(),
             FCombatEvent{ 1500, ECombatEventType::AttackWindUp, Champion, Player, RoadBanditCleave, 1500, ECombatResult::Accepted });
         Same(*this, TEXT("The wind-up leaves time for a guard"), Fight.StartAbility(Player, HengdaoGuard, 2500), ECombatResult::Accepted);
         Fight.AdvanceTo(9000);
@@ -141,15 +157,16 @@ bool FWindUpTest::RunTest(const FString& Parameters)
         }
         // The guard covers 2.5 to 8.5 s and takes 30% off.
         const TArray<TPair<int64, int32>> Expected = { { 3000, 12 }, { 6000, 12 }, { 9000, 18 } };
-        TestTrue(TEXT("Strike times and damage of three skills in a row"), Hits == Expected);
+        TestTrue(TEXT("Strike times and damage of three heavy attacks in a row"), Hits == Expected);
         TestTrue(TEXT("The log keeps the intended double damage apart from the guarded damage"),
             Fight.GetContributions().ContainsByPredicate([](const FContribution& Entry)
                 { return Entry.Kind == EContributionKind::ThreatTaken && Entry.Intended == 18 && Entry.Actual == 12; }));
     }
 
     // Ways an announced strike ends without a hit. Each case acts at 1600, inside the first wind-up.
-    const FEncounterContent Content = ContentWith(0);
-    const auto EndOfWindUp = [this, &Content](const TCHAR* What, const ECombatResult Reason,
+    const FEncounterContent Light = WithHeavyShare(ContentWith(0), RoadBandit, 0);
+    const FEncounterContent Heavy = WithHeavyShare(ContentWith(0), RoadBandit, 1000);
+    const auto EndOfWindUp = [this, &Light](const FEncounterContent& Content, const TCHAR* What, const ECombatResult Reason,
         TFunctionRef<void(FCombatEncounter&, int32, int32)> Act)
     {
         FCombatEncounter Fight(GetBaseCombatRules(), Content, 1);
@@ -159,28 +176,32 @@ bool FWindUpTest::RunTest(const FString& Parameters)
         Fight.StartAbility(Player, HengdaoCut, 0);
         Fight.AdvanceTo(1600);
         Act(Fight, Player, Bandit);
-        Fight.AdvanceTo(2000);
-        TestTrue(FString(What) + TEXT(": no hit"), EventsOf(Fight, ECombatEventType::Hit, Bandit).IsEmpty());
+        Fight.AdvanceTo(&Content == &Light ? 2000 : 3000);
+        TestTrue(FString(What) + TEXT(": no hit"), EventsOf(Fight, ECombatEventType::Hit, Bandit).IsEmpty()
+            && EventsOf(Fight, ECombatEventType::AreaStruck, Bandit).IsEmpty());
         const TArray<FCombatEvent> Ends = EventsOf(Fight, ECombatEventType::CastInterrupted, Bandit);
         TestTrue(FString(What) + TEXT(": the signal ends with its reason"), Ends.Num() == 1 && Ends[0].Reason == Reason
             && Ends[0].TargetId == Player);
     };
-    EndOfWindUp(TEXT("Target gone"), ECombatResult::TargetGone,
+    EndOfWindUp(Light, TEXT("Target gone"), ECombatResult::TargetGone,
         [](FCombatEncounter& Fight, const int32 Player, int32) { Fight.RemoveFromZone(Player, 1600); });
-    EndOfWindUp(TEXT("Target hidden"), ECombatResult::TargetHidden,
+    EndOfWindUp(Light, TEXT("Target hidden"), ECombatResult::TargetHidden,
         [](FCombatEncounter& Fight, const int32 Player, int32) { Fight.SetHidden(Player, true, 1600); });
-    EndOfWindUp(TEXT("Enemy removed"), ECombatResult::CastCancelled,
-        [](FCombatEncounter& Fight, int32, const int32 Bandit) { Fight.RemoveFromZone(Bandit, 1600); });
-    EndOfWindUp(TEXT("Enemy defeated"), ECombatResult::CasterDefeated,
-        [](FCombatEncounter& Fight, int32, const int32 Bandit)
-        {
-            for (int32 Index = 0; Index < 6; ++Index)
+    for (const FEncounterContent* Content : { &Light, &Heavy })
+    {
+        EndOfWindUp(*Content, TEXT("Enemy removed"), ECombatResult::CastCancelled,
+            [](FCombatEncounter& Fight, int32, const int32 Bandit) { Fight.RemoveFromZone(Bandit, 1600); });
+        EndOfWindUp(*Content, TEXT("Enemy defeated"), ECombatResult::CasterDefeated,
+            [](FCombatEncounter& Fight, int32, const int32 Bandit)
             {
-                const int32 Helper = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 10 });
-                Fight.SelectTarget(Helper, Bandit, 1600);
-                Fight.StartAbility(Helper, HengdaoCut, 1600);
-            }
-        });
+                for (int32 Index = 0; Index < 6; ++Index)
+                {
+                    const int32 Helper = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 10 });
+                    Fight.SelectTarget(Helper, Bandit, 1600);
+                    Fight.StartAbility(Helper, HengdaoCut, 1600);
+                }
+            });
+    }
     return true;
 }
 
@@ -189,7 +210,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkillDrawTest, "RoadsOfJade.CombatSignal.Skill
 bool FSkillDrawTest::RunTest(const FString& Parameters)
 {
     constexpr int32 AttacksPerFight = 20;
-    // Which of the first attacks on a level 60 character were the skill. A busy client sends commands all the time.
+    // Which of the first attacks on a level 60 character that never leaves the area were heavy. A busy client sends commands all the time.
     const auto Draw = [this](const FEncounterContent& Content, const int32 Seed, const bool bBusy = false)
     {
         FCombatEncounter Fight(GetBaseCombatRules(), Content, Seed);
@@ -226,10 +247,10 @@ bool FSkillDrawTest::RunTest(const FString& Parameters)
         return Skills;
     };
 
-    TestFalse(TEXT("Chance 0 never draws the skill"), Draw(ContentWithSkillChance(0), 1).Contains(true));
-    TestFalse(TEXT("Chance 1000 always draws it"), Draw(ContentWithSkillChance(1000), 1).Contains(false));
+    TestFalse(TEXT("Weight 0 is never drawn"), Draw(SturdyBandits(0), 1).Contains(true));
+    TestFalse(TEXT("The only weight is always drawn"), Draw(SturdyBandits(1000), 1).Contains(false));
 
-    const FEncounterContent Content = ContentWithSkillChance(250);
+    const FEncounterContent Content = SturdyBandits(250);
     int32 Drawn = 0;
     int32 InARow = 0;
     TSet<FString> Patterns;
@@ -255,6 +276,138 @@ bool FSkillDrawTest::RunTest(const FString& Parameters)
     for (int32 Seed = 1; Seed <= 10; ++Seed)
     {
         TestTrue(TEXT("Nothing a client sends changes the draw"), Draw(Content, Seed) == Draw(Content, Seed, true));
+        // Owner decision 87: the species alone decides, a Normal enemy fights like a Champion.
+        TestTrue(TEXT("The tier changes no attack"), Draw(Content, Seed) == Draw(SturdyBandits(250, 0), Seed));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHeavyAreaTest, "RoadsOfJade.CombatSignal.HeavyArea", TestFlags)
+
+bool FHeavyAreaTest::RunTest(const FString& Parameters)
+{
+    // The enemy stands at 200, 0 and the player at 0, 0. The first wind-up runs from 1500 to 3000.
+    struct FDuel
+    {
+        FDuel(const FEncounterContent& Content, const FName Family, const int32 Level = 12)
+            : Fight(GetBaseCombatRules(), Content, 1)
+        {
+            Player = Fight.AddPlayer(NewCharacter(Hengdao, Level), FIntPoint::ZeroValue);
+            Enemy = Fight.AddSpawnZone(Zone(Family, 12, Family == Ershu))[0];
+            Fight.SelectTarget(Player, Enemy, 0);
+            Fight.StartAbility(Player, HengdaoCut, 0);
+        }
+        // Times and targets of the hits after the impact at 3000.
+        TArray<int32> Hits()
+        {
+            Fight.AdvanceTo(3000);
+            TArray<int32> Ids;
+            for (const FCombatEvent& Event : EventsOf(Fight, ECombatEventType::Hit, Enemy))
+            {
+                Ids.Add(Event.TimeMs == 3000 ? Event.TargetId : 0);
+            }
+            return Ids;
+        }
+        FCombatEncounter Fight;
+        int32 Player = 0;
+        int32 Enemy = 0;
+    };
+    const FEncounterContent Cleaves = WithHeavyShare(ContentWith(0), RoadBandit, 1000);
+    const FEncounterContent Glides = WithHeavyShare(ContentWith(0), Ershu, 1000);
+
+    // The edge of both areas, reached in the last moment before the impact.
+    const struct { const FEncounterContent& Content; FName Family; FIntPoint To; bool bHit; } Edges[] = {
+        { Cleaves, RoadBandit, { -100, 0 }, true }, { Cleaves, RoadBandit, { -101, 0 }, false },
+        { Cleaves, RoadBandit, { 200, 300 }, true }, { Cleaves, RoadBandit, { 200, -301 }, false },
+        // The lane runs from the enemy through the player's place, 6 m long and 1 m to each side.
+        { Glides, Ershu, { 0, 100 }, true }, { Glides, Ershu, { 0, 101 }, false }, { Glides, Ershu, { 0, -101 }, false },
+        { Glides, Ershu, { -400, 0 }, true }, { Glides, Ershu, { -401, 0 }, false },
+        { Glides, Ershu, { 200, 0 }, true }, { Glides, Ershu, { 201, 0 }, false },
+    };
+    for (const auto& Edge : Edges)
+    {
+        FDuel Duel(Edge.Content, Edge.Family);
+        Duel.Fight.MoveCombatant(Duel.Player, Edge.To, 2999);
+        TestEqual(FString::Printf(TEXT("%s at %s"), *Edge.Family.ToString(), *Edge.To.ToString()), Duel.Hits().Num(), Edge.bHit ? 1 : 0);
+        const TArray<FCombatEvent> Impacts = EventsOf(Duel.Fight, ECombatEventType::AreaStruck, Duel.Enemy);
+        TestTrue(TEXT("The impact is logged either way"), Impacts == TArray<FCombatEvent>{ { 3000, ECombatEventType::AreaStruck, Duel.Enemy,
+            Duel.Player, Edge.Family == Ershu ? ErshuGlideStrike : RoadBanditCleave, Edge.bHit ? 1 : 0, ECombatResult::Accepted } });
+        TestTrue(TEXT("Evading is no interruption"), EventsOf(Duel.Fight, ECombatEventType::CastInterrupted, Duel.Enemy).IsEmpty());
+    }
+
+    // The server clock decides: a step at the impact or a late report of an earlier one changes nothing.
+    for (const int64 AtMs : { int64{3000}, int64{2000} })
+    {
+        FDuel Duel(Cleaves, RoadBandit);
+        Duel.Fight.AdvanceTo(AtMs == 3000 ? 2999 : 3000);
+        Duel.Fight.MoveCombatant(Duel.Player, { -1000, 0 }, AtMs);
+        TestEqual(TEXT("Too late to leave"), Duel.Hits().Num(), 1);
+    }
+
+    // The area stays where it was locked, for everyone: the target leaves, another player walks in.
+    for (const FName Family : { RoadBandit, Ershu })
+    {
+        FDuel Duel(Family == Ershu ? Glides : Cleaves, Family);
+        const int32 Late = Duel.Fight.AddPlayer(NewCharacter(Bow), { 0, 2000 });
+        Duel.Fight.MoveCombatant(Duel.Player, { 200, 700 }, 1600);
+        Duel.Fight.MoveCombatant(Late, { 0, 0 }, 2999);
+        TestTrue(TEXT("Only who walked in is hit"), Duel.Hits() == TArray<int32>{ Late });
+        TestEqual(TEXT("With double damage"), Duel.Fight.GetEvents().Last().Amount, Family == Ershu ? 20 : 18);
+    }
+
+    // A lost target does not stop the blow for the others in the area.
+    const auto LosesTarget = [&](const TCHAR* What, TFunctionRef<void(FDuel&)> Lose)
+    {
+        FDuel Duel(Cleaves, RoadBandit);
+        const int32 Other = Duel.Fight.AddPlayer(NewCharacter(Bow), { 0, 50 });
+        Lose(Duel);
+        TestTrue(FString(What) + TEXT(": only the other is hit"), Duel.Hits() == TArray<int32>{ Other });
+        TestEqual(FString(What) + TEXT(": one impact"), EventsOf(Duel.Fight, ECombatEventType::AreaStruck, Duel.Enemy).Num(), 1);
+    };
+    LosesTarget(TEXT("Target gone"), [](FDuel& Duel) { Duel.Fight.RemoveFromZone(Duel.Player, 1600); });
+    LosesTarget(TEXT("Target hidden"), [](FDuel& Duel) { Duel.Fight.SetHidden(Duel.Player, true, 1600); });
+    LosesTarget(TEXT("Target defeated"), [this](FDuel& Duel)
+    {
+        const int32 Brute = Duel.Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, -100 }, 1000, 100000, 250, 1000 });
+        Duel.Fight.SelectTarget(Duel.Player, Brute, 1000);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 1000);
+        Duel.Fight.AdvanceTo(2500);
+        TestTrue(TEXT("The target fell before the impact"), Duel.Fight.Find(Duel.Player)->IsDefeated());
+    });
+
+    // Two areas over each other: both players stand in both and are hit by both.
+    {
+        FDuel Duel(Cleaves, RoadBandit);
+        FSpawnZone Second = Zone(RoadBandit, 12);
+        Second.Candidates = { { 0, 200 } };
+        const int32 Other = Duel.Fight.AddPlayer(NewCharacter(Hengdao), { 0, 10 });
+        const int32 Bandit = Duel.Fight.AddSpawnZone(Second)[0];
+        Duel.Fight.SelectTarget(Other, Bandit, 0);
+        Duel.Fight.StartAbility(Other, HengdaoCut, 0);
+        Duel.Fight.AdvanceTo(3000);
+        TestEqual(TEXT("Both blows count for the first"), Duel.Fight.Find(Duel.Player)->Health, 320 - 36);
+        TestEqual(TEXT("and for the second"), Duel.Fight.Find(Other)->Health, 320 - 36);
+    }
+
+    // A lane also has a direction when the target stands on the enemy's own spot.
+    {
+        FDuel Duel(Glides, Ershu);
+        Duel.Fight.MoveCombatant(Duel.Player, { 200, 0 }, 1400);
+        TestEqual(TEXT("It hits on the spot"), Duel.Hits().Num(), 1);
+        TestEqual(TEXT("and points along X"), Duel.Fight.Find(Duel.Enemy)->AreaToCm, FIntPoint(800, 0));
+    }
+
+    // Without a heavy attack of its species not even a Giant has one.
+    {
+        const FEncounterContent Giants = ContentWith(0, 1000);
+        FCombatEncounter Fight(GetBaseCombatRules(), Giants, 1);
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao, 60), FIntPoint::ZeroValue);
+        const int32 Giant = Fight.AddSpawnZone(Zone(FName(TEXT("FieldRat")), 12))[0];
+        Fight.SelectTarget(Player, Giant, 0);
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        Fight.AdvanceTo(60000);
+        TestTrue(TEXT("Only light bites"), Fight.Find(Giant)->Tier == EEncounterTier::Giant && EventsOf(Fight, ECombatEventType::Hit, Giant).Num() > 30
+            && EventsOf(Fight, ECombatEventType::AreaStruck, Giant).IsEmpty());
     }
     return true;
 }

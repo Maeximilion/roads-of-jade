@@ -49,10 +49,10 @@ constexpr double RestartDelaySeconds = 5.0;
 constexpr double CheckStepSeconds = 0.5;
 constexpr int32 CheckShotEvery = 2;
 constexpr int32 CheckShotCount = 30;
-// Its first fight draws a basic strike and then the skill several times in a row, so both attack signs show.
-constexpr int32 CheckSeed = 25;
-// With a road bandit a Champion, so an ordinary enemy's skill shows no sign either.
-constexpr int32 OrdinaryCheckSeed = 222;
+// Its first fight draws a light attack and then the heavy one three times in a row, so its signs and area show.
+constexpr int32 CheckSeed = 150;
+// With a road bandit a Champion that begins light and goes on heavy; an ordinary enemy shows no sign.
+constexpr int32 OrdinaryCheckSeed = 144;
 const FIntPoint OpponentSpawnCm(900, 0);
 
 const TCHAR* const ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
@@ -219,6 +219,8 @@ void ACombatArenaMode::StartPlay()
     Light->GetComponent()->SetMobility(EComponentMobility::Movable);
     Light->GetComponent()->SetIntensity(6.0f);
     Opponent = SpawnPrimitive(Cube, FVector::ZeroVector, FVector(1.1, 1.1, 1.4), FLinearColor(0.8f, 0.15f, 0.08f));
+    DangerArea = SpawnPrimitive(Cube, FVector::ZeroVector, FVector::OneVector, FLinearColor(1.0f, 0.45f, 0.03f));
+    DangerArea->SetActorHiddenInGame(true);
     // -RojArenaStandIns=<object path>: a UArenaStandIns asset of this computer, usually in a content plugin outside the
     // repository that the engine switch -PLUGIN=<file> adds.
     FString Path;
@@ -243,7 +245,7 @@ void ACombatArenaMode::StartPlay()
 
 void ACombatArenaMode::StartFight(const int32 Orbs)
 {
-    // Each fight draws its own skills; only the scripted check repeats the same one.
+    // Each fight draws its own attacks; only the scripted check repeats the same one.
     Encounter = MakeUnique<FCombatEncounter>(ArenaRules(), GetChinaEncounterContent(),
         IsCheckRun() ? OpponentFamily == Ershu ? CheckSeed : OrdinaryCheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
     Encounter->AdvanceTo(GetNowMs());
@@ -357,6 +359,19 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
     {
         Opponent->SetActorHiddenInGame(Enemy->IsDefeated());
         Opponent->SetActorLocation(FVector(Enemy->PositionCm.X, Enemy->PositionCm.Y, -20.0));
+    }
+    if (DangerArea && Enemy)
+    {
+        // shortcut: lanes only, the one shape a Unique has today; a circle needs its own mesh.
+        const bool bShown = SCombatHud::IsAnnounced(*Enemy) && Enemy->Attack->Area == EAttackArea::Lane;
+        DangerArea->SetActorHiddenInGame(!bShown);
+        if (bShown)
+        {
+            const FVector From(Enemy->AreaFromCm.X, Enemy->AreaFromCm.Y, GroundZ);
+            const FVector To(Enemy->AreaToCm.X, Enemy->AreaToCm.Y, GroundZ);
+            DangerArea->SetActorLocationAndRotation((From + To) * 0.5, (To - From).Rotation());
+            DangerArea->SetActorScale3D(FVector(Enemy->Attack->LengthCm, 2.0 * Enemy->Attack->HalfWidthCm, 2.0) / 100.0);
+        }
     }
     PlaceFigures(DeltaSeconds);
 }
@@ -545,7 +560,7 @@ void ACombatArenaController::RunCheckStep()
     }
     // A plain fighter: guard against an announced skill, unleash on a full cord, otherwise open with fire and
     // then attack.
-    if (Foe && Foe->bWindingUp && !Foe->WindUpSkill.IsNone())
+    if (Foe && Foe->IsWindingUpHeavy())
     {
         ServerUse(TEXT("HengdaoGuard"));
     }
