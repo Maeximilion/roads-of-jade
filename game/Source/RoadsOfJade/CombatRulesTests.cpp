@@ -408,6 +408,18 @@ bool FCombatQueueTest::RunTest(const FString& Parameters)
         Duel.Fight.AdvanceTo(5000);
         TestTrue(TEXT("Cancelling a cast drops both"), HitTimes(Duel.Fight, BowShot).IsEmpty());
     }
+    {
+        // The cast ends without a hit because its locked target is lost; the new selection must not be hit instead.
+        FDuel Duel(Bow);
+        const int32 Other = Duel.Fight.AddNonPlayer(Enemy({ 300, 0 }, 1000));
+        Duel.Fight.StartAbility(Duel.Player, BowShot, 0);
+        Duel.Fight.StartAbility(Duel.Player, PinningArrow, 1100);
+        Duel.Fight.SelectTarget(Duel.Player, Other, 1200);
+        Duel.Fight.SetHidden(Duel.Opponent, true, 1300);
+        Duel.Fight.AdvanceTo(5000);
+        TestTrue(TEXT("A cast that loses its target drops the queued ability"), Duel.Queued().IsNone() && HitTimes(Duel.Fight, PinningArrow).IsEmpty());
+        TestEqual(TEXT("No focus spent"), Duel.Fight.Find(Duel.Player)->Focus, 100);
+    }
 
     // Everything is checked again at the start; a refusal costs nothing and tells its reason.
     const auto Refuses = [this, &HitTimes](const TCHAR* Case, FCombatRules Rules, TFunctionRef<void(FDuel&)> Change, const ECombatResult Reason)

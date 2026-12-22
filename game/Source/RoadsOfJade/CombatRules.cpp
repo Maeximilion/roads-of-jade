@@ -1524,6 +1524,7 @@ void FCombatEncounter::ResolveCast(FCombatant& Caster, const FCombatAbility& Abi
         : CheckTarget(Caster, TargetId, Ability.RangeCm, true);
     if (TargetCheck != ECombatResult::Accepted)
     {
+        Caster.QueuedAbility = NAME_None;
         Events.Add({ NowMs, ECombatEventType::CastInterrupted, Caster.Id, TargetId, Ability.Id, 0, TargetCheck });
         return;
     }
