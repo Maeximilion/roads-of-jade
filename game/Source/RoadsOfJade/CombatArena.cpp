@@ -535,7 +535,11 @@ void ACombatArenaController::StartReadability()
 
 void ACombatArenaController::MarkPress()
 {
-    PressedAt.Add(FPlatformTime::Seconds());
+    // Without the count nobody would take the times out again.
+    if (FrameEnd.IsValid())
+    {
+        PressedAt.Add(FPlatformTime::Seconds());
+    }
 }
 
 void ACombatArenaController::OnFrameEnd()
@@ -801,6 +805,7 @@ void ACombatArenaController::UseSlot(const FActionSlotRef Slot)
     const FName Content = Bars.Get(Slot);
     if (Content.IsNone())
     {
+        MarkPress();
         if (Hud.IsValid())
         {
             Hud->Notice(CombatHudText::EmptySlot(), NAME_None);
