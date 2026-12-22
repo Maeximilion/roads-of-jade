@@ -135,7 +135,8 @@ bool FCombatRejectedCommandsTest::RunTest(const FString& Parameters)
         for (int32 Id = 1; Fight.Find(Id); ++Id)
         {
             const FCombatant& C = *Fight.Find(Id);
-            State += FString::Printf(TEXT("%d:%d/%d/%lld/%d;"), Id, C.Health, C.Focus, C.GlobalReadyMs, C.bCasting);
+            State += FString::Printf(TEXT("%d:%d/%d/%lld/%d/%s;"), Id, C.Health, C.Focus, C.GlobalReadyMs, C.bCasting,
+                *C.QueuedAbility.ToString());
         }
         return State + FString::FromInt(Fight.GetEvents().Num());
     };
@@ -184,13 +185,13 @@ bool FCombatRejectedCommandsTest::RunTest(const FString& Parameters)
 
     Same(*this, TEXT("Valid cast"), Fight.StartAbility(Player, BowShot, 0), ECombatResult::Accepted);
     Fight.AdvanceTo(100);
-    Rejects(TEXT("Repeated press while casting"), Player, BowShot, ECombatResult::AlreadyCasting);
+    Rejects(TEXT("Another weapon's ability while casting"), Player, HengdaoCut, ECombatResult::AbilityNotEquipped);
     Fight.AdvanceTo(1500);
     TestEqual(TEXT("One press lands one hit"), Fight.Find(Target)->Health, 86);
 
     Same(*this, TEXT("Instant ability"), Fight.StartAbility(Player, PinningArrow, 1500), ECombatResult::Accepted);
     Fight.AdvanceTo(1600);
-    Rejects(TEXT("Global cooldown"), Player, BowShot, ECombatResult::GlobalCooldown);
+    Rejects(TEXT("An own cooldown longer than the shared one"), Player, PinningArrow, ECombatResult::AbilityCooldown);
     Fight.AdvanceTo(2500);
     Rejects(TEXT("Ability cooldown"), Player, PinningArrow, ECombatResult::AbilityCooldown);
     TestEqual(TEXT("Two hits in total"), Fight.Find(Target)->Health, 76);
@@ -241,8 +242,8 @@ bool FCombatCastTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Standing still keeps the cast"), Fight.Find(Player)->bCasting);
     Fight.MoveCombatant(Player, { 50, 0 }, 500);
     Same(*this, TEXT("Moving interrupts"), LastEvent().Reason, ECombatResult::CasterMoved);
-    Same(*this, TEXT("The global cooldown still runs"), Fight.StartAbility(Player, BowShot, 900),
-        ECombatResult::GlobalCooldown);
+    Fight.AdvanceTo(900);
+    TestTrue(TEXT("The global cooldown still runs"), Fight.Find(Player)->GlobalReadyMs == 1000);
     Same(*this, TEXT("Recast after the global cooldown"), Fight.StartAbility(Player, BowShot, 1000),
         ECombatResult::Accepted);
     TestEqual(TEXT("No hit after the interruption"), Fight.Find(First)->Health, 100);
@@ -305,6 +306,202 @@ bool FCombatCastTest::RunTest(const FString& Parameters)
     Fight.AdvanceTo(30000);
     Fight.SelectNextEnemy(Player, 25000);
     TestEqual(TEXT("A late command does not rewind time"), Fight.GetNowMs(), int64{30000});
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatQueueTest, "RoadsOfJade.Combat.QueuedAbility",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FCombatQueueTest::RunTest(const FString& Parameters)
+{
+    const auto HitTimes = [](const FCombatEncounter& Fight, const FName Ability)
+    {
+        TArray<int64> Times;
+        for (const FCombatEvent& Event : Fight.GetEvents())
+        {
+            if (Event.Type == ECombatEventType::Hit && Event.AbilityId == Ability)
+            {
+                Times.Add(Event.TimeMs);
+            }
+        }
+        return Times;
+    };
+    struct FDuel
+    {
+        explicit FDuel(const FName Weapon, const FCombatRules& Rules = GetBaseCombatRules()) : Fight(Rules)
+        {
+            Player = Fight.AddPlayer(NewCharacter(Weapon), FIntPoint::ZeroValue);
+            Opponent = Fight.AddNonPlayer(Enemy({ 200, 0 }, 1000));
+            Fight.SelectTarget(Player, Opponent, 0);
+        }
+        FName Queued() const { return Fight.Find(Player)->QueuedAbility; }
+        FCombatEncounter Fight;
+        int32 Player = 0;
+        int32 Opponent = 0;
+    };
+
+    // During the shared cooldown and during a cast that outlasts it; exactly one start, at the first free moment.
+    {
+        FDuel Duel(Bow);
+        Duel.Fight.StartAbility(Duel.Player, BowShot, 0);
+        Same(*this, TEXT("Queued during the cast"), Duel.Fight.StartAbility(Duel.Player, BowShot, 1200), ECombatResult::Accepted);
+        Same(*this, TEXT("A new one replaces it"), Duel.Fight.StartAbility(Duel.Player, PinningArrow, 1300), ECombatResult::Accepted);
+        TestEqual(TEXT("Only the last one waits"), Duel.Queued(), PinningArrow);
+        Duel.Fight.AdvanceTo(1499);
+        TestTrue(TEXT("Not before the cast ends"), HitTimes(Duel.Fight, PinningArrow).IsEmpty());
+        // One long step of the clock gives the same times as many short ones.
+        Same(*this, TEXT("Queued during the shared cooldown"), Duel.Fight.StartAbility(Duel.Player, BowShot, 1600), ECombatResult::Accepted);
+        Duel.Fight.AdvanceTo(20000);
+        TestTrue(TEXT("The instant one lands when the cast ends"), HitTimes(Duel.Fight, PinningArrow) == TArray<int64>{ 1500 });
+        TestTrue(TEXT("The next cast starts with the end of the shared cooldown"), HitTimes(Duel.Fight, BowShot) == TArray<int64>{ 1500, 4000 });
+        TestTrue(TEXT("Nothing stays queued"), Duel.Queued().IsNone());
+    }
+
+    // The queued ability goes before the next swing, and the attack resumes after it.
+    {
+        FDuel Duel(Hengdao);
+        Duel.Fight.SetAutoAttack(Duel.Player, true, 0);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 0);
+        TestNotEqual(TEXT("The cut hands over"), Duel.Fight.Find(Duel.Player)->AttackTargetId, 0);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 500);
+        Duel.Fight.AdvanceTo(2000);
+        TestTrue(TEXT("Two cuts one shared cooldown apart"), HitTimes(Duel.Fight, HengdaoCut) == TArray<int64>{ 0, 1000 });
+        TestTrue(TEXT("The swing waits for the second cut"), HitTimes(Duel.Fight, FName(TEXT("HengdaoBasic"))) == TArray<int64>{ 2000 });
+    }
+
+    // Movement, cancelling, sitting, leaving and defeat drop it.
+    const auto Drops = [this, &HitTimes](const TCHAR* Case, TFunctionRef<void(FDuel&)> Change)
+    {
+        FDuel Duel(Hengdao);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 0);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 300);
+        TestEqual(FString::Printf(TEXT("%s: queued before"), Case), Duel.Queued(), HengdaoCut);
+        Change(Duel);
+        TestTrue(FString::Printf(TEXT("%s drops it"), Case), Duel.Queued().IsNone());
+        Duel.Fight.AdvanceTo(5000);
+        TestEqual(FString::Printf(TEXT("%s: it never lands"), Case), HitTimes(Duel.Fight, HengdaoCut).Num(), 1);
+        TestEqual(FString::Printf(TEXT("%s is no refusal"), Case), CountEvents(Duel.Fight, ECombatEventType::QueueRefused), 0);
+    };
+    Drops(TEXT("Moving"), [](FDuel& Duel) { Duel.Fight.MoveCombatant(Duel.Player, { 10, 0 }, 400); });
+    Drops(TEXT("Cancelling"), [this](FDuel& Duel)
+    {
+        Same(*this, TEXT("Cancel without a cast"), Duel.Fight.CancelCast(Duel.Player, 400), ECombatResult::Accepted);
+        Same(*this, TEXT("Nothing left to cancel"), Duel.Fight.CancelCast(Duel.Player, 400), ECombatResult::NotCasting);
+    });
+    Drops(TEXT("Sitting"), [](FDuel& Duel) { Duel.Fight.Sit(Duel.Player, 400); });
+    Drops(TEXT("Leaving"), [](FDuel& Duel) { Duel.Fight.RemoveFromZone(Duel.Player, 400); });
+    {
+        FCombatEncounter Lost;
+        const int32 Victim = Lost.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        Lost.SelectTarget(Victim, Lost.AddNonPlayer(Enemy({ 100, 0 }, 500, 200, 250, 500)), 0);
+        Lost.StartAbility(Victim, HengdaoCut, 0);
+        Lost.StartAbility(Victim, HengdaoCut, 300);
+        Lost.AdvanceTo(5000);
+        TestTrue(TEXT("Defeat drops it"), Lost.Find(Victim)->IsDefeated() && Lost.Find(Victim)->QueuedAbility.IsNone());
+        TestEqual(TEXT("The defeated never strike"), HitTimes(Lost, HengdaoCut).Num(), 1);
+    }
+    {
+        FDuel Duel(Bow);
+        Duel.Fight.StartAbility(Duel.Player, BowShot, 0);
+        Duel.Fight.StartAbility(Duel.Player, BowShot, 300);
+        Duel.Fight.CancelCast(Duel.Player, 400);
+        Duel.Fight.AdvanceTo(5000);
+        TestTrue(TEXT("Cancelling a cast drops both"), HitTimes(Duel.Fight, BowShot).IsEmpty());
+    }
+
+    // Everything is checked again at the start; a refusal costs nothing and tells its reason.
+    const auto Refuses = [this, &HitTimes](const TCHAR* Case, FCombatRules Rules, TFunctionRef<void(FDuel&)> Change, const ECombatResult Reason)
+    {
+        FDuel Duel(Hengdao, Rules);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 0);
+        Same(*this, FString::Printf(TEXT("%s: queued"), Case), Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 300), ECombatResult::Accepted);
+        Change(Duel);
+        Duel.Fight.AdvanceTo(1000);
+        const FCombatEvent& Last = Duel.Fight.GetEvents().Last();
+        Same(*this, FString::Printf(TEXT("%s: refused at the start"), Case), Last.Type, ECombatEventType::QueueRefused);
+        Same(*this, FString::Printf(TEXT("%s: reason"), Case), Last.Reason, Reason);
+        TestEqual(FString::Printf(TEXT("%s: time"), Case), Last.TimeMs, int64{1000});
+        TestEqual(FString::Printf(TEXT("%s: no second hit"), Case), HitTimes(Duel.Fight, HengdaoCut).Num(), 1);
+        TestEqual(FString::Printf(TEXT("%s: no new shared cooldown"), Case), Duel.Fight.Find(Duel.Player)->GlobalReadyMs, int64{1000});
+    };
+    const FCombatRules& Base = GetBaseCombatRules();
+    Refuses(TEXT("Out of reach"), Base, [](FDuel& Duel) { Duel.Fight.MoveCombatant(Duel.Opponent, { 900, 0 }, 400); }, ECombatResult::TargetOutOfRange);
+    Refuses(TEXT("Hidden"), Base, [](FDuel& Duel) { Duel.Fight.SetHidden(Duel.Opponent, true, 400); }, ECombatResult::TargetHidden);
+    Refuses(TEXT("No selection"), Base, [](FDuel& Duel) { Duel.Fight.ClearTarget(Duel.Player, 400); }, ECombatResult::NoTarget);
+    Refuses(TEXT("Another weapon"), Base, [](FDuel& Duel) { Duel.Fight.UpdatePlayerProfile(Duel.Player, NewCharacter(Bow), 400); },
+        ECombatResult::AbilityNotEquipped);
+    FCombatRules Scarce = Base;
+    Scarce.MaxFocus = 10;
+    Scarce.FocusRegenIntervalMs = 1000000;
+    Refuses(TEXT("No focus"), Scarce, [](FDuel&) {}, ECombatResult::NotEnoughFocus);
+
+    // A refused client command leaves the queued ability alone.
+    {
+        FDuel Duel(Hengdao);
+        Duel.Fight.StartAbility(Duel.Player, RisingSlash, 0);
+        Duel.Fight.StartAbility(Duel.Player, HengdaoCut, 600);
+        Same(*this, TEXT("Unknown ability"), Duel.Fight.StartAbility(Duel.Player, FName(TEXT("FixtureUnknownAbility")), 600), ECombatResult::UnknownAbility);
+        Same(*this, TEXT("Ability of another weapon"), Duel.Fight.StartAbility(Duel.Player, BowShot, 600), ECombatResult::AbilityNotEquipped);
+        Same(*this, TEXT("Own cooldown beyond the start"), Duel.Fight.StartAbility(Duel.Player, RisingSlash, 600), ECombatResult::AbilityCooldown);
+        Same(*this, TEXT("An enemy as caster"), Duel.Fight.StartAbility(Duel.Opponent, HengdaoCut, 600), ECombatResult::UnknownCaster);
+        TestEqual(TEXT("Still queued"), Duel.Queued(), HengdaoCut);
+        // A flood of presses gives no extra hit.
+        for (int64 Now = 601; Now < 1000; ++Now)
+        {
+            Duel.Fight.StartAbility(Duel.Player, HengdaoCut, Now);
+        }
+        Duel.Fight.AdvanceTo(1900);
+        TestTrue(TEXT("One press, one hit"), HitTimes(Duel.Fight, HengdaoCut) == TArray<int64>{ 1000 });
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatWalkToCastTest, "RoadsOfJade.Combat.WalkToCast",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FCombatWalkToCastTest::RunTest(const FString& Parameters)
+{
+    FCombatRules Rules = GetBaseCombatRules();
+    Rules.bWalkToCast = true;
+    // 13 m away: 10 m to walk at 5 m/s.
+    const auto Setup = [](FCombatEncounter& Fight, int32& Opponent)
+    {
+        const int32 Player = Fight.AddPlayer(NewCharacter(Hengdao), FIntPoint::ZeroValue);
+        Opponent = Fight.AddNonPlayer(Enemy({ 1300, 0 }, 1000));
+        Fight.SelectTarget(Player, Opponent, 0);
+        Fight.SetAutoAttack(Player, true, 0);
+        return Player;
+    };
+    int32 Opponent = 0;
+    {
+        FCombatEncounter Fight(Rules);
+        const int32 Player = Setup(Fight, Opponent);
+        Same(*this, TEXT("Accepted from afar"), Fight.StartAbility(Player, HengdaoCut, 0), ECombatResult::Accepted);
+        // Repeated presses walk no faster.
+        for (int64 Now = 10; Now <= 1000; Now += 10)
+        {
+            Fight.StartAbility(Player, HengdaoCut, Now);
+        }
+        TestEqual(TEXT("5 m in a second, the first step at once"), Fight.Find(Player)->PositionCm.X, 550);
+        TestEqual(TEXT("No cost on the way"), Fight.Find(Player)->Focus, 100);
+        Fight.AdvanceTo(2500);
+        TestTrue(TEXT("It lands on arrival"), Fight.GetEvents().ContainsByPredicate([](const FCombatEvent& Event)
+            { return Event.Type == ECombatEventType::Hit && Event.AbilityId == HengdaoCut && Event.TimeMs == 2000; }));
+        TestTrue(TEXT("In reach, not beside the enemy"), FMath::IsWithinInclusive(Fight.Find(Player)->PositionCm.X, 1000, 1010));
+    }
+    {
+        FCombatEncounter Fight(Rules);
+        const int32 Player = Setup(Fight, Opponent);
+        Fight.StartAbility(Player, HengdaoCut, 0);
+        Fight.MoveCombatant(Player, { 0, 100 }, 500);
+        Fight.AdvanceTo(5000);
+        TestTrue(TEXT("The player's own step ends the walk"), Fight.Find(Player)->PositionCm == FIntPoint(0, 100));
+        Fight.SetAutoAttack(Player, false, 5000);
+        Same(*this, TEXT("Without auto attack nobody walks"), Fight.StartAbility(Player, HengdaoCut, 5000), ECombatResult::TargetOutOfRange);
+    }
+    FCombatEncounter Fight;
+    const int32 Player = Setup(Fight, Opponent);
+    Same(*this, TEXT("Today's rule refuses"), Fight.StartAbility(Player, HengdaoCut, 0), ECombatResult::TargetOutOfRange);
     return true;
 }
 

@@ -131,6 +131,10 @@ bool FHudSlotMouseTest::RunTest(const FString& Parameters)
     Rig.Click(Rig.MainSlot(0));
     TestTrue(TEXT("A click uses the slot"), Rig.Player().ActiveBuff.IsSet() && Rig.Player().ActiveBuff->AbilityId == Guard);
     TestEqual(TEXT("A click moves nothing"), Bars.Get(First), Guard);
+    Bars.Assign(Third, Cut);
+    Rig.Click(Rig.MainSlot(2));
+    TestEqual(TEXT("A second click during the shared cooldown waits"), Rig.Player().QueuedAbility, Cut);
+    Bars.Clear(Third);
 
     Rig.Drag(Rig.MainSlot(0), Rig.OwnSlot(6));
     TestTrue(TEXT("A drag moves between the bars"), Bars.Get(First).IsNone() && Bars.Get(Own) == Guard);

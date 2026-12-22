@@ -10,10 +10,12 @@ Work package [MMO-G03-01](https://github.com/Maeximilion/roads-of-jade/issues/22
 | Time | The server clock is the only time source and never runs backwards; a late command is evaluated at the current server time. Due actions resolve in time order, casts before enemy attacks at the same millisecond, lower IDs first. The same command sequence produces the same combat log. |
 | Selection | Any participant still in the zone can be selected, including the own character, allies, traders, objects and defeated enemies. Cycling picks the nearest visible living enemy within 40 m, ties by ID, and wraps around; with no candidate the selection stays. Clearing removes the selection. Movement does not change it. |
 | Target ring | `GetTargetStatus` reports valid, no target, gone (left the zone), not hostile, defeated, hidden (line of sight, decided by the world) or out of range for one ability. |
-| Starting an ability | Checked in this order: caster present, caster alive, ability known, ability belongs to the equipped weapon, no cast running, global cooldown, ability cooldown, enough focus, target selected, then the target status above. A rejected command changes nothing. |
-| Cast target | The selection at submission is locked for the cast. Selecting another target during the cast does not retarget it. |
+| Starting an ability | Checked in this order: caster present, caster alive and standing, ability known, ability belongs to the equipped weapon, ability cooldown, enough focus, target selected, then the target status above. A rejected command changes nothing. |
+| Queue | During a cast, the channel of the unleashing or the global cooldown the server keeps one ability and starts it at the first free moment, before a swing of the basic attack that is due then. A new ability replaces it. A step, cancelling, an interrupted cast, sitting down, leaving the zone and defeat drop it. A command is still refused at once when no wait can help: unknown ability, another weapon, or an own cooldown that lasts beyond that moment. At the start everything is checked again with the selection of that moment; if it fails, `QueueRefused` carries the reason and nothing is spent. |
+| Out of range | Refused with its reason. The alternative, walking up as the basic attack does (owner decision 64) and then acting, sits behind `FCombatRules::bWalkToCast` for comparison in the [test arena](combat-arena.md#start); the owner decides, then one of the two is removed. |
+| Cast target | The selection at the start is locked for the cast. Selecting another target during the cast does not retarget it. |
 | Interruption | Moving, cancelling, leaving the zone or being defeated ends a cast. When the cast completes, the locked target is checked again; a target that has left, fallen, become hidden or moved out of range ends the cast without a hit. A normal hit on the caster does not interrupt. |
-| Cost and cooldowns | The 1 s global cooldown starts on submission and also runs after an interrupted cast. Focus cost and the ability cooldown apply only when the ability lands. Focus is an integer pool of 100 that regains one point per 100 ms. |
+| Cost and cooldowns | The 1 s global cooldown starts with the ability and also runs after an interrupted cast. Focus cost and the ability cooldown apply only when the ability lands. Focus is an integer pool of 100 that regains one point per 100 ms. |
 | Enemies | The first player to hit an enemy draws its attacks. The enemy attacks at a fixed interval while that player is in its range and visible, and stops when the player falls or leaves. |
 | Health | Integer values; a player starts with 100. Damage never takes health below zero. |
 
@@ -41,19 +43,19 @@ if ($LASTEXITCODE -ne 0) { throw 'Editor build failed' }
 
 $editor = Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
 $report = Join-Path (Split-Path $project) "Saved/CombatRules/$([guid]::NewGuid())"
-& $editor $project '-ExecCmds=Automation RunTests RoadsOfJade.Combat' `
+& $editor $project '-ExecCmds=Automation RunTests RoadsOfJade.Combat.' `
     '-TestExit=Automation Test Queue Empty' "-ReportExportPath=$report" `
     -unattended -NoP4 -NoSound -NullRHI -stdout -FullStdOutLogOutput
 if ($LASTEXITCODE -ne 0) { throw 'Automation process failed' }
 
 $results = Get-Content (Join-Path $report 'index.json') -Raw -ErrorAction Stop | ConvertFrom-Json
-$expected = 'RoadsOfJade.Combat.BaseFight', 'RoadsOfJade.Combat.CastAndInterruption', `
-    'RoadsOfJade.Combat.RejectedCommands', 'RoadsOfJade.Combat.TargetSelection'
+$expected = 'BaseFight', 'CastAndInterruption', 'QueuedAbility', 'RejectedCommands', 'TargetSelection', 'WalkToCast' |
+    ForEach-Object { "RoadsOfJade.Combat.$_" }
 if ($results.succeeded -ne $expected.Count -or
     (Compare-Object $expected @($results.tests.fullTestPath))) {
-    throw 'Expected all four combat tests to succeed'
+    throw 'Expected all six combat tests to succeed'
 }
 $results.tests | Select-Object fullTestPath, state
 ```
 
-`BaseFight` gives every launch weapon a kit, wins a melee fight against an enemy that hits back and a ranged fight at distance with a new level 1 character, and repeats the melee fight to compare both combat logs. `RejectedCommands` sends each refused command and checks that health, focus, cooldowns, casts and the log stay unchanged, including a client naming an enemy as caster and a defeated character. `CastAndInterruption` covers moving, cancelling, a switched selection, a target that hides, moves away, falls to another player or leaves the zone, focus regeneration and a late command. `TargetSelection` covers the cycle order, every target ring state and clearing.
+`BaseFight` gives every launch weapon a kit, wins a melee fight against an enemy that hits back and a ranged fight at distance with a new level 1 character, and repeats the melee fight to compare both combat logs. `RejectedCommands` sends each refused command and checks that health, focus, cooldowns, casts and the log stay unchanged, including a client naming an enemy as caster and a defeated character. `CastAndInterruption` covers moving, cancelling, a switched selection, a target that hides, moves away, falls to another player or leaves the zone, focus regeneration and a late command. `TargetSelection` covers the cycle order, every target ring state and clearing. `QueuedAbility` covers the start during a cast and the global cooldown, replacing, everything that drops the queued ability, each refusal at the start and client commands that leave it alone. `WalkToCast` covers the walk of the alternative, its end and that today's rule refuses.

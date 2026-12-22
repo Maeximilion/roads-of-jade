@@ -705,6 +705,14 @@ void SCombatHud::PaintSlot(FCombatHudPainter& Paint, FVector2D Position, float S
     Paint.Text(Position + KeyAt, Key, 12.0f, Paper.CopyWithNewOpacity(Alpha), FVector2D::ZeroVector, true);
     const FLinearColor Edge = bRefused ? Cinnabar : View.bGuardCue ? Amber : View.bActive ? Jade : Gold.CopyWithNewOpacity(0.45f * Alpha);
     Paint.Lines(Shape, Edge, (bRefused || View.bGuardCue ? 3.0f : View.bActive ? 2.5f : 1.0f) * U, true);
+    if (View.bQueued)
+    {
+        // Dashes around the slot and a triangle in its lower corner: this one starts next.
+        Paint.DashedFrame(Position, FVector2D(Size), Paper, 3.0f * U);
+        const FVector2D Mark = Position + FVector2D(11.0 * U, Size - 11.0 * U);
+        Paint.Disc(Mark, 8.5 * U, Ink);
+        Paint.Fan(Mark, Paper, { Mark + FVector2D(-3.5, -5.0) * U, Mark + FVector2D(5.5, 0.0) * U, Mark + FVector2D(-3.5, 5.0) * U }, Paper);
+    }
 }
 
 void SCombatHud::PaintMainBar(FCombatHudPainter& Paint) const

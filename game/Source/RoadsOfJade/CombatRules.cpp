@@ -406,8 +406,8 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
     TargetMs = FMath::Max(TargetMs, NowMs);
     for (;;)
     {
-        // Earliest due action; at the same time the unleashing changes first, then casts and swings resolve
-        // before enemy strikes and strikes before new attacks, lower IDs first.
+        // Earliest due action; at the same time the unleashing changes first, then casts resolve, queued abilities
+        // start and swings land before enemy strikes and strikes before new attacks, lower IDs first.
         FCombatant* Next = nullptr;
         int64 NextMs = TargetMs + 1;
         for (FCombatant& Combatant : Combatants)
@@ -424,6 +424,14 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
             {
                 Next = &Combatant;
                 NextMs = Combatant.CastEndsMs;
+            }
+        }
+        for (FCombatant& Combatant : Combatants)
+        {
+            if (!Combatant.QueuedAbility.IsNone() && GetQueueDueMs(Combatant) < NextMs)
+            {
+                Next = &Combatant;
+                NextMs = GetQueueDueMs(Combatant);
             }
         }
         for (FCombatant& Combatant : Combatants)
@@ -480,6 +488,10 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         {
             Next->bCasting = false;
             ResolveCast(*Next, *Rules.FindAbility(Next->CastAbility), Next->CastTargetId);
+        }
+        else if (!Next->QueuedAbility.IsNone() && GetQueueDueMs(*Next) == NextMs)
+        {
+            StartQueued(*Next);
         }
         else if (Next->AttackTargetId != 0 && Next->NextSwingMs == NextMs)
         {
@@ -676,63 +688,123 @@ ECombatResult FCombatEncounter::StartAbility(const int32 CasterId, const FName A
     {
         return ECombatResult::UnknownCaster;
     }
-    if (Caster->IsDefeated())
+    const FCombatAbility* Ability = Rules.FindAbility(AbilityId);
+    if (const ECombatResult User = CheckAbilityUser(*Caster, Ability); User != ECombatResult::Accepted)
+    {
+        return User;
+    }
+    const int64 FreeMs = GetFreeMs(*Caster);
+    if (NowMs >= FreeMs)
+    {
+        return UseAbility(*Caster, *Ability);
+    }
+    // Focus, target and range can still change; they are checked at the start.
+    if (FreeMs < Caster->AbilityReadyMs.FindRef(AbilityId))
+    {
+        return ECombatResult::AbilityCooldown;
+    }
+    Caster->QueuedAbility = AbilityId;
+    Caster->QueueRetryMs = 0;
+    return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::CheckAbilityUser(const FCombatant& Caster, const FCombatAbility* Ability) const
+{
+    if (Caster.IsDefeated())
     {
         return ECombatResult::CasterDefeated;
     }
-    if (Caster->bSeated || NowMs < Caster->PostureReadyMs)
+    if (Caster.bSeated || NowMs < Caster.PostureReadyMs)
     {
         return ECombatResult::Seated;
     }
-    const FCombatAbility* Ability = Rules.FindAbility(AbilityId);
     if (!Ability)
     {
         return ECombatResult::UnknownAbility;
     }
-    if (!CanUseAbility(*Caster, *Ability))
+    return CanUseAbility(Caster, *Ability) ? ECombatResult::Accepted : ECombatResult::AbilityNotEquipped;
+}
+
+int64 FCombatEncounter::GetFreeMs(const FCombatant& Player)
+{
+    const int64 ActionEndsMs = Player.bCasting ? Player.CastEndsMs
+        : Player.UnleashState == EUnleashState::Channel ? Player.UnleashEndsMs : 0;
+    return FMath::Max(Player.GlobalReadyMs, ActionEndsMs);
+}
+
+int64 FCombatEncounter::GetQueueDueMs(const FCombatant& Player) const
+{
+    return FMath::Max3(NowMs, GetFreeMs(Player), Player.QueueRetryMs);
+}
+
+void FCombatEncounter::StartQueued(FCombatant& Player)
+{
+    const FCombatAbility* Ability = Rules.FindAbility(Player.QueuedAbility);
+    Player.QueuedAbility = NAME_None;
+    ECombatResult Result = CheckAbilityUser(Player, Ability);
+    if (Result == ECombatResult::Accepted)
     {
-        return ECombatResult::AbilityNotEquipped;
+        Result = UseAbility(Player, *Ability);
     }
-    if (Caster->bCasting || Caster->UnleashState == EUnleashState::Channel)
+    if (Result != ECombatResult::Accepted)
     {
-        return ECombatResult::AlreadyCasting;
+        Events.Add({ NowMs, ECombatEventType::QueueRefused, Player.Id, Player.TargetId.Get(0), Ability->Id, 0, Result });
     }
-    if (NowMs < Caster->GlobalReadyMs)
+}
+
+ECombatResult FCombatEncounter::UseAbility(FCombatant& Caster, const FCombatAbility& Ability)
+{
+    const ECombatResult Result = BeginAbility(Caster, Ability);
+    // Like the basic attack, nobody walks by itself with auto attack off.
+    if (Result != ECombatResult::TargetOutOfRange || !Rules.bWalkToCast || !Caster.bAutoAttack)
     {
-        return ECombatResult::GlobalCooldown;
+        return Result;
     }
-    if (NowMs < Caster->AbilityReadyMs.FindRef(AbilityId))
+    // shortcut: it follows the current selection, not the one at the press; lock the target if the owner picks this variant.
+    EndAttack(Caster, ECombatResult::Replaced);
+    StepIntoReach(Caster, Caster.TargetId.GetValue(), Ability.RangeCm);
+    Caster.QueuedAbility = Ability.Id;
+    Caster.QueueRetryMs = Caster.StepReadyMs;
+    return ECombatResult::Accepted;
+}
+
+ECombatResult FCombatEncounter::BeginAbility(FCombatant& Caster, const FCombatAbility& Ability)
+{
+    if (NowMs < Caster.AbilityReadyMs.FindRef(Ability.Id))
     {
         return ECombatResult::AbilityCooldown;
     }
-    if (Caster->Focus < Ability->FocusCost)
+    SyncFocus(Caster, NowMs);
+    if (Caster.Focus < Ability.FocusCost)
     {
         return ECombatResult::NotEnoughFocus;
     }
-    // The selection at submission is locked for the whole cast.
-    const int32 TargetId = Ability->IsSelfBuff() ? CasterId : Caster->TargetId.Get(0);
-    if (!Ability->IsSelfBuff())
+    // The selection at the start is locked for the whole cast.
+    const int32 TargetId = Ability.IsSelfBuff() ? Caster.Id : Caster.TargetId.Get(0);
+    if (!Ability.IsSelfBuff())
     {
-        const ECombatResult TargetCheck = CheckTarget(*Caster, TargetId, Ability->RangeCm, true);
+        const ECombatResult TargetCheck = CheckTarget(Caster, TargetId, Ability.RangeCm, true);
         if (TargetCheck != ECombatResult::Accepted)
         {
             return TargetCheck;
         }
     }
 
-    EndAttack(*Caster, ECombatResult::Replaced);
-    Caster->GlobalReadyMs = NowMs + Rules.GlobalCooldownMs;
-    Caster->LastActiveMs = NowMs;
-    if (Ability->CastMs == 0)
+    EndAttack(Caster, ECombatResult::Replaced);
+    // An ability still walking up to its target gives way to this one.
+    Caster.QueuedAbility = NAME_None;
+    Caster.GlobalReadyMs = NowMs + Rules.GlobalCooldownMs;
+    Caster.LastActiveMs = NowMs;
+    if (Ability.CastMs == 0)
     {
-        ResolveCast(*Caster, *Ability, TargetId);
+        ResolveCast(Caster, Ability, TargetId);
     }
     else
     {
-        Caster->bCasting = true;
-        Caster->CastAbility = AbilityId;
-        Caster->CastTargetId = TargetId;
-        Caster->CastEndsMs = NowMs + Ability->CastMs;
+        Caster.bCasting = true;
+        Caster.CastAbility = Ability.Id;
+        Caster.CastTargetId = TargetId;
+        Caster.CastEndsMs = NowMs + Ability.CastMs;
     }
     return ECombatResult::Accepted;
 }
@@ -745,6 +817,8 @@ ECombatResult FCombatEncounter::CancelCast(const int32 CasterId, const int64 AtM
     {
         return ECombatResult::UnknownCaster;
     }
+    const bool bQueued = !Caster->QueuedAbility.IsNone();
+    Caster->QueuedAbility = NAME_None;
     if (Caster->AttackTargetId != 0)
     {
         EndAttack(*Caster, ECombatResult::CastCancelled);
@@ -752,7 +826,7 @@ ECombatResult FCombatEncounter::CancelCast(const int32 CasterId, const int64 AtM
     }
     if (!Caster->bCasting)
     {
-        return ECombatResult::NotCasting;
+        return bQueued ? ECombatResult::Accepted : ECombatResult::NotCasting;
     }
     Interrupt(*Caster, ECombatResult::CastCancelled);
     return ECombatResult::Accepted;
@@ -875,18 +949,8 @@ void FCombatEncounter::Swing(FCombatant& Player)
         Player.NextSwingMs = NowMs + Rules.AttackRetryMs;
         if (Status == ECombatResult::TargetOutOfRange && Player.bAutoAttack)
         {
-            if (NowMs < Player.StepReadyMs)
-            {
-                Player.NextSwingMs = Player.StepReadyMs;
-                return;
-            }
-            Player.StepReadyMs = Player.NextSwingMs;
-            // Owner decision 64: the server walks the character back into reach. A hidden target gives no direction away.
-            // shortcut: a straight line like the enemies' chase; navigation comes with the region map.
-            const int64 StepCm = int64{Rules.WalkCmPerSecond} * GetMoveSpeedPercent(Player.Id) / 100 * Rules.AttackRetryMs / 1000;
-            Player.PositionCm = MoveToward(Player.PositionCm, Find(Player.AttackTargetId)->PositionCm, StepCm, FMath::Max(0, Attack->RangeCm - 2));
-            Player.LastActiveMs = NowMs;
-            RefreshClaims(Player);
+            StepIntoReach(Player, Player.AttackTargetId, Attack->RangeCm);
+            Player.NextSwingMs = Player.StepReadyMs;
         }
         return;
     }
@@ -903,6 +967,21 @@ void FCombatEncounter::Swing(FCombatant& Player)
     {
         EndAttack(Player, ECombatResult::Accepted);
     }
+}
+
+// Owner decision 64: the server walks the character into reach. A hidden target gives no direction away.
+void FCombatEncounter::StepIntoReach(FCombatant& Player, const int32 TargetId, const int32 RangeCm)
+{
+    if (NowMs < Player.StepReadyMs)
+    {
+        return;
+    }
+    Player.StepReadyMs = NowMs + Rules.AttackRetryMs;
+    // shortcut: a straight line like the enemies' chase; navigation comes with the region map.
+    const int64 StepCm = int64{Rules.WalkCmPerSecond} * GetMoveSpeedPercent(Player.Id) / 100 * Rules.AttackRetryMs / 1000;
+    Player.PositionCm = MoveToward(Player.PositionCm, Find(TargetId)->PositionCm, StepCm, FMath::Max(0, RangeCm - 2));
+    Player.LastActiveMs = NowMs;
+    RefreshClaims(Player);
 }
 
 bool FCombatEncounter::SetPotions(const int32 PlayerId, const FName PotionId, const int32 Count)
@@ -1112,6 +1191,7 @@ ECombatResult FCombatEncounter::Sit(const int32 PlayerId, const int64 AtMs)
         return ECombatResult::Seated;
     }
     EndAttack(*Player, ECombatResult::Seated);
+    Player->QueuedAbility = NAME_None;
     Player->bSeated = true;
     Player->PostureReadyMs = NowMs + Rules.PostureChangeMs;
     return ECombatResult::Accepted;
@@ -1386,6 +1466,7 @@ void FCombatEncounter::MoveCombatant(const int32 Id, const FIntPoint PositionCm,
     if (Combatant->Kind == ECombatantKind::Player)
     {
         EndAttack(*Combatant, ECombatResult::CasterMoved);
+        Combatant->QueuedAbility = NAME_None;
         Combatant->LastActiveMs = NowMs;
         if (Combatant->bSeated)
         {
@@ -1422,6 +1503,7 @@ void FCombatEncounter::RemoveFromZone(const int32 Id, const int64 AtMs)
         CancelWindUp(*Combatant, ECombatResult::CastCancelled);
     }
     EndAttack(*Combatant, ECombatResult::CastCancelled);
+    Combatant->QueuedAbility = NAME_None;
     // Leaving breaks the channel and keeps the orbs; a running unleashing runs out on the server clock.
     if (Combatant->UnleashState == EUnleashState::Channel)
     {
@@ -1712,6 +1794,7 @@ void FCombatEncounter::ApplyDamage(
             }
         }
         EndAttack(Target, ECombatResult::CasterDefeated);
+        Target.QueuedAbility = NAME_None;
         Target.AggroId.Reset();
         Target.ActiveBuff.Reset();
         Target.HealQueue.Reset();
@@ -1785,6 +1868,7 @@ void FCombatEncounter::RecordKill(FCombatant& Enemy)
 void FCombatEncounter::Interrupt(FCombatant& Caster, const ECombatResult Reason)
 {
     Caster.bCasting = false;
+    Caster.QueuedAbility = NAME_None;
     Events.Add({ NowMs, ECombatEventType::CastInterrupted, Caster.Id, Caster.CastTargetId, Caster.CastAbility, 0, Reason });
 }
 }

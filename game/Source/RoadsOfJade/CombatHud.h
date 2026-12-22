@@ -135,6 +135,8 @@ private:
         bool bFar = false;
         bool bGuardCue = false;
         bool bActive = false;
+        // Starts next.
+        bool bQueued = false;
         int32 Count = INDEX_NONE;
     };
 

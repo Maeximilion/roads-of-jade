@@ -10,6 +10,8 @@ Build the editor once as in [target combat](target-combat.md#reproduce-the-check
 & (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') (Resolve-Path 'game/RoadsOfJade.uproject').Path '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode' -game -windowed -ResX=1920 -ResY=1080
 ```
 
+Add `-RojArenaWalkToCast` to compare the open question of #27: an ability out of range then walks up to the target and acts, as the basic attack does; without it the server refuses it with "Too far away". With auto attack off both refuse.
+
 Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD and the auto attack option are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
 
 ## Local stand-ins (optional)
@@ -77,7 +79,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | --- | ---: | --- |
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
-| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, the auto attack option, who gets the mouse wheel, the round button in both arrangements, and that only a Unique's skill is announced |
+| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, who gets the mouse wheel, the round button in both arrangements, and that only a Unique's skill is announced |
 | `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
