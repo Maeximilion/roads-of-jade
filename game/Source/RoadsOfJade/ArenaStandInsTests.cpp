@@ -37,15 +37,16 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     const FVector Foe(0.0, 500.0, -90.0);
     for (int32 Frame = 0; Frame < 60; ++Frame)
     {
-        Figures->FollowPlayer(FVector(0.0, 0.0, -90.0), Foe, 0.016f);
+        Figures->FollowPlayer(FVector(0.0, 0.0, -90.0), Foe, 1.0f, 0.016f);
     }
     TestEqual(TEXT("At rest towards the opponent"), Yaw(Figures->GetPlayer()), 90.0, 1.0);
     for (int32 Frame = 1; Frame <= 60; ++Frame)
     {
-        Figures->FollowPlayer(FVector(-8.0 * Frame, 0.0, -90.0), Foe, 0.016f);
+        Figures->FollowPlayer(FVector(-8.0 * Frame, 0.0, -90.0), Foe, 1.12f, 0.016f);
     }
     TestEqual(TEXT("Running where the player runs"), FMath::Abs(Yaw(Figures->GetPlayer())), 180.0, 1.0);
     TestEqual(TEXT("Exactly where the player is"), Figures->GetPlayer()->GetComponentLocation(), FVector(-480.0, 0.0, -90.0));
+    TestEqual(TEXT("In the size of the fight, from the ground up"), Figures->GetPlayer()->GetComponentScale(), FVector(1.12), 0.001f);
 
     // The opponent appears in place, then slides to each step of the rules and disappears when defeated.
     TestFalse(TEXT("No opponent yet"), Figures->GetOpponent()->IsVisible());
