@@ -157,6 +157,7 @@ Recorded from the owner's answers in chat later on 2026-12-22, on attacks, admin
 Recorded from the owner's answers in chat later on 2026-12-22, on equipping and skins (everything not stated here is still a proposal):
 
 101. **Equipment and skins are put on and taken off as items, and a skin shows even with no equipment in its slot** ([#191](https://github.com/Maeximilion/roads-of-jade/issues/191)). Clothing, armour and skins are separate pieces on a complete body, never parts of one model that are shown and hidden. Each slot has a place for the equipped item and a place for a skin, and the skin decides the look whether or not an item is equipped beneath it. The owner chose this "as in Silkroad Online", which keeps avatar clothing in slots of its own according to a player forum; that it shows there without armour is not confirmed by a source. Claude's proposals, not a decision: values come from the equipped item only, as the wardrobe rule in section 5 separates stats and looks, and the cosmetic safety rules of section 5 hold for a skin worn without an item.
+102. **Underwear cannot be taken off in the finished game.** It is the lowest layer under every piece of equipment and every skin. The skin beneath it stays complete in the model, so that the neckline and the shape under clothing are kept. Taking it off exists only as a test tool during development.
 
 ## 0. Summary
 
