@@ -81,6 +81,7 @@ public:
     const RoadsOfJade::FCombatEncounter* GetEncounter() const { return Encounter.Get(); }
     int32 GetPlayerId() const { return PlayerId; }
     int64 GetNowMs() const;
+    const AActor* GetDangerArea() const { return DangerArea; }
     // Everything the ability window offers: the character's abilities, its potions, attacking and sitting.
     TArray<FName> GetWindowContent() const;
     FVector GetCombatantLocation(int32 Id) const;
@@ -104,6 +105,10 @@ private:
 
     UPROPERTY()
     TObjectPtr<AActor> Opponent;
+
+    // The area of a Unique's heavy attack on the ground (owner decision 87).
+    UPROPERTY()
+    TObjectPtr<AActor> DangerArea;
 
     // Local stand-ins and the soft light of the arena.
     UPROPERTY()

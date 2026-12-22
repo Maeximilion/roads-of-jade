@@ -33,7 +33,6 @@ const FContentText* FindText(const FName Id)
         { TEXT("Sit"), LOCTEXT("Sit", "Sit down or stand up"), LOCTEXT("SitShort", "Sit") },
         { TEXT("ErshuGlideStrike"), LOCTEXT("ErshuGlideStrike", "Glide strike"), FText::GetEmpty() },
         { TEXT("RoadBanditCleave"), LOCTEXT("RoadBanditCleave", "Cleave"), FText::GetEmpty() },
-        { TEXT("FieldRatLeap"), LOCTEXT("FieldRatLeap", "Leap"), FText::GetEmpty() },
         { TEXT("FieldRat"), LOCTEXT("FieldRat", "Field rat"), FText::GetEmpty() },
         { TEXT("RoadBandit"), LOCTEXT("RoadBandit", "Road bandit"), FText::GetEmpty() },
         { TEXT("Ershu"), LOCTEXT("Ershu", "Ershu"), FText::GetEmpty() },

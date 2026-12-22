@@ -284,13 +284,40 @@ bool FHudWarningTest::RunTest(const FString& Parameters)
         FCombatant Foe;
         Foe.Kind = ECombatantKind::Enemy;
         Foe.Tier = static_cast<EEncounterTier>(Tier);
-        Foe.WindUpSkill = TEXT("RoadBanditCleave");
+        const TArray<FEnemyAttack>& Attacks = GetChinaEncounterContent().FindFamily(TEXT("Ershu"))->Attacks;
+        Foe.Attack = &Attacks[1];
         TestFalse(TEXT("Nothing without a wind-up"), SCombatHud::IsAnnounced(Foe));
         Foe.bWindingUp = true;
-        TestEqual(FString::Printf(TEXT("Skill of tier %d"), Tier), SCombatHud::IsAnnounced(Foe), Foe.Tier == EEncounterTier::Unique);
-        Foe.WindUpSkill = NAME_None;
-        TestFalse(FString::Printf(TEXT("Basic strike of tier %d"), Tier), SCombatHud::IsAnnounced(Foe));
+        TestEqual(FString::Printf(TEXT("Heavy attack of tier %d"), Tier), SCombatHud::IsAnnounced(Foe), Foe.Tier == EEncounterTier::Unique);
+        Foe.Attack = &Attacks[0];
+        TestFalse(FString::Printf(TEXT("Light attack of tier %d"), Tier), SCombatHud::IsAnnounced(Foe));
     }
+
+    // The arena shows the lane on the ground while the Ershu winds up, and only then.
+    FHudRig Rig;
+    ACombatArenaMode* Arena = Rig.World->GetAuthGameMode<ACombatArenaMode>();
+    FCombatant& Ershu = const_cast<FCombatant&>(*Arena->GetEncounter()->Find(Rig.Player().TargetId.Get(0)));
+    TestTrue(TEXT("No area without an attack"), Arena->GetDangerArea()->IsHidden());
+    Ershu.bWindingUp = true;
+    Ershu.WindUpEndsMs = MAX_int64;
+    Ershu.Attack = &GetChinaEncounterContent().FindFamily(TEXT("Ershu"))->Attacks[1];
+    Ershu.AreaFromCm = { 100, 0 };
+    Ershu.AreaToCm = { 100, 600 };
+    Arena->Tick(0.016f);
+    const FBox Lane = Arena->GetDangerArea()->GetComponentsBoundingBox(true);
+    TestTrue(TEXT("The lane lies on the ground where the server hits"), !Arena->GetDangerArea()->IsHidden()
+        && FMath::IsNearlyEqual(Lane.Min.X, 0.0, 1.0) && FMath::IsNearlyEqual(Lane.Max.X, 200.0, 1.0)
+        && FMath::IsNearlyEqual(Lane.Min.Y, 0.0, 1.0) && FMath::IsNearlyEqual(Lane.Max.Y, 600.0, 1.0));
+    TestTrue(TEXT("It threatens who stands in it"), SCombatHud::Threatens(Ershu, { 100, 300 }));
+    TestFalse(TEXT("and nobody beside it, also not its target"), SCombatHud::Threatens(Ershu, { 300, 300 }));
+    Ershu.bWindingUp = false;
+    Arena->Tick(0.016f);
+    TestTrue(TEXT("The impact removes the area"), Arena->GetDangerArea()->IsHidden());
+    TestFalse(TEXT("and the threat"), SCombatHud::Threatens(Ershu, { 100, 300 }));
+    Ershu.bWindingUp = true;
+    Ershu.Attack = &GetChinaEncounterContent().FindFamily(TEXT("Ershu"))->Attacks[0];
+    Arena->Tick(0.016f);
+    TestTrue(TEXT("A light bite shows none"), Arena->GetDangerArea()->IsHidden());
     return true;
 }
 

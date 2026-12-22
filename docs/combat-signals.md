@@ -1,26 +1,30 @@
 # Combat signals and the unleashing
 
-[MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) makes hits and the skills of Uniques readable and adds the unleashing on Tab. This page describes the server half: what happens when, and which events a client shows. It extends the [PvE encounter rules](pve-encounters.md) in `CombatRules.cpp` and `EncounterRules.cpp` and runs without a world. The owner's decisions 48 to 52, 56, 62, 64 and 65 in [content research](content-research.md) settle the mechanics; Silkroad Online is the reference ([mechanics reference](design/sro-mechanics-reference.md)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
+[MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) makes hits and heavy attacks readable and adds the unleashing on Tab. This page describes the server half: what happens when, and which events a client shows. It extends the [PvE encounter rules](pve-encounters.md) in `CombatRules.cpp` and `EncounterRules.cpp` and runs without a world. The owner's decisions 48 to 52, 56, 62, 64, 65 and 87 in [content research](content-research.md) settle the mechanics; Silkroad Online is the reference ([mechanics reference](design/sro-mechanics-reference.md)). Every number is a balance proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55).
 
 ## Enemy attacks
 
+Every species has light and heavy attacks or only light ones (decision 87). The species alone decides: a Normal enemy, a Champion, a Giant and the party tiers of one species fight with the same attacks.
+
 | Step | Rule |
 | --- | --- |
-| Wind-up | Every attack of an enemy in reach starts with a wind-up: `AttackWindUp` names the enemy, the locked target, the skill (none for the basic strike) and the time to the strike. The enemy stands still meanwhile. |
-| Strike | There is no miss. Whoever was in reach when the wind-up started is hit, also after walking away. A guard raised before the strike lowers its damage. |
-| No strike | When the target is gone, defeated or hidden at the strike, or the enemy is defeated or removed, a `CastInterrupted` with the same IDs and the reason ends the signal. |
-| Skill | Every tier above Normal has its family's own skill: a longer wind-up and double damage. Each attack draws at random whether it is the skill, with a prototype chance of 25%, so skills can follow each other directly (decision 56). The server draws by enemy, life and attack number; no client command changes the result. |
-| Cadence | The interval runs from strike to strike; a skill's longer wind-up delays its strike. |
+| Wind-up | Every attack of an enemy in reach starts with a wind-up: `AttackWindUp` names the enemy, the target, the attack and the time to the impact. The enemy stands still meanwhile. |
+| Light impact | It never misses: whoever was in reach when the wind-up started is hit, also after walking away. |
+| Heavy impact | It hits an area. Place, direction and size are fixed when the wind-up starts, who is hit is decided at the impact: every player inside, also one who was not the target or walked in late. Whoever left in time takes nothing. `AreaStruck` carries the number of players hit, also 0, and a `Hit` for each follows. |
+| Guard | A guard raised before the impact lowers the damage of both. |
+| No impact | An enemy that is defeated or removed ends its attack with a `CastInterrupted`. So does a light attack whose target is gone, defeated or hidden at the impact. A heavy one still strikes its area. |
+| Draw | Each attack is drawn at random by weight, one in four heavy, so heavy ones can follow each other directly (decision 56). The server draws by enemy, life and attack number; no client command changes the result. |
+| Cadence | The interval runs from one light impact to the next; a heavy attack's longer wind-up delays its impact, so two in a row land 3 s apart. |
 
-What the player sees of it: only a Unique's skills are announced (decision 65). The wind-up and its event stay for every attack, because they will drive the enemy's attack animation. Until those animations exist, nothing shows an ordinary enemy's blow coming.
+| Family | Damage | Interval | Light attack | Wind-up | Heavy attack | Wind-up | Damage | Area |
+| --- | ---: | ---: | --- | ---: | --- | ---: | ---: | --- |
+| `FieldRat` | 6 | 1.5 s | `FieldRatBite` | 0.3 s | none | | | |
+| `RoadBandit` | 9 | 2 s | `RoadBanditSlash` | 0.5 s | `RoadBanditCleave` | 1.5 s | 200% | Circle of 3 m around the bandit |
+| `Ershu` (Unique) | 10 | 2 s | `ErshuBite` | 0.5 s | `ErshuGlideStrike` | 1.5 s | 200% | Lane from the Ershu through the target's place, 6 m long, 1 m to each side |
 
-Each family has its own pace. Small animals strike faster and weaker, heavy creatures slower and harder, and the basic damage per second stays between 4 and 5. No heavy family exists yet.
+The heavy wind-up follows the proposal of [#188](https://github.com/Maeximilion/roads-of-jade/issues/188): at least the way out on foot plus half a second, never below 1 s. Each family has its own pace: small animals strike faster and weaker, large creatures slower and harder, and the light damage per second stays between 4 and 5. No family of large creatures exists yet.
 
-| Family | Damage | Interval | Wind-up | Skill | Skill wind-up |
-| --- | ---: | ---: | ---: | --- | ---: |
-| `FieldRat` | 6 | 1.5 s | 0.3 s | `FieldRatLeap` | 1 s |
-| `RoadBandit` | 9 | 2 s | 0.5 s | `RoadBanditCleave` | 1.5 s |
-| `Ershu` (Unique) | 10 | 2 s | 0.5 s | `ErshuGlideStrike` | 1.5 s |
+**What the player sees.** Movement and sound will announce every heavy attack; only a Unique also shows its area on the ground. The animations and sounds do not exist yet, so today nothing shows an ordinary enemy's blow coming, also not a bandit's cleave. For them a client needs the attack's ID and time from `AttackWindUp`, and for the ground the locked area (`AreaFromCm`, `AreaToCm`, and length and width from the family data).
 
 ## The player's basic attack
 
@@ -104,14 +108,14 @@ New-Item -ItemType Directory -Path $report | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Automation process failed' }
 
 $results = Get-Content (Join-Path $report 'index.json') -Raw -ErrorAction Stop | ConvertFrom-Json
-$expected = 'Orbs', 'SkillDraw', 'Unleash', 'WindUp' | ForEach-Object { "RoadsOfJade.CombatSignal.$_" }
+$expected = 'HeavyArea', 'Orbs', 'SkillDraw', 'Unleash', 'WindUp' | ForEach-Object { "RoadsOfJade.CombatSignal.$_" }
 if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
     ($results.tests | Where-Object state -ne 'Success')) {
-    throw 'Expected all 4 combat signal tests to succeed'
+    throw 'Expected all 5 combat signal tests to succeed'
 }
 ```
 
-`WindUp` checks the family data, the announced strike and its log, a Champion with a guard raised during its skill and each way a strike ends without a hit. `SkillDraw` covers a chance of 0 and 1000 per mille, the measured share and skills in a row over 100 seeded fights, the cadence between strikes, the same draw for the same seed, and the same draw while a client floods the server with commands. `Orbs` measures the chance over 2,000 kills at four level gaps and covers the Giant's factor, the participation limits, a defeated or absent fighter and a repeated kill report. `Unleash` covers the refused commands, the channel under hits and movement, double damage and speed with their end, and death or leaving at each stage.
+`WindUp` checks the family data, the light strike that hits a target walking away and its log, a guard raised during a heavy attack and each way an attack ends without an impact. `HeavyArea` covers both areas at and beyond their edge in the last millisecond, a lane in another direction and after a chase, a step that comes too late, an enemy moved during its wind-up, a player who walks in, a target that is gone, hidden or defeated, two areas over each other, a target on the enemy's own spot, and a Giant whose species has no heavy attack. `SkillDraw` covers the weights 0 and 100%, the measured share and heavy attacks in a row over 100 seeded fights, the cadence between impacts, the same draw for the same seed and for every tier, and the same draw while a client floods the server with commands. `Orbs` measures the chance over 2,000 kills at four level gaps and covers the Giant's factor, the participation limits, a defeated or absent fighter and a repeated kill report. `Unleash` covers the refused commands, the channel under hits and movement, double damage and speed with their end, and death or leaving at each stage.
 
 The effect levels have one test, `RoadsOfJade.EffectLevels.Layers`: the table for every source, both limits at and beyond their edge, and that signals and the player's own decoration stay in any crowd.
 
