@@ -1,0 +1,86 @@
+#include "ReadabilityLog.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+
+namespace RoadsOfJade::ReadabilityLogTests
+{
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReadabilityLogTest, "RoadsOfJade.Readability.Counts",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FReadabilityLogTest::RunTest(const FString& Parameters)
+{
+    const FName Bandit(TEXT("RoadBandit"));
+    const FName Cut(TEXT("HengdaoCut"));
+    FEncounterContent Content = GetChinaEncounterContent();
+    Content.Rates = { 0, 0, 0, 0 };
+    FEnemyFamily& Family = *Content.Families.FindByPredicate([Bandit](const FEnemyFamily& Entry) { return Entry.Id == Bandit; });
+    Family.Health = 100000;
+    const auto NewPlayer = [](FCombatEncounter& Fight, const FIntPoint At)
+    {
+        FCharacterProfile Character = FCharacterProfile::Create(FName(TEXT("China"))).GetValue();
+        verify(Character.TryEquipWeapon(FName(TEXT("Hengdao"))));
+        Character.Progress.Level = 12;
+        return Fight.AddPlayer(Character, At);
+    };
+    // One heavy attack from 1500 to 3000 on a player 2 m away; Act runs inside its wind-up.
+    FReadabilityLog Log;
+    // They stay alive, as a new fight in the arena never takes the place of the one before in memory.
+    TArray<TUniquePtr<FCombatEncounter>> Fights;
+    const auto Heavy = [&](TFunctionRef<void(FCombatEncounter&, int32)> Act, const int32 LightWeight = 0)
+    {
+        Family.Attacks[0].Weight = LightWeight;
+        Family.Attacks[1].Weight = LightWeight > 0 ? 0 : 1;
+        FCombatEncounter& Fight = *Fights.Add_GetRef(MakeUnique<FCombatEncounter>(GetBaseCombatRules(), Content, 1));
+        const int32 Player = NewPlayer(Fight, FIntPoint::ZeroValue);
+        FSpawnZone Zone;
+        Zone.Family = Bandit;
+        Zone.Level = 12;
+        Zone.Candidates = { { 200, 0 } };
+        Fight.SelectTarget(Player, Fight.AddSpawnZone(Zone)[0], 0);
+        Fight.StartAbility(Player, Cut, 0);
+        Fight.AdvanceTo(1600);
+        Act(Fight, Player);
+        Fight.AdvanceTo(3000);
+        // Every event is read once, however often the arena asks.
+        Log.Read(Fight, Player);
+        Log.Read(Fight, Player);
+    };
+    const auto Counts = [&](const TCHAR* What, const int32 Evaded, const int32 Hit)
+    {
+        TestTrue(FString::Printf(TEXT("%s: %d and %d"), What, Log.GetEvaded(), Log.GetHit()), Log.GetEvaded() == Evaded && Log.GetHit() == Hit);
+    };
+    Heavy([](FCombatEncounter&, int32) {});
+    Counts(TEXT("Stayed"), 0, 1);
+    TestEqual(TEXT("Its row"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;hit\n"));
+    TestEqual(TEXT("Rows are taken once"), Log.TakeRows(), TEXT(""));
+    Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.MoveCombatant(Player, { -1000, 0 }, 2000); });
+    Counts(TEXT("Walked out, in another fight"), 1, 1);
+    TestEqual(TEXT("Its row"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;evaded\n"));
+    Heavy([&NewPlayer](FCombatEncounter& Fight, const int32 Player)
+    {
+        NewPlayer(Fight, { 0, 50 });
+        Fight.MoveCombatant(Player, { -1000, 0 }, 2000);
+    });
+    Counts(TEXT("Another player's hit is not mine"), 2, 1);
+    Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.SetHidden(Player, true, 2000); });
+    Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.RemoveFromZone(Player, 2000); });
+    Counts(TEXT("Hidden or gone is not walking out"), 2, 1);
+    Heavy([](FCombatEncounter&, int32) {}, 1);
+    Counts(TEXT("A light attack does not count"), 2, 1);
+
+    TestEqual(TEXT("No response yet"), Log.GetResponse(0.5), 0.0);
+    for (int32 Value = 20; Value >= 1; --Value)
+    {
+        Log.AddResponse(Value);
+    }
+    TestEqual(TEXT("Median"), Log.GetResponse(0.5), 10.0);
+    TestEqual(TEXT("95% within"), Log.GetResponse(0.95), 19.0);
+    TestEqual(TEXT("Summary"), Log.GetSummary(),
+        TEXT("heavy attacks: 2 of 3 walked out of; key to picture: 20 presses, median 10.0 ms, 95% within 19.0 ms"));
+    return true;
+}
+}
+
+#endif

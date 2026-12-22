@@ -80,6 +80,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
 | `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, and that its lane lies where the server hits |
+| `RoadsOfJade.Readability` | 1 | Which heavy attacks count as walked out of or as a hit, in several fights and beside another player, and the median and 95% of the response times |
 | `RoadsOfJade.CombatArena` | 5 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
@@ -94,7 +95,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 ## Open
 
 - Real icons, frames, typeface and animation, and the assets for [sounds and effects](combat-effects.md).
-- The readability tests with people of the acceptance criteria: 1080p low, 1440p with the larger HUD, without colour, with reduced volume.
+- The readability tests with people of the acceptance criteria. The [test sheet](readability-test.md) and the counting (`-RojArenaReadability=`) are ready.
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.
 - German and Polish texts: the HUD texts are localizable (`RoadsOfJadeHud` namespace) but not gathered or translated yet.

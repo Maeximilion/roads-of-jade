@@ -20,9 +20,13 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "RenderingThread.h"
+#include "RHICommandList.h"
+#include "Scalability.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 
@@ -505,6 +509,7 @@ void ACombatArenaController::BeginPlay()
         Bars.HudPercent = Settings.IsEmpty() ? 100 : FActionBars::SnapHudPercent(FCString::Atoi(*Settings));
         Bars.Arrangement = Settings.EndsWith(TEXT("B")) ? EHudArrangement::Centre : EHudArrangement::Classic;
     }
+    StartReadability();
     StateAutoAttack();
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
@@ -512,8 +517,75 @@ void ACombatArenaController::BeginPlay()
     SetInputMode(Mode);
 }
 
+void ACombatArenaController::StartReadability()
+{
+    if (!FParse::Value(FCommandLine::Get(), TEXT("RojArenaReadability="), ReadabilityFile))
+    {
+        return;
+    }
+    const bool bWritten = FFileHelper::SaveStringToFile(FString(), *ReadabilityFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+    UE_CLOG(!bWritten, LogCombatArena, Error, TEXT("Nothing is counted: %s cannot be written"), *ReadabilityFile);
+    if (!bWritten)
+    {
+        ReadabilityFile.Reset();
+        return;
+    }
+    FrameEnd = FCoreDelegates::OnEndFrame.AddUObject(this, &ACombatArenaController::OnFrameEnd);
+}
+
+void ACombatArenaController::MarkPress()
+{
+    PressedAt = FPlatformTime::Seconds();
+}
+
+void ACombatArenaController::OnFrameEnd()
+{
+    // The HUD has painted the answer in this frame. The mark runs through the render threads behind that picture.
+    if (PressedAt > 0.0)
+    {
+        ENQUEUE_RENDER_COMMAND(RojResponseTime)([Pressed = PressedAt, Times = ResponseTimes](FRHICommandListImmediate& Commands)
+        {
+            Commands.EnqueueLambda([Pressed, Times](FRHICommandListImmediate&) { Times->Enqueue((FPlatformTime::Seconds() - Pressed) * 1000.0); });
+        });
+        PressedAt = 0.0;
+    }
+}
+
+void ACombatArenaController::WriteReadability()
+{
+    double Milliseconds = 0.0;
+    while (ResponseTimes->Dequeue(Milliseconds))
+    {
+        Readability.AddResponse(Milliseconds);
+    }
+    if (FString Rows = Readability.TakeRows(); !Rows.IsEmpty())
+    {
+        if (!bReadabilityHead)
+        {
+            // Only now: at the start neither the window nor the quality settings are final.
+            bReadabilityHead = true;
+            const auto Level = [this](const EEffectSource Source) { return static_cast<int32>(Bars.Effects[Source]); };
+            const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
+            int32 Width = 0;
+            int32 Height = 0;
+            GetViewportSize(Width, Height);
+            Rows = FString::Printf(TEXT("# %dx%d;HUD %d%%;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"), Width, Height, Bars.HudPercent,
+                Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality) + Rows;
+        }
+        FFileHelper::SaveStringToFile(Rows, *ReadabilityFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+    }
+}
+
 void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (!ReadabilityFile.IsEmpty())
+    {
+        FCoreDelegates::OnEndFrame.Remove(FrameEnd);
+        FlushRenderingCommands();
+        WriteReadability();
+        FFileHelper::SaveStringToFile(TEXT("# ") + Readability.GetSummary() + TEXT("\n"), *ReadabilityFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+            &IFileManager::Get(), FILEWRITE_Append);
+    }
     if (Hud.IsValid())
     {
         if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
@@ -564,6 +636,11 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     {
         Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
             PlayerCameraManager->GetCameraLocation(), GroundZ);
+    }
+    if (const ACombatArenaMode* Arena = GetArena(); !ReadabilityFile.IsEmpty() && Arena && Arena->GetEncounter())
+    {
+        Readability.Read(*Arena->GetEncounter(), Arena->GetPlayerId());
+        WriteReadability();
     }
     if (!CheckFolder.IsEmpty() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {
@@ -672,6 +749,7 @@ void ACombatArenaController::OnPage(const FKey Key)
 
 void ACombatArenaController::Unleash()
 {
+    MarkPress();
     ServerUnleash();
 }
 
@@ -720,6 +798,7 @@ void ACombatArenaController::UseSlot(const FActionSlotRef Slot)
 
 void ACombatArenaController::UseContent(const FName Content)
 {
+    MarkPress();
     if (Hud.IsValid())
     {
         Hud->Pressed(Content);
