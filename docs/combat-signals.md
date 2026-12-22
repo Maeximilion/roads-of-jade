@@ -80,11 +80,11 @@ A client draws the effects of the player, of the group and of all others at one 
 - Enemies, and a group member who has become hostile, count as others.
 - An effect asks once per layer when it starts: the result is hidden, small (smaller and shorter than authored) or full.
 
-The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard until the owner has compared the levels; their number and names are open too. Today the only decoration is the short flash over the screen at the start of the unleashing: it plays from Standard on.
+The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard until the owner has compared the levels; their number and names are open too. The [sounds and effects](combat-effects.md) of a fight ask this rule. Without them the only decoration is the short flash over the screen at the start of the unleashing: it plays from Standard on.
 
 ## Not yet
 
-- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight, the growth while unleashed and the attack signs: the rest of the transformation (aura, posture, glowing weapon), shockwave, enemy wind-up animation, sound and effects. The [effect levels](#effect-levels) wait for them.
+- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight, the growth while unleashed and the attack signs: the rest of the transformation (aura, posture, glowing weapon), shockwave, enemy wind-up animation, and the sounds and effects themselves. The layer that [plays them](combat-effects.md) and the [effect levels](#effect-levels) wait for these assets.
 - The readability tests with people: low preset, reduced volume, competing effects, raid sample.
 - Support credit for orbs on ordinary enemies: with groups ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)).
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.

@@ -4,6 +4,7 @@
 
 #include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
+#include "CombatEffects.h"
 #include "CombatHud.h"
 #include "CombatHudText.h"
 #include "Components/DirectionalLightComponent.h"
@@ -230,8 +231,8 @@ void ACombatArenaMode::StartPlay()
     SpawnPrimitive(Plane, FVector(0.0, 0.0, GroundZ), FVector(60.0, 60.0, 1.0), FLinearColor(0.07f, 0.08f, 0.065f));
     // One light from behind the camera so the faces turned to the player are lit.
     ADirectionalLight* Light = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-50.0f, 210.0f, 0.0f));
-    Light->GetComponent()->SetMobility(EComponentMobility::Movable);
-    Light->GetComponent()->SetIntensity(6.0f);
+    Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+    Light->GetLightComponent()->SetIntensity(6.0f);
     Opponent = SpawnPrimitive(Cube, FVector::ZeroVector, FVector(1.1, 1.1, 1.4), FLinearColor(0.8f, 0.15f, 0.08f));
     DangerArea = SpawnPrimitive(Cube, FVector::ZeroVector, FVector::OneVector, FLinearColor(1.0f, 0.45f, 0.03f));
     DangerArea->SetActorHiddenInGame(true);
@@ -377,7 +378,7 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
     if (DangerArea && Enemy)
     {
         // shortcut: lanes only, the one shape a Unique has today; a circle needs its own mesh.
-        const bool bShown = SCombatHud::IsAnnounced(*Enemy) && Enemy->Attack->Area == EAttackArea::Lane;
+        const bool bShown = bDangerPlaceholder && SCombatHud::IsAnnounced(*Enemy) && Enemy->Attack->Area == EAttackArea::Lane;
         DangerArea->SetActorHiddenInGame(!bShown);
         if (bShown)
         {
@@ -483,6 +484,20 @@ void ACombatArenaController::BeginPlay()
     {
         Viewport->AddViewportWidgetContent(Hud.ToSharedRef(), 10);
     }
+    if (FString Path; ACombatEffects::RunsIn(GetNetMode()) && FParse::Value(FCommandLine::Get(), TEXT("RojArenaEffects="), Path))
+    {
+        UCombatEffectSet* Set = LoadObject<UCombatEffectSet>(nullptr, *Path);
+        UE_CLOG(!Set, LogCombatArena, Warning, TEXT("No combat effects at %s; the arena stays silent"), *Path);
+        Effects = Set ? GetWorld()->SpawnActor<ACombatEffects>() : nullptr;
+        if (Effects)
+        {
+            Effects->SetUp(Set);
+        }
+        if (ACombatArenaMode* Mode = Effects && Effects->ShowsDangerArea(TEXT("ErshuGlideStrike")) ? GetWorld()->GetAuthGameMode<ACombatArenaMode>() : nullptr)
+        {
+            Mode->HideDangerPlaceholder();
+        }
+    }
     if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder))
     {
         FString Settings;
@@ -544,6 +559,11 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
             return (IsInputKeyDown(Plus) ? 1.0 : 0.0) - (IsInputKeyDown(Minus) ? 1.0 : 0.0);
         };
         Body->MoveInput = bCheckRuns ? FVector2D(0.0, 1.0) : FVector2D(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A));
+    }
+    if (const ACombatArenaMode* Arena = GetArena(); Effects && Arena && Arena->GetEncounter() && PlayerCameraManager)
+    {
+        Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
+            PlayerCameraManager->GetCameraLocation(), GroundZ);
     }
     if (!CheckFolder.IsEmpty() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {

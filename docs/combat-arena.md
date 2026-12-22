@@ -1,6 +1,6 @@
 # Combat test arena (placeholder)
 
-Part 2 of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) builds a first combat HUD in C++ and a plain local arena to play one fight with it. The HUD follows the combat part of the [template](design/combat-hud.md) of 2026-12-19. **The arena is a placeholder for judging feel and readability.** Ground, player and enemy are engine primitives (a plane, a cylinder and a box); there are no models, no imported assets, no animation, no effects and no sound. The HUD is drawn from filled shapes, colour gradients, lines and text in code; its icons are short words. None of this is art and none of it is final.
+Part 2 of [MMO-G03-06](https://github.com/Maeximilion/roads-of-jade/issues/27) builds a first combat HUD in C++ and a plain local arena to play one fight with it. The HUD follows the combat part of the [template](design/combat-hud.md) of 2026-12-19. **The arena is a placeholder for judging feel and readability.** Ground, player and enemy are engine primitives (a plane, a cylinder and a box); there are no models, no imported assets, no animation, no effects and no sound; [sounds and effects](combat-effects.md) can come from a plugin on your computer. The HUD is drawn from filled shapes, colour gradients, lines and text in code; its icons are short words. None of this is art and none of it is final.
 
 ## Start
 
@@ -93,7 +93,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 
 ## Open
 
-- Real icons, frames, typeface, animation, effects and sound.
+- Real icons, frames, typeface and animation, and the assets for [sounds and effects](combat-effects.md).
 - The readability tests with people of the acceptance criteria: 1080p low, 1440p with the larger HUD, without colour, with reduced volume.
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.

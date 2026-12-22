@@ -21,6 +21,7 @@ The owner accepted the scope of the closed multiplayer prototype on 2 December 2
 - [Walk probe](docs/walk-probe.md)
 - [Combat signals and the unleashing](docs/combat-signals.md)
 - [Combat test arena (placeholder)](docs/combat-arena.md)
+- [Combat sounds and effects](docs/combat-effects.md)
 
 ## Repository layout
 

@@ -11,6 +11,7 @@
     ],
     "DisableEnginePluginsByDefault": true,
     "Plugins": [
-        { "Name": "OnlineSubsystemUtils", "Enabled": true }
+        { "Name": "OnlineSubsystemUtils", "Enabled": true },
+        { "Name": "Niagara", "Enabled": true, "TargetDenyList": [ "Server" ] }
     ]
 }
