@@ -2,7 +2,7 @@
 
 Status: design proposal for [#191](https://github.com/Maeximilion/roads-of-jade/issues/191), 2026-12-22. Owner decisions 19, 22, 69, 71, 73 to 75, 86, 88, 89, 101 and 102 in [content research](../content-research.md) are settled; everything else here is a proposal. Nothing is built: G07 is locked. It should stand before [#29](https://github.com/Maeximilion/roads-of-jade/issues/29) so that the right fields are stored ("[Fields for #29](#fields-for-29)").
 
-Every number is a starting value for [#50](https://github.com/Maeximilion/roads-of-jade/issues/50) (power budget), [#52](https://github.com/Maeximilion/roads-of-jade/issues/52) (progression) and [#55](https://github.com/Maeximilion/roads-of-jade/issues/55) (comparison fights), calculated on paper and not measured. The tables come from one private script with a self-test. Silkroad Online gives structure and the kind of formula only; no name, table or value is taken from it. Statements about it come from the [mechanics reference](sro-mechanics-reference.md) or, for items, rare steps, sets, drops and broken gear, from one fan database: srocodex.com on [items](https://srocodex.com/mechanics/items), [sets](https://srocodex.com/mechanics/sets), [drops](https://srocodex.com/mechanics/drops) and [combat](https://srocodex.com/mechanics/combat), read on 2026-12-22, one source each.
+Every number is a starting value for [#50](https://github.com/Maeximilion/roads-of-jade/issues/50) (power budget), [#52](https://github.com/Maeximilion/roads-of-jade/issues/52) (progression) and [#55](https://github.com/Maeximilion/roads-of-jade/issues/55) (comparison fights), calculated on paper and not measured. The tables come from one private script with a self-test. Silkroad Online gives structure and the kind of formula only; no name, table or value is taken from it. Statements about it come from the [mechanics reference](sro-mechanics-reference.md) or, for items, rare steps, sets and drops, from one fan database: srocodex.com on [items](https://srocodex.com/mechanics/items), [sets](https://srocodex.com/mechanics/sets), [drops](https://srocodex.com/mechanics/drops) and [combat](https://srocodex.com/mechanics/combat), read on 2026-12-22, one source each. The rule for broken items comes from the notes of the OpenSRO emulator (`skill_gear.md`, commit `34e1d97`).
 
 ## Slots, grades and levels
 
@@ -49,7 +49,7 @@ An item has two values, always shown separately:
 
 `value = (own value + share x attribute) x (1 + quality + plus)`
 
-Quality and plus add up and do not multiply. The server calculates in thousandths and rounds down once, at the end. A character's own level never changes an item's values.
+Quality and plus add up and do not multiply. The server rounds down once, at the end. A character's own level never changes an item's values.
 
 ### Weapons
 
@@ -150,7 +150,7 @@ Expected drops of one solo player at 180 kills per hour, all kinds of equipment 
 | `Rare` | +10% | 0.26 | 67 | 267 |
 | `Exquisite` | +15% | 0.01 | 4 | 14 |
 
-**Conflict with the catalog.** Giants already give 10% `Rare` there. In the reference the best qualities come up about once in a thousand gear rolls. If `Rare` were our best quality, it would be common in grade 8. With `Exquisite` above it the catalog stays as it is: a complete `Rare` set of one's own armour kind and weapon takes about 89 rare finds or 328 hours alone, without trade, if every find has the right variant (assumed: a quarter weapons, half armour, a quarter jewellery, every kind and slot equally likely, rings twice, no shields). **Second conflict:** a Giant's guaranteed `Uncommon` and the Champion's 25% make `Uncommon` twice as frequent as `Common`. That is tolerable only because a merchant pays little for finds (see "Prices"); #52 checks both numbers.
+**Conflict with the catalog.** Giants already give 10% `Rare` there. In the reference the best qualities come up about once in a thousand gear rolls. If `Rare` were our best quality, it would be common in grade 8. With `Exquisite` above it the catalog stays as it is: a complete `Rare` set of one's own armour kind and weapon takes about 89 rare finds or 328 hours alone, without trade, if every find has the right variant (assumed: a quarter weapons, half armour, a quarter jewellery, every kind and slot equally likely, rings twice, no shields). **Second conflict:** a Giant's guaranteed `Uncommon` and the Champion's 25% make `Uncommon` twice as frequent as `Common`. That is tolerable only because a merchant pays little for finds (see "Prices"); #52 checks both numbers. **Third conflict:** from grade 5 on, repairing a worn `Uncommon` find costs at most about 6% of a new `Common` weapon. The smith's set then only bridges the first hours of a grade and must not be counted as a coin sink; #52 checks the `Uncommon` rate and the purchase prices together.
 
 A better quality never lowers the level requirement in this proposal. In the reference the better items of a grade can all be worn from the grade's first level; here that would give an advantage of 1.50 in a duel at that moment (1.34 in Huayin), instead of 1.21 (open question E4).
 
@@ -174,13 +174,13 @@ The off-hand slot, its levels and the stored field exist from the start. The rul
 
 ## Sets
 
-A full set is six pieces of one grade and one armour kind. Proposal: it only shows one extra visual detail and gives no values. In the reference, bonuses of named item sets start above the China cap, with the eleventh grade; one player guide also reports a bonus for wearing one armour kind throughout (see E2). A small bonus would have to fit the budget of #50 (open question E5).
+A full set is six pieces of one grade and one armour kind. Proposal: it only shows one extra visual detail and gives no values. In the reference, bonuses of named item sets start above the China cap, with the eleventh grade; a full set of cloth or protector also gives a bonus (see E2). A small bonus would have to fit the budget of #50 (open question E5).
 
 ## Durability and repair
 
 - Weapons and armour have 100 points; `Uncommon`, `Rare` and `Exquisite` have 110, 120 and 130. The grade changes nothing.
 - A weapon loses 1 point per 40 attacks or damaging abilities that land, spells included; an ability counts once, however many hits or targets it has. An enemy hit wears one random armour piece; it loses 1 point per 5 such hits. A death costs every worn weapon and armour piece 10 points.
-- **Finds lie on the ground worn,** with 10 points. Otherwise every find would be a free spare part and nobody would repair. As it is, finds cover about 20% of the wear.
+- **Finds lie on the ground worn,** with 10 points. Otherwise every find would be a free spare part and nobody would repair. As it is, finds cover about 20% of the wear, or up to 38% if a player also wears finds of other armour kinds (E2, choice A).
 - **No loss** when a Thief kills someone in the protected area (#40).
 - **At 0 the item gives no values** but is never destroyed, and stays in its slot. The skills of a broken weapon are locked; the bare hand can still strike with a quarter of the reference attack at 2 m (open question E6).
 - **Warning:** a symbol and a short sound at 20 points and again at 0. Broken items are marked in the bag and the equipment window by shape, not by colour alone.
@@ -203,15 +203,15 @@ Assumptions: the section totals of #52's start curve, 180 kills per hour (its pa
 | 8 | 1,040 | 6,874 | 570,000 | 710,000 | 890,000 | 142,500 | 825 | 12% | 1,082 |
 
 - **Purchase:** set A costs 8% of what the grade brings in, B 10%, C 12.5%.
-- **Repair** is 12% of the income from grade 3 on. A full repair never costs more than 60% of the price of the variant A piece, otherwise a new item would be cheaper; this lowers the share in grades 1 and 2, where equipment is replaced faster than it wears out.
+- **Repair** is 12% of the income from grade 3 on. A full repair of a `Common` item never costs more than 60% of the price of the variant A piece, otherwise a new item would be cheaper; this lowers the share in grades 1 and 2, where equipment is replaced faster than it wears out.
 - **Bad hour:** half the kills, four deaths and `Exquisite` items, which cost 30% more to repair. The last column shows the coins that remain. Such an hour ends in a loss from 7 deaths on, a normal one with `Common` items from 17 (grade 3 and above).
-- **Merchants pay for finds by the hour, not by the price:** 1, 2, 4 and 8% of an hour's income per quality, about 17% of the income in total. They never pay more than half the purchase price of the variant A piece; without that limit a grade 1 ring could be bought and sold at a profit. The price does not rise when the find is repaired. A share of the purchase price would make selling finds worth more than the coins themselves in the late grades.
+- **Merchants pay for finds by the hour, not by the price:** 1, 2, 4 and 8% of an hour's income per quality, about 17% of the income in total. They never pay more than 35% of the price of the variant A piece; without that limit a grade 1 ring could be bought and sold at a profit, and a new piece could be cheaper than a repair. The price does not rise when the find is repaired. A share of the purchase price would make selling finds worth more than the coins themselves in the late grades.
 - **Never for real money:** upgrade protection and better chances (decision 75); equipment, repair and durability as #191 asks, and elixirs (still a proposal, see decision 69). Hard rule 3 covers all of them.
 
 ## Changing equipment
 
 - **Weapons** can be placed on both bars and changed by key, in combat too. A change interrupts the running cast, adds 1 s to whatever remains of the shared cooldown or the running action, and locks another change for 3 s after that second. All other cooldowns keep running. Buffs tied to the old weapon end, as the probe already does.
-- **Changing quickly costs damage:** the fastest cycle is 4 s with 3 s of attacks. That leaves at most 86% of the attack per second at the bow's 115%, and 98% with nothing but follow-up blows on a downed target (130%). The private skill draft for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189) aims at 80 to 100% for one line alone, so a change can still pay for a character with two trained weapon lines. #55 measures it.
+- **Changing quickly costs a quarter of the attack time:** the fastest cycle is 4 s with 3 s of attacks. That leaves at most 86% of the attack per second at the bow's 115%, and 98% with nothing but follow-up blows on a downed target (130%). The private skill draft for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189) aims at 80 to 100% for one line alone, so a change can still pay for a character with two trained weapon lines. #55 measures it.
 - **Armour and jewellery** change only outside combat, 10 s after the last hit dealt or taken. Health and mana never change with equipment.
 - The server checks owner, slot, level, state and combat for every change and refuses the rest. Two changes at the same time are applied in the order of arrival. Open question E7.
 
@@ -294,11 +294,11 @@ Worn equipment and appearance are two separate views on these rows (#29): `Locat
 | No. | Question | Choices (recommendation first) | In Silkroad Online |
 | --- | --- | --- | --- |
 | E1 | Which polearm? | A: spear (*qiang*). B: halberd (*ji*) | A spear and a glaive in one weapon line; some of the spears have side blades or hooks |
-| E2 | May the six pieces mix armour kinds? | A: yes, each piece counts by its weight. B: yes, but a pure set gets a small bonus. C: no, one kind only | Protector and armour can be mixed, and a full protector set gives a bonus, according to one [player guide](https://www.elitepvpers.com/forum/sro-guides-templates/2545842-guide-set-what-should-i-use-answer-here.html); not confirmed for cloth |
+| E2 | May the six pieces mix armour kinds? | A: yes, each piece counts by its weight. B: yes, but a pure set gets a small bonus. C: no, one kind only | Six pieces of one kind give a bonus: cloth 20% speed and 20% cheaper skills, protector 10% each, heavy none; one piece of another kind cancels it ([srocodex.com](https://srocodex.com/mechanics/items)). Protector and armour can be mixed, according to one [player guide](https://www.elitepvpers.com/forum/sro-guides-templates/2545842-guide-set-what-should-i-use-answer-here.html) |
 | E3 | What protects best from spells? | A: light cloth. B: all kinds the same. C: heavy, as against weapons | Cloth has the most magical defence, heavy armour the most physical |
 | E4 | From which level can better qualities be worn? | A: at the level of their variant. B: from the first level of the grade | B |
 | E5 | What does a full set do? | A: only a visual detail. B: a small bonus | No named item sets up to level 80, they start with the eleventh grade; one armour kind throughout can give a bonus, see E2 |
 | E6 | What happens with a broken weapon? | A: weak strikes with the bare hand, weapon skills locked. B: no attack at all | A broken item meets no skill's weapon requirement; the bare hand has an attack of its own |
-| E7 | May weapons change in combat? | A: yes, it costs one second and locks the next change for 3 s. B: yes, without a lock. C: only outside combat | Weapons lie on the bar and change by key; a lock is not documented |
+| E7 | May weapons change in combat? | A: yes, it costs one second and locks the next change for 3 s; two trained lines may still gain a little damage, which #191 does not want, and a longer lock would correct it. B: yes, without a lock. C: only outside combat | Weapons lie on the bar and change by key; a lock is not documented |
 | E8 | Which quality is the best? | A: `Exquisite` above `Rare`, the catalog stays. B: `Rare` is the best, and Giants drop it at 1% instead of 10% | Three rare steps above the shop item, about one in a thousand gear rolls |
 | E9 | How much may level alone count between 60 and 80 in job PvP? | A: the formulas stand and the 5% target goes. B: a level rule only for job PvP that keeps the 5% | 3% more damage per level of difference, at most 30%, stated in #50 |
