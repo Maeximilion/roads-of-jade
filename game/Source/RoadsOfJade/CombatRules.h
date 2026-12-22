@@ -136,6 +136,8 @@ struct FCombatRules
     int32 AttackRetryMs = 100;
     // Speed on foot, a prototype value; GetMoveSpeedPercent scales it.
     int32 WalkCmPerSecond = 500;
+    // Open owner decision (#27): an ability out of reach walks up like the basic attack, or is refused.
+    bool bWalkToCast = false;
 
     const FCombatAbility* FindAbility(FName Id) const;
     const FBasicAttack* FindBasicAttack(FName Weapon) const;
@@ -168,7 +170,6 @@ enum class ECombatResult : uint8
     UnknownAbility,
     AbilityNotEquipped,
     AlreadyCasting,
-    GlobalCooldown,
     AbilityCooldown,
     NotEnoughFocus,
     NotCasting,
@@ -225,6 +226,8 @@ enum class ECombatEventType : uint8
     AttackStarted,
     // Reason tells why; Accepted after the single swing of a player without auto attack.
     AttackEnded,
+    // The queued ability AbilityId of the player SourceId could not start; Reason tells why.
+    QueueRefused,
 };
 
 struct FCombatEvent
@@ -385,6 +388,10 @@ struct FCombatant
     int32 CastTargetId = 0;
     int64 CastEndsMs = 0;
     bool bCasting = false;
+    // The one ability that starts when the running action and the shared cooldown are over, none if empty.
+    FName QueuedAbility;
+    // Its next try on the way to a target out of reach.
+    int64 QueueRetryMs = 0;
     int64 NextRegenMs = 0;
     bool bSeated = false;
     // Sitting down and standing up take a moment; nothing regenerates and no ability starts before it.
@@ -493,8 +500,9 @@ public:
     ECombatResult SelectTarget(int32 CasterId, int32 TargetId, int64 NowMs);
     ECombatResult SelectNextEnemy(int32 CasterId, int64 NowMs);
     ECombatResult ClearTarget(int32 CasterId, int64 NowMs);
+    // During a cast, the channel or the shared cooldown the ability is queued instead and replaces the one queued before.
     ECombatResult StartAbility(int32 CasterId, FName AbilityId, int64 NowMs);
-    // Ends a running cast, or else a running attack.
+    // Ends a running cast, or else a running attack; either way the queued ability is dropped.
     ECombatResult CancelCast(int32 CasterId, int64 NowMs);
     // Attacks the selected enemy with the weapon's basic attack: again and again with auto attack, following it, else once.
     ECombatResult StartAttack(int32 PlayerId, int64 NowMs);
@@ -537,6 +545,15 @@ private:
     FCombatant* FindNextTarget(const FCombatant& Enemy);
     bool CanChase(const FCombatant& Enemy, const FCombatant* Target) const;
     void RecordKill(FCombatant& Enemy);
+    ECombatResult CheckAbilityUser(const FCombatant& Caster, const FCombatAbility* Ability) const;
+    // When the running action and the shared cooldown are over.
+    static int64 GetFreeMs(const FCombatant& Player);
+    int64 GetQueueDueMs(const FCombatant& Player) const;
+    // Starts the ability now, or with bWalkToCast takes a step towards its target and keeps it queued.
+    ECombatResult UseAbility(FCombatant& Caster, const FCombatAbility& Ability);
+    ECombatResult BeginAbility(FCombatant& Caster, const FCombatAbility& Ability);
+    void StartQueued(FCombatant& Player);
+    void StepIntoReach(FCombatant& Player, int32 TargetId, int32 RangeCm);
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
     int32 ScaleWeaponDamage(const FCombatant& Player, int32 Damage) const;
     void BeginAttack(FCombatant& Player, int32 TargetId);

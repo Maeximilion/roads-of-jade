@@ -54,7 +54,7 @@ This is our reading of decisions 62 and 64. It differs from the original where t
 | --- | --- |
 | Orbs | Five orbs fill the bar. Only killed enemies give them, by chance: 8% per kill for one orb, 40% for a Giant or Party Giant; a Unique fills the whole bar. From six levels above the enemy the chance falls by 0.25 percentage points per level to at least 0.25%, before the Giant's factor. |
 | Who rolls | Everyone with at least 10% of the hate on the enemy rolls for themselves; on a Unique, at least 1% of its maximum health in credited damage or support is needed. The player must be present and alive. A full bar and a running unleashing gain nothing. `OrbGained` names the enemy the orb flies from and the player's new count. |
-| Channel | Tab sends `Unleash`. With a full bar it starts a 1.5 s channel (`UnleashChannel`). Movement and hits do not stop it; abilities and sitting are blocked, potions are not. Death or leaving the zone ends it, and the orbs stay. |
+| Channel | Tab sends `Unleash`. With a full bar it starts a 1.5 s channel (`UnleashChannel`). Movement and hits do not stop it; sitting is blocked, potions are not, and an ability waits in the [queue](target-combat.md#rules) for its end. Death or leaving the zone ends it, and the orbs stay. |
 | Transformation | The end of the channel spends the orbs (`Unleashed`): 60 s of double damage with weapon and spells and double speed on foot. The shockwave is a visible and audible signal of this event and affects nobody. |
 | End | After 60 s or at death (`UnleashEnded`). The time also runs while the player is absent. |
 

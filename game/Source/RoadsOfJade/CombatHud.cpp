@@ -110,8 +110,8 @@ void SCombatHud::Notice(const FText& Text, const FName Content)
 
 void SCombatHud::Refused(const FName Content, const ECombatResult Reason)
 {
-    // A press during the shared cooldown is ignored quietly, as in the approved draft; so is one on a running attack.
-    if (Reason != ECombatResult::GlobalCooldown && Reason != ECombatResult::AlreadyAttacking)
+    // A press on a running attack is ignored quietly.
+    if (Reason != ECombatResult::AlreadyAttacking)
     {
         Notice(CombatHudText::Refusal(Reason, Content, Player(), NowMs()), Content);
     }
@@ -211,6 +211,12 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
                 OrbsSeen = Event.Amount;
             }
             break;
+        case ECombatEventType::QueueRefused:
+            if (Event.SourceId == Self->Id)
+            {
+                Refused(Event.AbilityId, Event.Reason);
+            }
+            break;
         case ECombatEventType::Unleashed:
             OrbsSeen = Event.SourceId == Self->Id ? 0 : OrbsSeen;
             break;
@@ -262,6 +268,7 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
         View.bLowFocus = GetDisplayFocus(*Self, Now) < Ability->FocusCost;
         View.bFar = !Ability->IsSelfBuff() && Fight->GetTargetStatus(Self->Id, Content) == ECombatResult::TargetOutOfRange;
         View.bActive = Self->bCasting && Self->CastAbility == Content;
+        View.bQueued = Self->QueuedAbility == Content;
         // A skill announced on the player outlines every guard that can still be raised.
         const FCombatant* Foe = Target();
         const bool bSkillAnnounced = Foe && IsAnnounced(*Foe) && Foe->WindUpTargetId == Self->Id;

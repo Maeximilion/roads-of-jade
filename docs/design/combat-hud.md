@@ -81,6 +81,7 @@ Only a Unique's own skills are announced, as our reading of decision 65; the HUD
 | Cooldown | Dark sweep with a bright edge and the seconds left |
 | Shared cooldown, or the time to the next swing | Dark sweep without a number |
 | Running (attack, cast, sitting) | Jade outline |
+| Queued, starts next | Dashed outline and a triangle in the lower left corner |
 | Not enough focus | Faded icon and a crossed-out drop |
 | Target out of range | Faded icon and a double arrow; the target ring is dashed |
 | Consumable | Amount in the lower corner |

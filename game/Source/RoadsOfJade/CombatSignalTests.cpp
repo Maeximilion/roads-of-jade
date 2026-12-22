@@ -418,7 +418,9 @@ bool FUnleashTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("A normal cut"), Fight.GetEvents().Last().Amount, 12);
         Same(*this, TEXT("Tab starts the channel"), Fight.Unleash(Player, 10000), ECombatResult::Accepted);
         Same(*this, TEXT("A second press is refused"), Fight.Unleash(Player, 10100), ECombatResult::AlreadyUnleashed);
-        Same(*this, TEXT("No ability during the channel"), Fight.StartAbility(Player, HengdaoCut, 10200), ECombatResult::AlreadyCasting);
+        Same(*this, TEXT("An ability waits for the end of the channel"), Fight.StartAbility(Player, HengdaoCut, 10200), ECombatResult::Accepted);
+        TestEqual(TEXT("Queued"), Fight.Find(Player)->QueuedAbility, HengdaoCut);
+        Fight.CancelCast(Player, 10200);
         Same(*this, TEXT("No sitting during the channel"), Fight.Sit(Player, 10200), ECombatResult::AlreadyCasting);
         Same(*this, TEXT("The channel is no cast to cancel"), Fight.CancelCast(Player, 10200), ECombatResult::NotCasting);
         Fight.MoveCombatant(Player, { 50, 0 }, 10500);
