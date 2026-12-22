@@ -1,13 +1,13 @@
 # Equipment up to level 80
 
-Status: design proposal for [#191](https://github.com/Maeximilion/roads-of-jade/issues/191), 2026-12-22. Owner decisions 19, 22, 69, 71, 73 to 75, 86, 88, 89, 101 and 102 in [content research](../content-research.md) are settled, and so are the owner's answers of 2026-12-22 listed under "[Decided by the owner](#decided-by-the-owner)"; everything else here is a proposal. Nothing is built: G07 is locked. It should stand before [#29](https://github.com/Maeximilion/roads-of-jade/issues/29) so that the right fields are stored ("[Fields for #29](#fields-for-29)").
+Status: design proposal for [#191](https://github.com/Maeximilion/roads-of-jade/issues/191), 2026-12-23. Owner decisions 19, 22, 69, 71, 73 to 75, 86, 88, 89, 101 and 102 in [content research](../content-research.md) are settled, and so are the owner's answers of 2026-12-22 and 2026-12-23 listed under "[Decided by the owner](#decided-by-the-owner)"; everything else here is a proposal. Nothing is built: G07 is locked. It should stand before [#29](https://github.com/Maeximilion/roads-of-jade/issues/29) so that the right fields are stored ("[Fields for #29](#fields-for-29)").
 
 Every number is a starting value for [#50](https://github.com/Maeximilion/roads-of-jade/issues/50) (power budget), [#52](https://github.com/Maeximilion/roads-of-jade/issues/52) (progression) and [#55](https://github.com/Maeximilion/roads-of-jade/issues/55) (comparison fights), calculated on paper and not measured. The tables come from one private script with a self-test. Silkroad Online gives structure, the kind of formula and some ratios; no name and no table is taken from it. Where a starting value is the reference's own, such as the 10% block chance or the bonus of a pure armour set, the text says so. Statements about it come from the [mechanics reference](sro-mechanics-reference.md) or, for items, rare steps, sets and drops, from one fan database: srocodex.com on [items](https://srocodex.com/mechanics/items), [sets](https://srocodex.com/mechanics/sets), [drops](https://srocodex.com/mechanics/drops) and [combat](https://srocodex.com/mechanics/combat), read on 2026-12-22, one source each. The rule for broken items comes from the notes of the OpenSRO emulator (`skill_gear.md`, commit `34e1d97`).
 
 ## Slots, grades and levels
 
 - **Slots:** weapon, off-hand (a shield beside the hengdao), six armour pieces (head, shoulders, chest, hands, legs, feet), one earring, one necklace, two rings. Each has a second place for a skin, which shows even over an empty slot (decision 101); underwear stays beneath everything (decision 102). Proposal: values come only from the equipped item. Job clothing keeps its own place ([#193](https://github.com/Maeximilion/roads-of-jade/issues/193)).
-- **Eight grades:** four in Huayin (from levels 1, 7, 14, 22), two in Huazhou (30, 43), two in Chang'an (55, 68). Each has three variants A, B and C. Variants share the look and differ in level and values.
+- **Eight grades:** four in Huayin (from levels 1, 7, 14, 22), two in Huazhou (30, 43), two in Chang'an (55, 68). Each has three variants A, B and C. Variants share the look and differ in level and values; each grade has a design of its own (see "Looks and approval").
 - **Staggered slots:** the weapon comes first, the chest four levels later, so a new variant arrives over five levels and not in one step. The last piece, the grade 8 C chest, is worn at level 80; nothing lies above.
 - **The only requirement is the character level.** Items never ask for Strength, Intellect or a mastery, so an attribute reset (decision 86) can never leave a worn item invalid.
 - **Changed from the proposal in #191:** its levels for grades 2 and 3 were the same as in the reference in every slot. Grade starts, variants and the order of the slots are now our own; the last piece is still at level 80.
@@ -76,7 +76,7 @@ Base 10 for the own value and 0.5 for the share. The table shows the reference a
 
 The own value and the share both grow by a factor of 1.49 from level 60 to 80. In the reference the weapon's attack roughly doubles there (about 1.9, stated in #191), so this curve is flatter, as #191 asks.
 
-**Five weapon kinds.** Any weapon goes with any element or support line; only the skills of a weapon line need their own weapon (owner, 2026-12-22). Nobody is tied to one finished build.
+**Seven weapon kinds,** three of them for casters. Any weapon goes with any element or support line; only the skills of a weapon line need their own weapon (owner, 2026-12-22). Nobody is tied to one finished build.
 
 | Weapon kind | Physical attack | Spell attack | Physical, level 76 | Spell, level 76 | Shield |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -84,14 +84,31 @@ The own value and the share both grow by a factor of 1.49 from level 60 to 80. I
 | Bow | 100% | 100% | 512 | 512 | no |
 | Spear | 100% | 109% | 512 | 558 | no |
 | Halberd | 109% | 100% | 558 | 512 | no |
-| Caster weapon | 30% | 130% | 154 | 666 | no |
+| Disc staff | 30% | 130% | 154 | 666 | no |
+| Mirror | 30% | 108% | 154 | 553 | no |
+| Ring staff | 30% | 70% | 154 | 359 | no |
 
 - **Spear and halberd** share the polearm line, and every skill of it works with both. The spear has 9% more spell attack, the halberd 9% more physical attack, the distance the reference has between its two polearms.
-- **The caster weapon** has no line of its own. It carries fire, ice, lightning and support. The owner wants it for the fire caster. Its spell attack is about 1.2 times that of the spear, again the distance of the reference between a caster's staff and a spear. It is held with both hands, so there is no shield beside it.
-- **Its basic attack** is a plain bolt without an element, 15 m, every 2 s, 60% of the spell attack per second. It is spell damage, the exception to the physical basic attacks in [combat signals](../combat-signals.md), and armour lowers it like elemental damage. That is less than the filler skill of any element line, so it only bridges a lack of mana. The server repeats it like every basic attack (decision 62).
-- Proposed spread around the average: hengdao 6%, bow and caster weapon 10%, spear and halberd 12%.
+- **The three caster weapons** have no line of their own. Each carries fire, ice, lightning and support, needs both hands and leaves no room for a shield. They differ by role (owner, 2026-12-23):
+  - **Disc staff:** the most damage per spell. Its spell attack is about 1.2 times that of the spear, again the distance of the reference between a caster's staff and a spear. The owner wants it for the fire caster.
+  - **Mirror:** elemental skills take 20% less cast time, never less than 1 s in total, and do somewhat less damage each. With all three elements it does as much over two minutes as the disc staff, from about level 18 on; before that the short first skills already take 1 s, and the mirror stays about 10% behind. Cooldowns stay the same, so it gains only where casting is the limit: with fire or ice, hardly with lightning.
+  - **Ring staff:** healing, reviving and wards tie the caster down for 25% less time, never less than 1 s; buffs take only 1 s with any weapon. Cooldowns stay the same, so over a long fight it does not heal more, it frees time. It does clearly less damage.
+- **The basic attack of all three** is a plain bolt without an element, 15 m, every 2 s, 60% of the spell attack per second. It is spell damage, the exception to the physical basic attacks in [combat signals](../combat-signals.md), and armour lowers it like elemental damage. That is less than the filler skill of any element line, so it only bridges a lack of mana. The server repeats it like every basic attack (decision 62).
+- Proposed spread around the average: hengdao 6%, bow and caster weapons 10%, spear and halberd 12%.
 
-What the choice of hands gives at level 80, with an even split, `Common` items and medium armour; 1.00 is a hengdao without a shield. The damage includes the skill value of the private draft for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189) (40% of the reference attack), which does not grow with the weapon:
+None of the three wins everywhere, and the script checks that. Damage at level 80, 1.00 is a hengdao; the times come from the private skill draft for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189), one target, 120 s:
+
+| Situation, level 80 | Disc staff | Mirror | Ring staff |
+| --- | ---: | ---: | ---: |
+| Damage of one spell or burst | 1.21 | 1.06 | 0.79 |
+| Damage over 120 s, fire | 1.21 | 1.23 | 0.79 |
+| Damage over 120 s, ice | 1.21 | 1.24 | 0.79 |
+| Damage over 120 s, lightning | 1.21 | 1.09 | 0.79 |
+| Damage over 120 s, all three elements | 1.21 | 1.22 | 0.79 |
+| Cast time of the fire filler | 1.7 s | 1.4 s | 1.7 s |
+| Healing per second of cast time | 1.00 | 1.00 | 1.33 |
+
+What the choice of hands gives at level 80, with an even split, `Common` items and medium armour; 1.00 is a hengdao without a shield. The damage includes the skill value of the same draft (40% of the reference attack), which does not grow with the weapon:
 
 | Build | In the hands | Damage dealt | Survives weapons | Survives spells | Together, against weapons / spells |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -102,9 +119,11 @@ What the choice of hands gives at level 80, with an even split, `Common` items a
 | Caster | Hengdao | 1.00 | 1.00 | 1.00 | 1.00 / 1.00 |
 | Caster | Hengdao and shield | 1.00 | 1.19 | 1.16 | 1.19 / 1.16 |
 | Caster | Spear | 1.06 | 1.00 | 1.00 | 1.06 / 1.06 |
-| Caster | Caster weapon | 1.21 | 1.00 | 1.00 | 1.21 / 1.21 |
+| Caster | Disc staff | 1.21 | 1.00 | 1.00 | 1.21 / 1.21 |
+| Caster | Mirror | 1.06 | 1.00 | 1.00 | 1.06 / 1.06 |
+| Caster | Ring staff | 0.79 | 1.00 | 1.00 | 0.79 / 0.79 |
 
-A shield always beats an empty off-hand and on paper gives a weapon fighter the best combined value; polearm and bow pay with reach and area instead. The caster weapon leads in damage: 30% more spell attack, 21% more damage. Healing does not depend on spell attack, so a healer gains nothing from it. A good shield draws level with the caster weapon, and at the block cap it overtakes it (see "Shield"); #55 checks that first.
+A shield always beats an empty off-hand and on paper gives a weapon fighter the best combined value; polearm and bow pay with reach and area instead. The disc staff leads in damage: 30% more spell attack, 21% more damage. The table counts one spell; the mirror's shorter cast time is in the table above. Healing does not depend on spell attack, so the ring staff heals as much per skill as any weapon, only in less time. A good shield draws level with the disc staff, and at the block cap it overtakes it (see "Shield"); #55 checks that first.
 
 ### Armour
 
@@ -150,7 +169,7 @@ Health follows decision 22 and grows much faster than an own value alone. Becaus
 
 ### Mixing armour kinds
 
-As in the reference (owner, 2026-12-22): medium and heavy pieces can be mixed. Cloth is worn only by itself; the server refuses a cloth piece beside another kind and names the pieces in the way (open question E2a). Each piece counts by its weight, for protection and for the elemental damage.
+As in the reference (owner, 2026-12-22 and 2026-12-23): medium and heavy pieces can be mixed. Cloth is worn only by itself; the server refuses a cloth piece beside another kind and names the pieces in the way. Each piece counts by its weight, for protection and for the elemental damage.
 
 **A pure set of six pieces of one kind gives a bonus,** whatever their grades. One piece of another kind or one empty slot cancels it. The percentages are the reference's and serve as starting values:
 
@@ -187,7 +206,7 @@ As in the reference (owner, 2026-12-22): the smith sells the three variants of a
 | `Exquisite` | C | +15% | variant A | 0.0010 | 0.3 | 1.0 |
 
 - **Rarity:** every piece of equipment that drops has a chance of 1 in 1,000 to be one of the three rare steps, together. The split of 60, 30 and 10% between them is our own; no source gives the reference's. The level of the enemy sets the grade.
-- **What that means:** at 180 kills per hour one player finds a rare piece about every 103 hours and one of the own weapon or armour kind about every 247 hours. In the whole of grade 8 that is about 10 pieces, 4 of them for the own build. Nobody completes a rare set alone; trade between players and the named Uniques ([#54](https://github.com/Maeximilion/roads-of-jade/issues/54)) have to carry that.
+- **What that means:** at 180 kills per hour one player finds a rare piece about every 103 hours and one of the own weapon or armour kind about every 256 hours. In the whole of grade 8 that is about 10 pieces, 4 of them for the own build. Nobody completes a rare set alone; trade between players and the named Uniques ([#54](https://github.com/Maeximilion/roads-of-jade/issues/54)) have to carry that.
 - **Value of a find:** an `Exquisite` piece at the start of its grade gives an advantage of 1.50 in a duel over a `Common` variant A (1.34 in Huayin), and still 1.21 over variant C at the end. #50 has to budget it, because equipment counts in full in job PvP (decision 71).
 
 ### What has to change in the catalog and in the code
@@ -207,7 +226,7 @@ This document changes neither. `docs/china-encounter-tiers.md` lies outside the 
 - **`EncounterRules.cpp`:** the rows `Champion.UncommonItem`, `Giant.UncommonItem`, `Giant.RareItem`, `Party.UncommonItem`, `PartyChampion.UncommonItem`, `PartyChampion.RareItem` and `PartyGiant.RareItem`. Row IDs are idempotency keys and must not change once shipped; nothing is shipped yet, so they can be renamed now.
 - **The rare roll** needs a rule of its own. Chances are stored in thousandths, so 1 in 1,000 fits as a second roll on a dropped piece, but not multiplied into a row. It has to use the same seeded grant key, so that a repeated kill report gives the same quality.
 - **`EncounterTests.cpp`:** `TierData` expects `UncommonItem` from a Party Champion; a new test counts the rare step over many seeded kills.
-- **Still open for [#52](https://github.com/Maeximilion/roads-of-jade/issues/52):** with these rows a player finds about 10 `Common` pieces per hour and a usable weapon every 2 hours. From grade 5 on, repairing such a find costs at most about 5% of a new weapon. The smith's set then only bridges the first hours of a grade and is no real coin sink, unless the rows of Champion and Giant fall.
+- **Still open for [#52](https://github.com/Maeximilion/roads-of-jade/issues/52):** with these rows a player finds about 10 `Common` pieces per hour and a usable weapon every 3 hours. From grade 5 on, repairing such a find costs at most about 5% of a new weapon. The smith's set then only bridges the first hours of a grade and is no real coin sink, unless the rows of Champion and Giant fall.
 
 ## Jewellery
 
@@ -225,22 +244,23 @@ Every piece lowers all damage taken by a small percentage and carries one resist
 
 ## Shield
 
-A shield goes in the off-hand beside the hengdao, for fighters and for casters alike; fire and ice behind a shield is a build the owner wants. Bow, polearms and the caster weapon need both hands: equipping one of them puts the shield into the bag, and is refused when the bag is full.
+A shield goes in the off-hand beside the hengdao, for fighters and for casters alike; fire and ice behind a shield is a build the owner wants. Bow, polearms and the caster weapons need both hands: equipping one of them puts the shield into the bag, and is refused when the bag is full.
 
 - **It blocks by itself.** Before anything else the server rolls whether a direct hit is blocked, from a weapon or a spell, single or area. A blocked hit does no damage and brings no state. Damage over time cannot be blocked. This follows the reference, where the block is rolled first and also stops spells. It is no miss in the sense of decision 87: the attack reaches its target, light attacks included, and the shield stops it. [Combat signals](../combat-signals.md) and the [combat HUD](combat-hud.md) need an event and a sign for it when the shield is built.
 
 | Shield | Block chance | Survives weapons | Survives spells |
 | --- | ---: | ---: | ---: |
 | `Common` | 10% | 1.19 | 1.16 |
-| `Uncommon` | 11% | 1.21 | 1.17 |
-| `Rare` | 12% | 1.22 | 1.18 |
-| `Exquisite` | 13% | 1.24 | 1.20 |
+| `Uncommon` | 11% | 1.22 | 1.18 |
+| `Rare` | 12% | 1.23 | 1.19 |
+| `Exquisite` | 13% | 1.25 | 1.20 |
 | Cap with stones and passives | 25% | 1.43 | 1.39 |
 
 - **The roll keeps an account** per character, as the reference does it: every miss raises the next chance a little and every success lowers it, so the rate is right over many hits and streaks stay short.
 - **Caps:** at most 25% from shield, stones (#192) and passive skills together, at most 50% while a short active skill runs. In the reference a plain shield has 10% and stones raise it to 20%; a [passive skill](https://srocodex.com/skill/shield-protection) adds up to 15% at the highest rank, and a late [active skill](https://srocodex.com/skill/giant-shield) 41% against weapons for 15 s once a minute. Whether the hengdao line gets such skills is up to #189. The last row of the table shows why the cap matters.
 - **Protection:** a shield also has an own value and a share like armour: 12% of a full heavy set against weapons and 12% of a full cloth set against spells. It never adds attack and never lowers elemental damage.
 - **Levels** are those of the weapon. The price is 12% of a set on top. It has the durability of its quality and loses 1 point per 5 blocked hits; the blocked hit wears no armour. A point costs twice as much to repair as one of the hands piece, in line with its price; the economy table leaves the shield out. At 0 it blocks nothing.
+- **Form:** every grade has an outline of its own, mostly curved and angular and round only once, for the variety and the feel of the reference (owner, 2026-12-23). Outlines and their order are our own and follow the town and Tang shields: an administrative code of 738/739 names round, lacquered, wooden, joined-wood and hide shields, and a mural of the early eighth century shows long narrow ones with a gable. Proposed order: joined planks, ox-hide, three rock peaks, lotus petal in Huayin; wave crest, round silk medallion in Huazhou; tall gable with gilt vines, large blossom outline in Chang'an, the last one the most splendid. No beast faces or masks. The designs follow after the hengdao; each is compared with the reference before its approval.
 - The character shows the shield on the arm in combat and on the back otherwise. A skin may change its look, never its outline class (decision 101).
 
 ## Sets
@@ -251,7 +271,7 @@ A full set is six pieces of one grade and one armour kind. Apart from the bonus 
 
 - Weapons and armour have 100 points; each better quality has 10 more. The grade changes nothing.
 - A weapon loses 1 point per 40 attacks or damaging abilities that land, spells included; an ability counts once, however many hits or targets it has. An enemy hit wears one random armour piece; it loses 1 point per 5 such hits. A death costs every worn weapon, shield and armour piece 10 points.
-- **Finds lie on the ground worn,** with 10 points. Otherwise every find would be a free spare part and nobody would repair. As it is, finds cover about 15% of the wear.
+- **Finds lie on the ground worn,** with 10 points. Otherwise every find would be a free spare part and nobody would repair. As it is, finds cover about 13% of the wear.
 - **No loss** when a Thief kills someone in the protected area (#40).
 - **At 0 the item gives no values** but is never destroyed, and stays in its slot. The skills of a broken weapon are locked; the bare hand can still strike with a quarter of the reference attack at 2 m. Element and support skills stay usable with a broken weapon or an empty hand; they then count the same quarter as spell attack.
 - **Warning:** a symbol and a short sound at 20 points and again at 0. Broken items are marked in the bag and the equipment window by shape, not by colour alone.
@@ -282,18 +302,22 @@ Assumptions: the section totals of #52's start curve, 180 kills per hour (its pa
 ## Changing equipment
 
 - **Weapons and shields** can be placed on both bars and changed by key, in combat too and without a lock, as in the reference (owner, 2026-12-22). A change interrupts the running cast, waits for the shared cooldown and the running action and costs no time of its own. All other cooldowns keep running. Buffs tied to the old weapon end, as the probe already does. A hengdao and a shield change together as one entry. Putting a shield on in the last moment does not help, because the change waits like a skill.
-- **Two trained weapon lines gain 5 to 9% damage by changing,** which the owner accepts. The numbers come from the calculation of the private skill draft for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189), one target, 120 s, always the strongest free skill, at no cost for the change:
+- **Two trained weapon lines gain 3 to 9% damage by changing,** which the owner accepts. The numbers come from the calculation of the private skill draft for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189), one target, 120 s, always the strongest free skill, at no cost for the change and for a weapon with 100% attack; the halberd adds 6% to the polearm skills. The bow's hunting bird, about 15 of its 99 points, leaves when the bow is put away and does not count in the pairs:
 
 | Weapon lines | Damage per second, level 80 | Against the better line alone |
 | --- | ---: | --- |
 | Hengdao | 99% | - |
-| Bow | 84% | - |
+| Bow | 99% | - |
 | Polearm | 96% | - |
 | Hengdao and Bow | 104% | +5% |
 | Hengdao and Polearm | 108% | +9% |
-| Bow and Polearm | 102% | +6% |
+| Bow and Polearm | 102% | +3% |
 
-- **Weapon and fire is stronger:** that gain stays below any single weapon line with fire (109 to 125%), which needs no change at all. The bigger gain of a change is reach: a bow for the approach, a blade for the fight. #191 asked for no gain; a lock of a few seconds would be the correction if #55 finds more.
+- **Weapon and fire is stronger:** that gain stays below any single weapon line with fire (121 to 125%), which needs no change at all. The bigger gain of a change is reach: a bow for the approach, a blade for the fight. #191 asked for no gain; a lock of a few seconds would be the correction if #55 finds more.
+- **Changes with a caster weapon,** by the same calculation:
+  - Between disc staff and mirror: at most 2% more damage than the better one alone.
+  - Between a weapon line and a caster weapon for the spells: 1 to 12% more, the most with ice.
+  - Healing at every chance with the ring staff and attacking with the disc staff: 20 to 32% more damage than either alone, with about the same healing. A free change makes the ring staff a tool for the heal and not a whole weapon, for anyone who carries both. That follows from the owner's choice; #55 checks whether the ring staff keeps a role of its own. A cost for the change would be the correction.
 - **Armour and jewellery** change only outside combat, 10 s after the last hit dealt or taken. Health and mana never change with equipment.
 - The server checks owner, slot, level, state and combat for every change and refuses the rest. Two changes at the same time are applied in the order of arrival.
 
@@ -323,12 +347,14 @@ Decision 71 lets all of this count in job PvP. A level 80 character in grade 8 C
 
 Level 62 against 60 comes to 9% on paper; #55 tests whether players notice it. The text of #50, #55 and decision 71 still names the 5%.
 
-**Finding for #50: attributes.** With the same equipment at level 80, a pure Strength fighter beats an even split by 2.7 and a pure Intellect caster by 3.7 in medium armour. Decision 22 puts health on Strength, and this proposal adds attack and protection from weapons. With the right tools the gap closes only partly: a halberd fighter in heavy armour still beats a pure caster in cloth with the caster weapon by 2.8 if both deal 100% of their attack per second. Distance, control and burst have to carry the rest, as the owner wants for the fire caster. The strongest single burst of the skill draft (637.5% of attack plus skill value) takes 54% of the health of an even split in cloth, 45% of the heavy fighter and 102% of another pure caster, all with `Common` items, without jewellery and before resistances. So it can defeat a pure caster in cloth from full health, which the owner allows for lightly armoured targets. #55 checks it.
+**Finding for #50: attributes.** With the same equipment at level 80, a pure Strength fighter beats an even split by 2.7 and a pure Intellect caster by 3.7 in medium armour. Decision 22 puts health on Strength, and this proposal adds attack and protection from weapons. With the right tools the gap closes only partly: a halberd fighter in heavy armour still beats a pure caster in cloth with the disc staff by 2.8 if both deal 100% of their attack per second. Distance, control and burst have to carry the rest, as the owner wants for the fire caster. The strongest spell burst of the skill draft (637.5% of attack plus skill value) takes 54% of the health of an even split in cloth, 45% of the heavy fighter and 102% of another pure caster, all with `Common` items, without jewellery and before resistances. So it can defeat a pure caster in cloth from full health, which the owner allows for lightly armoured targets. A caster who has trained all three elements can also cast the three bursts one after the other, in about 5.5 s: 102% of the even split in cloth, 86% of the heavy fighter and 194% of the pure caster, with the disc staff and without strengthening skills. Only distance, blocks, interruption and control stand against it. #55 checks both.
 
 ## Weapon kinds and who carries them
 
-- **Players:** hengdao with or without a shield (reach 3 m), spear and halberd (4.5 m), bow (30 m), caster weapon (15 m for its basic attack), one look per city. Within a city the grades differ by material, colour and one added part; each looks more splendid (decision 73). The outline of the weapon kind stays the same in every grade and must be recognised at 20 m. The halberd needs a picture comparison with the reference before its approval. The form of the caster weapon is an open choice of the owner (Z1).
-- **Human enemies and NPC thieves** (decision 88) carry the same three outlines in plainer versions of the same grades. The grade follows the enemy's level by the weapon column of the level table.
+- **Players:** hengdao with or without a shield (reach 3 m), spear and halberd (4.5 m), bow (24 m, up to 30 m with a skill of its line), disc staff, mirror and ring staff (15 m for the basic attack). The outline of the weapon kind stays the same in every grade and must be recognised at 20 m. The halberd needs a picture comparison with the reference before its approval.
+- **The mirror** is only 24 cm wide and needs a sign of its own: both hands hold it high in front of the face, two silk ribbons 90 cm long hang from it, and the disc flashes white with every cast.
+- **The ring staff only helps.** Its model is a sacred object of Buddhist monks. It stays upright, never strikes, never points at anyone and never touches the ground; for damage spells and the basic attack one hand leaves the shaft. It has four rings and frame shapes of our own, no pagoda, no six or twelve rings, and copies no surviving piece.
+- **Human enemies and NPC thieves** (decision 88) carry the outlines of hengdao, shield, polearm and bow in plainer versions of the same grades. The grade follows the enemy's level by the weapon column of the level table.
 
 | Role | Weapon | From level | Light attack | Added later |
 | --- | --- | ---: | --- | --- |
@@ -337,13 +363,27 @@ Level 62 against 60 comes to 9% on paper; #55 tests whether players notice it. T
 | Archer | Bow | 7 | Arrow | From 30: volley on an area, then a step back |
 
 - Within one town the grades of enemy weapons also differ in form: rings on the shaft and grip, a band, the shield boss. Tassels, buds and pennants belong to players.
-- **Still open in #205:** armour of human enemies by grade, the outfit of NPC thieves (alone or with visible armour, an owner question there), the list of suitable enemy families, the caster and healer roles (both can now carry the caster weapon), and a peculiarity for the spearman.
+- **Still open in #205:** armour of human enemies by grade, the outfit of NPC thieves (alone or with visible armour, an owner question there), the list of suitable enemy families, the caster and healer roles (a caster can now carry the disc staff or the mirror, a healer the ring staff), and a peculiarity for the spearman.
 - What an enemy carries is look and value only and never drops automatically. Animals carry no weapons.
 
 ## Looks and approval
 
 - **Familiar but our own** (decision 73): silhouette and sense of size should feel familiar to players of the reference; parts, patterns and details are our own.
-- **Scope:** eighteen weapon designs (three towns; hengdao, shield, bow, spear, halberd, caster weapon) and nine armour designs (three towns, three armour kinds, each fitted to Adam and Eve). One shape language per town: angular rock, millet and lotus bud in Huayin; canal wave and silk band in Huazhou; symmetrical blossom and gilt silver in Chang'an. The armour sheets are still outstanding.
+- **One design per grade** (owner, 2026-12-23), as in the reference: blade or head, guard, grip, pommel, scabbard and pattern change with every grade, and each grade looks clearly more splendid than the one before. This replaces the earlier rule of one shape per town. The town still gives the theme: rock, millet and lotus bud in Huayin; canal wave and silk knot in Huazhou; grapevine and symmetrical blossom in gilt silver in Chang'an.
+- **Scope:** 64 weapon designs (eight grades; hengdao, shield, bow, spear, halberd, disc staff, mirror, ring staff). The hengdao comes first, the other seven follow after its approval. Armour was planned with nine designs (three towns, three armour kinds, each fitted to Adam and Eve); whether it also gets one per grade is open (A1).
+- **The eight hengdao** stay straight, narrow and single-edged:
+
+| Grade | Theme | Blade | Guard | Grip | Pommel | Scabbard |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 1 | Road blade | Hammer marks, slanted tip, 62 cm | Iron collar only | Hemp cord | Iron ring | Raw wood, hemp bindings |
+| 2 | Granary watch | One fuller, rounded tip, 64 cm | Small bronze oval | Indigo yarn | Ring with a millet ear | Wood, lower half in stitched leather |
+| 3 | Rock ridge | Wider towards the front, chisel tip, 66 cm | Angular, bent forward | Green leather lozenges | Hexagonal ring | Green lacquer, slanting ribs |
+| 4 | Stone lotus | Slender, gilded petals, 68 cm | Four silvered petals clasp the blade | Black leather, silver bands | Lotus bud | Green lacquer, gold clouds |
+| 5 | Canal wave | Wavy temper line and spine, 70 cm | S-shaped sweep | Silver ribbon | Oval ring with a wave | Blue lacquer, silk spiral |
+| 6 | Silk knot | Clipped tip, two fullers, 72 cm | Two open knots | Crossed gold ribbon | Large knot, two tassels | Brocade with lozenges |
+| 7 | Grapevine | Golden vine inlay, 74 cm | Gilt openwork | Violet leather, gold wire | Ring with a grape cluster | Black-violet lacquer, gilt vines |
+| 8 | Palace blossom | Gold line and blossoms, tip sharpened on both sides, 77 cm | Large petals with pearls | White ray skin | Eight-petalled blossom, crystal | Crimson lacquer, gold blossoms, glass |
+
 - **Order:** measured drawing, painted sheet, the owner's approval, then the first model. No 3D model starts before the owner has approved a drawn or painted design. The first complete set is measured in hours before the rest is estimated.
 - **Each set** gets a name of its own and a provenance record that names its Tang-era models. A comparison with Silkroad Online belongs to every approval and must show no part or pattern taken over.
 - **Reserved light:** glowing jade belongs to the unleashing and cinnabar to danger, so no weapon, armour or upgrade glows in either colour by itself. Both stay allowed as material: jade as stone, inlay or pommel, red as lacquer, cord or tassel, without any light of its own. This is a proposal of the combat signal design.
@@ -369,11 +409,11 @@ Base values stay in the game data. One row per item instance:
 | `Origin`, `GrantKey` | Drop, merchant, quest, craft or admin; the key makes the grant idempotent |
 | `CreatedAt`, `Version` | UTC; a counter against two changes at once |
 
-Worn equipment and appearance are two separate views on these rows (#29): `Location` worn with the slots `Weapon`, `OffHand`, `Head`, `Shoulders`, `Chest`, `Hands`, `Legs`, `Feet`, `Earring`, `Necklace`, `Ring1`, `Ring2` and `JobClothing`, and `Location` skin with the slots that can show one. An empty slot has no row, and one slot never holds two items. A skin is an item of its own kind without quality, plus, durability or values. Body, face, hair and colours stay in the separate appearance record of #29. Not stored: attack, protection, set state and "broken", which follow from the fields above. The server refuses a level that is too high, a wrong slot, a foreign owner, an item in two places, a shield beside a two-handed weapon and a cloth piece beside another armour kind (E2a). Changing to a two-handed weapon moves the shield to the bag in the same transaction. The account of the block roll is part of the running fight and is not stored.
+Worn equipment and appearance are two separate views on these rows (#29): `Location` worn with the slots `Weapon`, `OffHand`, `Head`, `Shoulders`, `Chest`, `Hands`, `Legs`, `Feet`, `Earring`, `Necklace`, `Ring1`, `Ring2` and `JobClothing`, and `Location` skin with the slots that can show one. An empty slot has no row, and one slot never holds two items. A skin is an item of its own kind without quality, plus, durability or values. Body, face, hair and colours stay in the separate appearance record of #29. Not stored: attack, protection, set state and "broken", which follow from the fields above. The server refuses a level that is too high, a wrong slot, a foreign owner, an item in two places, a shield beside a two-handed weapon and a cloth piece beside another armour kind. Changing to a two-handed weapon moves the shield to the bag in the same transaction. The account of the block roll is part of the running fight and is not stored.
 
 ## Decided by the owner
 
-Answers in chat on 2026-12-22. The owner's principle: when in doubt, the reference applies, and nobody is tied to one finished build.
+Answers in chat on 2026-12-22 and 2026-12-23. The owner's principle: when in doubt, the reference applies, and nobody is tied to one finished build.
 
 | No. | Question | Decision |
 | --- | --- | --- |
@@ -381,19 +421,20 @@ Answers in chat on 2026-12-22. The owner's principle: when in doubt, the referen
 | Z0 | A weapon for casters? | Yes, with high spell attack, hardly any physical attack and no line of its own |
 | S0 | Shield? | Now and not later: it blocks passively, also for casters with a hengdao |
 | E2 | Mixing armour kinds? | As in the reference: mixing gives nothing extra, a pure set gives a bonus |
+| E2a | May cloth be mixed with the other kinds? | No, cloth only by itself; medium and heavy can be mixed. In the reference garments cannot be worn with any other armour, according to a [player guide](http://www.silkroadforums.com/viewtopic.php?t=1228) of 2006 |
 | E4 | From which level are better qualities worn? | From the first level of their grade |
 | E7 | Weapon change in combat? | Yes, without a lock; a small gain with two lines is accepted |
 | E8 | How rare are good finds? | Very rare: three steps above the smith's goods, together about 1 in 1,000 finds |
 | E9 | Level in job PvP? | The formulas count in full, the 5% target is dropped |
+| Z1 | Which caster weapon? | All three, each with its own role: disc staff for damage, mirror for speed, ring staff for healing |
+| S1 | Which shield form? | Every grade its own form, mostly curved and angular, rarely round. The variety follows the reference, outlines and order are our own |
+| D1 | How do the grades differ? | Every grade gets its own design, as in the reference; the hengdao comes first |
 
 Taken over from the principle without a separate question: E3 cloth protects best from spells, E5 a full set is only visual, E6 a broken weapon leaves weak strikes with the bare hand.
 
 ## Open questions for the owner
 
-The text above follows choice A until the owner answers.
-
 | No. | Question | Choices (recommendation first) | In Silkroad Online |
 | --- | --- | --- | --- |
-| E2a | May cloth be mixed with the other kinds? | A: no, as in the reference. B: yes, like medium and heavy | Garments cannot be worn with any other armour, protector and armour can be mixed, according to a [player guide](http://www.silkroadforums.com/viewtopic.php?t=1228) of 2006 |
-| Z1 | Which form has the caster weapon? | A: a staff with three painted discs, a free variation on a Tang insignia staff. B: a ringed staff, whose model is a sacred object of Buddhist monks. C: a bronze mirror | A staff held with both hands, for its European side only |
-| S1 | Which shield form? | A: round, 61 cm. B: tall and narrow with a gable, 120 x 28 cm. C: both with the same values | Shields of several outlines within a grade |
+| A1 | Does armour also get one design per grade? | A: yes, like the weapons, 24 designs. B: no, one per town, nine designs | Not checked for armour |
+| D2 | Are the eight hengdao designs approved? | Decided on the painted pictures, one by one | |
