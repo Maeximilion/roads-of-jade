@@ -12,7 +12,7 @@ Build the editor once as in [target combat](target-combat.md#reproduce-the-check
 
 Add `-RojArenaWalkToCast` to compare the open question of #27: an ability out of range then walks up to the target and acts, as the basic attack does; without it the server refuses it with "Too far away". With auto attack off both refuse.
 
-Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD and the auto attack option are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
+Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD, the auto attack option and the effect levels are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
 
 ## Local stand-ins (optional)
 
@@ -56,7 +56,7 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 | Grip of the own bar | Drag the bar; the arrow folds it |
 | Title of a window | Drag the window; it stays inside the screen and clear of the main bar |
 
-The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when the slider is released), arrangement A or B, and the own bar's options: orientation, lines, transparent, lock slots, lock bar and its size (80, 100, 120%), and auto attack on or off. Lock slots covers both bars and the ability window.
+The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when the slider is released), arrangement A or B, and the own bar's options: orientation, lines, transparent, lock slots, lock bar and its size (80, 100, 120%), auto attack on or off, and the [effect level](combat-signals.md#effect-levels) for the player, the group and others (a click goes to the next). Lock slots covers both bars and the ability window.
 
 ## What the arena does for you
 
@@ -79,7 +79,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | --- | ---: | --- |
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
-| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, who gets the mouse wheel, the round button in both arrangements, and that only a Unique's skill is announced |
+| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, and that only a Unique's skill is announced |
 | `RoadsOfJade.CombatArena` | 4 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
@@ -93,7 +93,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 
 ## Open
 
-- Real icons, frames, typeface, animation, effects, sound and the effect levels (own, group, others).
+- Real icons, frames, typeface, animation, effects and sound.
 - The readability tests with people of the acceptance criteria: 1080p low, 1440p with the larger HUD, without colour, with reduced volume.
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.

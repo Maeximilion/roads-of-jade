@@ -60,9 +60,27 @@ This is our reading of decisions 62 and 64. It differs from the original where t
 
 The server refuses the command without a full bar, while seated or changing posture, during a cast, during the channel or the unleashing, and from a defeated or absent character. The orb roll is seeded by kill and player, and a kill is decided once, so a repeated report adds nothing. `GetMoveSpeedPercent` gives the movement check the speed on foot; mounts and caravans keep their own speed.
 
+## Effect levels
+
+A client draws the effects of the player, of the group and of all others at one of four levels each. The rule is `ShowEffectLayer` in `EffectLevels.h`; it runs without a world and changes only what is drawn. Every effect is built from layers of four classes:
+
+| Class | Meaning | Signals only | Reduced | Standard | Ultra |
+| --- | --- | --- | --- | --- | --- |
+| `Signal` | Danger, direction, start, area, hit | full | full | full | full |
+| `Body` | The effect itself | hidden | small and short | full | full |
+| `Decor` | Sparks, dust, afterglow | hidden | hidden | full | full |
+| `Extra` | Extra fullness for Ultra | hidden | hidden | hidden | full |
+
+- **`Signal` is never suppressed,** at no level, distance or number.
+- **Distance and number take only decoration,** and only that of the group and others: `Decor` ends at 30 m or once 24 of their effects play, `Extra` at 15 m or 8. The player's own effects keep theirs. These four numbers are start values for the measurements of #27, not decided.
+- Enemies, and a group member who has become hostile, count as others.
+- An effect asks once per layer when it starts: the result is hidden, small (smaller and shorter than authored) or full.
+
+The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard until the owner has compared the levels; their number and names are open too. Today the only decoration is the short flash over the screen at the start of the unleashing: it plays from Standard on.
+
 ## Not yet
 
-- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight and the attack signs: transformation, shockwave, enemy wind-up animation, sound and effects, and the effect levels for the player's own, the group's and other characters.
+- The client half beyond the placeholder [combat test arena](combat-arena.md), which binds Tab and shows the cord, the orb flight and the attack signs: transformation, shockwave, enemy wind-up animation, sound and effects. The [effect levels](#effect-levels) wait for them.
 - The readability tests with people: low preset, reduced volume, competing effects, raid sample.
 - Support credit for orbs on ordinary enemies: with groups ([#142](https://github.com/Maeximilion/roads-of-jade/issues/142)).
 - The unleashing against players: full effect (decision 48). These rules have no PvP yet.
@@ -94,5 +112,7 @@ if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
 ```
 
 `WindUp` checks the family data, the announced strike and its log, a Champion with a guard raised during its skill and each way a strike ends without a hit. `SkillDraw` covers a chance of 0 and 1000 per mille, the measured share and skills in a row over 100 seeded fights, the cadence between strikes, the same draw for the same seed, and the same draw while a client floods the server with commands. `Orbs` measures the chance over 2,000 kills at four level gaps and covers the Giant's factor, the participation limits, a defeated or absent fighter and a repeated kill report. `Unleash` covers the refused commands, the channel under hits and movement, double damage and speed with their end, and death or leaving at each stage.
+
+The effect levels have one test, `RoadsOfJade.EffectLevels.Layers`: the table for every source, both limits at and beyond their edge, and that signals and the player's own decoration stay in any crowd.
 
 The basic attack has its own five tests; run the same command with the filter `RoadsOfJade.AutoAttack` and expect `Cadence`, `Ends`, `Follows`, `HandOver` and `RejectedCommands`. `Cadence` covers the interval, restarts in quick succession, waiting for a hidden target, the unleashing and its channel. `Ends` covers each end with its reason and that no swing follows. `Follows` covers the pace, also under repeated commands and unleashed, the strike on arrival, a start from afar and each end of the walk. `HandOver` covers abilities with and without the flag, an interrupted cast, a killing blow and the option switched off. `RejectedCommands` covers every refused start and a flood of repeated starts.

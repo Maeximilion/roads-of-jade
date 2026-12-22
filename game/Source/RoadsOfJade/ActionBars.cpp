@@ -10,6 +10,9 @@ namespace RoadsOfJade
 namespace
 {
 constexpr int32 SaveVersion = 1;
+// In the order of EEffectSource.
+const TCHAR* const EffectFields[] = { TEXT("effectsOwn"), TEXT("effectsGroup"), TEXT("effectsOthers") };
+static_assert(UE_ARRAY_COUNT(EffectFields) == static_cast<int32>(EEffectSource::Count));
 
 TArray<TSharedPtr<FJsonValue>> SlotsToJson(const FName* Slots, const int32 Count)
 {
@@ -227,6 +230,10 @@ FString FActionBars::Save() const
     Json->SetNumberField(TEXT("hud"), HudPercent);
     Json->SetStringField(TEXT("arrangement"), Arrangement == EHudArrangement::Classic ? TEXT("A") : TEXT("B"));
     Json->SetBoolField(TEXT("autoAttack"), bAutoAttack);
+    for (int32 Source = 0; Source < UE_ARRAY_COUNT(EffectFields); ++Source)
+    {
+        Json->SetNumberField(EffectFields[Source], static_cast<int32>(Effects.Levels[Source]));
+    }
     FString Text;
     FJsonSerializer::Serialize(Json, TJsonWriterFactory<>::Create(&Text));
     return Text;
@@ -290,6 +297,17 @@ FActionBars FActionBars::Load(const FString& Text, const TSet<FName>& Known, boo
     Bars.Arrangement = Letter == TEXT("B") ? EHudArrangement::Centre : EHudArrangement::Classic;
     bClean &= Letter == TEXT("A") || Letter == TEXT("B");
     bClean &= ReadBool(Json, TEXT("autoAttack"), Bars.bAutoAttack);
+    for (int32 Source = 0; Source < UE_ARRAY_COUNT(EffectFields); ++Source)
+    {
+        double Level = 0.0;
+        const bool bKnown = ReadNumber(Json, EffectFields[Source], Level) && Level >= 0.0 && Level < static_cast<int32>(EEffectLevel::Count)
+            && Level == FMath::FloorToDouble(Level);
+        if (bKnown)
+        {
+            Bars.Effects.Levels[Source] = static_cast<EEffectLevel>(static_cast<int32>(Level));
+        }
+        bClean &= bKnown;
+    }
     bOutDamaged = !bClean;
     return Bars;
 }
