@@ -216,12 +216,6 @@ USoundConcurrency* ACombatEffects::GetVoices(const FCombatSoundRoute& Route, con
         : Set && &Route == &Set->Decor ? Voices[3].Get() : Voices[2].Get();
 }
 
-int32 ACombatEffects::CountPlaying() const
-{
-    TInlineComponentArray<UAudioComponent*> Sounds(this);
-    return Sounds.FilterByPredicate([](const UAudioComponent* Sound) { return Sound->IsPlaying(); }).Num();
-}
-
 void ACombatEffects::Tick(const float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);

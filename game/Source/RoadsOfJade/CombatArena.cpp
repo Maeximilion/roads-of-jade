@@ -652,8 +652,8 @@ void ACombatArenaController::WriteLevel()
     float Rate = 0.0f;
     const Audio::FAlignedFloatBuffer& Samples = Device->StopRecording(nullptr, Channels, Rate);
     const FSoundLevel Level = MeasureLevel(Samples, FMath::RoundToInt32(Channels), Rate);
-    const FString Text = FString::Printf(TEXT("peak %.1f dB, loudest 400 ms %.1f dB, %d samples at full scale or above, %.1f s, at most %d sounds at once\n"),
-        Level.PeakDb, Level.LoudestDb, Level.Overloaded, Rate > 0.0f && Channels > 0.0f ? Samples.Num() / (Rate * Channels) : 0.0f, MostSounds);
+    const FString Text = FString::Printf(TEXT("peak %.1f dB, loudest 400 ms %.1f dB, %d samples at full scale or above, %.1f s, at most %d voices at once\n"),
+        Level.PeakDb, Level.LoudestDb, Level.Overloaded, Rate > 0.0f && Channels > 0.0f ? Samples.Num() / (Rate * Channels) : 0.0f, MostVoices);
     const bool bWritten = FFileHelper::SaveStringToFile(Text, *LevelFile);
     UE_LOG(LogCombatArena, Display, TEXT("Sound: %s"), *Text);
     UE_CLOG(!bWritten, LogCombatArena, Error, TEXT("Cannot write %s"), *LevelFile);
@@ -917,7 +917,11 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     {
         Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
             PlayerCameraManager->GetCameraLocation(), GroundZ);
-        MostSounds = LevelFile.IsEmpty() ? 0 : FMath::Max(MostSounds, Effects->CountPlaying());
+    }
+    // Of the mixer, after the limits: a component still says that it plays when a limit has already refused it.
+    if (const FAudioDevice* Device = LevelFile.IsEmpty() ? nullptr : GetWorld()->GetAudioDeviceRaw())
+    {
+        MostVoices = FMath::Max(MostVoices, Device->GetNumActiveSources());
     }
     Super::PlayerTick(DeltaTime);
     if (ACombatArenaPawn* Body = Cast<ACombatArenaPawn>(GetPawn()))

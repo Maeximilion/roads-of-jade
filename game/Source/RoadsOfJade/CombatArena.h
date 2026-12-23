@@ -261,7 +261,7 @@ private:
     FString ReadabilityHead;
     FString TrialRun;
     FString LevelFile;
-    int32 MostSounds = 0;
+    int32 MostVoices = 0;
     double TrialEndsAt = -1.0;
     // The graphics quality of this computer, put back after the trial.
     TOptional<Scalability::FQualityLevels> OwnQuality;
