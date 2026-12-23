@@ -205,7 +205,9 @@ private:
     void StartTrial();
     void RunTrial(double Now);
     // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
-    // -RojArenaHud=<size><A or B>, for example 150B, shows it with these settings without saving them.
+    // -RojArenaScene=<seconds> plays the same fight without pictures and windows, for filming and measuring.
+    // Both take -RojArenaHud=<size><A or B>, for example 150B, and -RojArenaEffectLevels=<own><group><others>, each 0 to 3,
+    // for example 300; neither is saved.
     void RunCheckStep();
     // Presses the left button on the opponent, through the HUD as the mouse would.
     void ClickOpponent(const RoadsOfJade::FCombatant& Foe);
@@ -217,6 +219,7 @@ private:
     TObjectPtr<ACombatEffects> Effects;
 
     FString CheckFolder;
+    float SceneSeconds = 0.0f;
     double NextCheckStep = 0.0;
     int32 CheckSteps = 0;
     int32 CheckShots = 0;
