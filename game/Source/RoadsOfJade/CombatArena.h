@@ -14,6 +14,8 @@
 #include "CombatArena.generated.h"
 
 class AArenaFigures;
+class AArenaPortrait;
+class UTextureRenderTarget2D;
 class ACombatEffects;
 class SCombatHud;
 class UArenaStandIns;
@@ -171,6 +173,8 @@ public:
     // Tells the server the option of the HUD settings.
     void StateAutoAttack();
     void SaveBars() const;
+    // The face of the own figure, null while it has none or the picture is not taken yet.
+    UTextureRenderTarget2D* GetPortrait() const;
     // The attack and the abilities on page F1, potions and guards on the own bar, as in the approved draft; all other
     // slots are empty.
     void FirstLayout();
@@ -224,6 +228,9 @@ private:
     // Sounds and effects of this computer, with -RojArenaEffects=<object path>.
     UPROPERTY()
     TObjectPtr<ACombatEffects> Effects;
+
+    UPROPERTY()
+    TObjectPtr<AArenaPortrait> Portrait;
 
     FString CheckFolder;
     float SceneSeconds = 0.0f;

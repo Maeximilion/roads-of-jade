@@ -18,7 +18,7 @@ Arrangement A, "classic", is the default (decision 58).
 
 | Part | Place | Content |
 | --- | --- | --- |
-| Own frame | Top left, about 350 wide | Round portrait with the level; the cord of five beads in an arc along its left edge; name; health and focus as two thin bars with "current / maximum"; below them the hint for Tab at a full cord |
+| Own frame | Top left, about 350 wide | Round portrait with the level: the face of the own figure with everything it wears, a disguise included, as a still picture that changes with the clothes; the cord of five beads in an arc along its left edge; name; health and focus as two thin bars with "current / maximum"; below them the hint for Tab at a full cord |
 | Target | Top centre | Name above a thin wide health bar, tier and level beside it, a mark for special enemies; below it a Unique's announced skill with its name and the time left |
 | Minimap | Top right | Round, region name above, coordinates below ([#141](https://github.com/Maeximilion/roads-of-jade/issues/141) has its own draft) |
 | Main bar | Bottom centre, flush with the edge | Experience as ten segments with its percent; level and skill points; ten slots of about 50, keys 1 to 0; the page F1 to F4 with arrows; buttons for character (C), inventory (I), abilities (K), the shop and the menu |
@@ -108,7 +108,7 @@ The draft also shows the inventory, the equipment and a merchant, so that the HU
 
 ## Open
 
-- The painted concept image, and after it the final portrait, figure, icons, frames, typeface, flames and all sounds.
+- The painted concept image, and after it the final frame of the portrait, figure, icons, frames, typeface, flames and all sounds.
 - Whether windows may cover the chat, the group frames and the line for refused actions.
 - A separate size for the windows, and moving single HUD parts.
 - Rebinding keys, the focus rules for chat and menus, and controller support.

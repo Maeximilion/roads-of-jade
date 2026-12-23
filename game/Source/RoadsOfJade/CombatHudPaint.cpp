@@ -3,6 +3,7 @@
 #include "CombatArena.h"
 #include "CombatHudPainter.h"
 #include "CombatHudText.h"
+#include "Engine/TextureRenderTarget2D.h"
 
 #define LOCTEXT_NAMESPACE "RoadsOfJadeHud"
 
@@ -182,6 +183,27 @@ void PaintFlame(FCombatHudPainter& Paint, const FVector2D Foot, const FVector2D 
         Paint.Disc(At, (1.5 - Age) * Paint.U, Rgb(0xc8ffe8, (1.0f - static_cast<float>(Age)) * Level));
     }
 }
+
+// A head and shoulders, for a figure without a model.
+void PaintNoFace(FCombatHudPainter& Paint, const FVector2D Portrait, const double R)
+{
+    const FLinearColor Hair = Rgb(0x0c0d0d);
+    Paint.Fan(Portrait - FVector2D(0.0, R * 0.4), Rgb(0x2c4239), FCombatHudPainter::Ellipse(Portrait, R, R), Rgb(0x070a09));
+    TArray<FVector2D> Shoulders;
+    TArray<FVector2D> HairLine;
+    for (int32 Step = 0; Step <= 12; ++Step)
+    {
+        const double Low = FMath::DegreesToRadians(25.0 + 130.0 * Step / 12);
+        Shoulders.Add(Portrait + FVector2D(FMath::Cos(Low), FMath::Sin(Low)) * R);
+        const double High = FMath::DegreesToRadians(180.0 + 180.0 * Step / 12);
+        HairLine.Add(Portrait + FVector2D(FMath::Cos(High) * 0.34, FMath::Sin(High) * 0.36 - 0.18) * R);
+    }
+    Shoulders.Append({ Portrait + FVector2D(-0.3, 0.3) * R, Portrait + FVector2D(0.3, 0.3) * R });
+    Paint.Fan(Portrait + FVector2D(0.0, 0.7) * R, Rgb(0x2f8f6f), Shoulders, Rgb(0x154536));
+    Paint.Fan(Portrait - FVector2D(0.0, 0.2) * R, Rgb(0xc9a27c), FCombatHudPainter::Ellipse(Portrait - FVector2D(0.0, 0.12) * R, 0.3 * R, 0.38 * R), Rgb(0x8f6a4b));
+    Paint.Fan(Portrait - FVector2D(0.0, 0.2) * R, Hair, HairLine, Hair);
+    Paint.Disc(Portrait - FVector2D(0.0, 0.6) * R, 0.12 * R, Hair);
+}
 }
 
 FVector2D SCombatHud::PortraitCentre() const
@@ -295,25 +317,19 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
     const FVector2D Portrait = PortraitCentre();
     Paint.Glow(Portrait + FVector2D(bCentre ? 40.0 : 100.0, 0.0) * U, (bCentre ? 170.0 : 240.0) * U, 105.0 * U, Rgb(0x030504, 0.6f));
 
-    // Portrait placeholder: a head and shoulders in a round frame.
     const double R = PortraitPx * U;
-    const FLinearColor Hair = Rgb(0x0c0d0d);
     Paint.Disc(Portrait, R + 3.5 * U, Ink.CopyWithNewOpacity(0.8f));
-    Paint.Fan(Portrait - FVector2D(0.0, R * 0.4), Rgb(0x2c4239), FCombatHudPainter::Ellipse(Portrait, R, R), Rgb(0x070a09));
-    TArray<FVector2D> Shoulders;
-    TArray<FVector2D> HairLine;
-    for (int32 Step = 0; Step <= 12; ++Step)
+    if (UTextureRenderTarget2D* Face = Controller->GetPortrait())
     {
-        const double Low = FMath::DegreesToRadians(25.0 + 130.0 * Step / 12);
-        Shoulders.Add(Portrait + FVector2D(FMath::Cos(Low), FMath::Sin(Low)) * R);
-        const double High = FMath::DegreesToRadians(180.0 + 180.0 * Step / 12);
-        HairLine.Add(Portrait + FVector2D(FMath::Cos(High) * 0.34, FMath::Sin(High) * 0.36 - 0.18) * R);
+        FSlateBrush Brush;
+        Brush.SetResourceObject(Face);
+        Brush.ImageSize = FVector2D(Face->SizeX, Face->SizeY);
+        Paint.Picture(Portrait, R, Brush);
     }
-    Shoulders.Append({ Portrait + FVector2D(-0.3, 0.3) * R, Portrait + FVector2D(0.3, 0.3) * R });
-    Paint.Fan(Portrait + FVector2D(0.0, 0.7) * R, Rgb(0x2f8f6f), Shoulders, Rgb(0x154536));
-    Paint.Fan(Portrait - FVector2D(0.0, 0.2) * R, Rgb(0xc9a27c), FCombatHudPainter::Ellipse(Portrait - FVector2D(0.0, 0.12) * R, 0.3 * R, 0.38 * R), Rgb(0x8f6a4b));
-    Paint.Fan(Portrait - FVector2D(0.0, 0.2) * R, Hair, HairLine, Hair);
-    Paint.Disc(Portrait - FVector2D(0.0, 0.6) * R, 0.12 * R, Hair);
+    else
+    {
+        PaintNoFace(Paint, Portrait, R);
+    }
 
     // The ring lights up over three seconds while the unleashing lasts.
     const float Lit = Self->UnleashState == EUnleashState::Active

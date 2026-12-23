@@ -12,6 +12,8 @@ All binary-derived figures are for vSRO 1.188. No official documentation exists;
 | AEG | AegisCore-SRO emulator, commit `076c63663a100e19053b86a72f1ea9c8a3b55bfe` ([repository](https://github.com/kahme247/AegisCore-SRO)) |
 | CDX | [srocodex.com](https://srocodex.com) mechanics pages (no version stated; may share research with OSR) |
 | FOR | silkroadforums.com threads from 2006 to 2012 (player measurements) |
+| OPR | openroad client for client version 1.188, commit `62a7e5ed0d64d191f9ef8c14d48e92dde0cd5639` ([repository](https://github.com/ferdoran/openroad)); used only for the colours of the minimap signs |
+| OVS | OpenVSRO, a C++ reconstruction of the original modules, commit `e404152d5f92dd56a484e9e60d871ac6d084afd6` ([repository](https://github.com/OpenVSRO/OpenVSRO)); its code cites addresses in the original client |
 | OSW | OpenSRO browser client and server for client version 1.150, commit `77bf2e0e1da31727d0b71d18d788280baa67d746` ([repository](https://github.com/opensro-dev/opensro)); its code cites addresses in the original client. A different project from OSR |
 
 Confidence: **C** two independent sources agree, **S** one source, **X** sources conflict. A second agent re-opened every cited source; corrections are applied below.
@@ -101,13 +103,18 @@ Added on 2026-12-15 for the HUD of MMO-G03-06; read once.
 
 ## Interface
 
-Added on 2026-12-19 for the HUD template of MMO-G03-06; read once, in OSR at its later commit `c405cd89b5696bb19527510cab1ebfb405f3f877` and in OSW. Sizes belong to the original 1024x768 screen. This is structure and behaviour only; no image, name or text of the game was opened or taken.
+Added on 2026-12-19 for the HUD template of MMO-G03-06; read once, in OSR at its later commit `c405cd89b5696bb19527510cab1ebfb405f3f877` and in OSW. Sizes belong to the original 1024x768 screen. This is structure and behaviour only; no image, name or text of the game was opened or taken. Portrait and minimap were read again on 2026-12-23 in OSR at `d4615860526fb78884ca6351b09141c08b74faeb`, OSW at `7e7748d7737f833875ea9aa0c70f2faf919751bb` and OVS.
 
 - **Own frame** (OSR, OSW; C). Top left, 212x70: a round portrait, name and level, health and mana as two bars of 124x12 with "current / maximum". The five berserk orbs stand in an arc at the portrait and light from the bottom up.
+- **Portrait** (OSR, OSW, OVS; S, as they may share research). Neither a fixed image nor live: a picture of the own dressed 3D figure, 128x128, shown at 48x48 in a round mask on black. It is taken again only after a change of equipment or cosmetic clothes, in a still pose, close to the head and turned a little to the side, in the light of the zone. A helmet, a hat and a job suit therefore appear as worn; whether the thief's suit covers the face was not found. The own frame keeps the character's name while a suit is worn. The target has no portrait; the slots of the group have one.
 - **Moving bars** (OSW; S). A bar moves a tenth of the remaining distance per step, so it starts fast and ends slowly. Until it arrives, the difference shows as a translucent part (alpha 96 of 255). Below 30% an animated warning plays at the bar.
 - **Berserk display** (OSR, OSW; C). At five orbs a round button appears, and a click on it starts the berserk like the key does. On the start each orb gets its own flame of twelve frames, faded in over 1 s, and the portrait and a glow fade in over 3 s. Every fifth of the duration the top-most orb and its flame fade out over 1 s. A white flash covers the screen for 0.2 s in and 0.5 s out (OSW). Flames show only while it lasts, not when the bar is merely full.
 - **Target** (OSR; S). Top centre, 7 from the top, 236 wide, with a taller piece for special monsters.
-- **Minimap** (OSR; S). Top right, a round opening in a frame of 140x184 with the region name and the coordinates.
+- **Minimap** (OSR, OSW, OVS; S, as they may share research). Top right, a round opening of 105 in a frame of 140x184 with the region name above, the coordinates, two buttons for the zoom and one for the world map. North is always up. The own sign is an arrow of 16 in the middle that turns with the figure and lies above all others.
+  - **Signs** of 8x8, one per kind: monster red, NPC blue, other player yellow-green, one for every pet, mount and transport; a Unique has its own in purple (colours: OPR). There is no sign for trader, hunter, thief, guild, enemy player, gate or dropped item, no name on hover and no flashing. These signs vanish near the edge.
+  - **Kept at the edge:** members of the group and the NPCs of the tracked quest turn into an arrow on a ring near the edge that points to them, at any distance in the same area.
+  - **Hidden** players have no sign unless the viewer may see them (OVS, OSW).
+  - **Range:** about 63 m from the middle to the edge, 39 m to 158 m in eleven steps of zoom. The server reports monsters only within 32 to 64 m, so a wider view shows more ground, not more of them (OSR; S).
 - **Bottom bar** (OSR, OSW; C). Centred and flush with the bottom, 800x68: experience as ten parts, one per tenth of a level, with its percent; level and skill points; the ten quick slots with the page; buttons for character, inventory, skills and the shop, and a menu that lists the other windows.
 - **Inventory** (OSR, OSW; C). One window with two panes: the bag with pages of 32 slots, four wide, on up to three page tabs, and the equipment around the character figure with a switch to the cosmetic slots. A slot beyond the bag's size is shown as locked. The colour of the coin amount changes with its size.
 - **Merchant** (OSR, OSW; C). Choosing the store in the talk window closes it and opens the store with the inventory beside it. Tabs on top, 30 goods a page, a field for the amount when buying, selling by dragging from the bag, a row of five slots for buying back, and repair buttons at a smith. A worn item cannot be sold (OSW).
