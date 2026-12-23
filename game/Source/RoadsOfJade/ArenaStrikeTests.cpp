@@ -221,6 +221,63 @@ bool FArenaNextSwingTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaStanceTest, "RoadsOfJade.CombatArena.Stance", TestFlags)
+
+bool FArenaStanceTest::RunTest(const FString& Parameters)
+{
+    // Who is in a fight.
+    FCharacterProfile Character = FCharacterProfile::Create(TEXT("China")).GetValue();
+    TestTrue(TEXT("The weapon is equipped"), Character.TryEquipWeapon(TEXT("Hengdao")));
+    FCombatEncounter Fight(GetBaseCombatRules());
+    const int32 Player = Fight.AddPlayer(Character, FIntPoint::ZeroValue);
+    const int32 Quiet = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 200, 0 }, 100000 });
+    const int32 Angry = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 200 }, 100000, 1, 250, 1000 });
+    TestFalse(TEXT("Not beside an opponent who does nothing"), IsFighting(Fight, Player, Quiet));
+    TestFalse(TEXT("Nobody fights somebody unknown"), IsFighting(Fight, Player, 999) || IsFighting(Fight, 999, Quiet));
+    Fight.SetAutoAttack(Player, true, 0);
+    Fight.SelectTarget(Player, Quiet, 0);
+    Fight.StartAttack(Player, 0);
+    TestTrue(TEXT("The player attacks"), IsFighting(Fight, Player, Quiet));
+    TestFalse(TEXT("only this one"), IsFighting(Fight, Player, Angry));
+    Fight.SelectTarget(Player, Angry, 1);
+    Fight.StartAttack(Player, 1);
+    // The swing at the other one has to pass first.
+    constexpr int64 Struck = 1600;
+    Fight.AdvanceTo(Struck);
+    Fight.CancelCast(Player, Struck);
+    TestTrue(TEXT("The opponent goes on after the player has stopped"), Fight.Find(Player)->AttackTargetId == 0 && IsFighting(Fight, Player, Angry));
+    TestFalse(TEXT("the quiet one does not"), IsFighting(Fight, Player, Quiet));
+    Fight.SetHidden(Angry, true, Struck);
+    TestFalse(TEXT("Out of sight"), IsFighting(Fight, Player, Angry));
+
+    // How long the stance is held.
+    FArenaStance Stance;
+    const auto Go = [&Stance](const bool bFighting, const float Seconds)
+    {
+        for (int32 Step = 0; Step < FMath::RoundToInt32(Seconds / Frame); ++Step)
+        {
+            Stance.Advance(bFighting, Frame);
+        }
+        return Stance.GetWeight();
+    };
+    TestEqual(TEXT("At ease"), Go(false, 1.0f), 0.0f);
+    TestTrue(TEXT("It is taken without a jump"), Go(true, 0.1f) > 0.2f && Stance.GetWeight() < 0.5f);
+    TestEqual(TEXT("and held"), Go(true, 1.0f), 1.0f);
+    TestEqual(TEXT("through a pause"), Go(false, 2.9f), 1.0f);
+    TestEqual(TEXT("Then the blade goes down"), Go(false, 0.5f), 0.0f);
+    float Least = 1.0f;
+    float Most = 0.0f;
+    for (int32 Step = 0; Step < 400; ++Step)
+    {
+        Go(true, Frame);
+        Least = FMath::Min(Least, Stance.GetTime(0.0f));
+        Most = FMath::Max(Most, Stance.GetTime(0.0f));
+        TestTrue(TEXT("A loop stays inside its clip"), Stance.GetTime(2.0f) >= 0.0f && Stance.GetTime(2.0f) < 2.0f);
+    }
+    TestTrue(TEXT("Without a loop it sways a little, from the first moment of the strikes"), Least < 0.002f && Most > 0.07f && Most <= 0.0801f);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaFlinchTest, "RoadsOfJade.CombatArena.Flinch", TestFlags)
 
 bool FArenaFlinchTest::RunTest(const FString& Parameters)

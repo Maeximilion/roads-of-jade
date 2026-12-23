@@ -92,6 +92,7 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
         Moves->SetAnimationAsset(StandIns.PlayerMoves, true);
         Moves->SetPlaying(true);
         Moves->Strikes = StandIns.PlayerStrikes;
+        Moves->Stance = StandIns.PlayerStance;
         // The mode places the figure and its strike; the pose follows in the same frame.
         if (AGameModeBase* Mode = GetWorld()->GetAuthGameMode())
         {
@@ -115,6 +116,8 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
         BladeCm = static_cast<float>((Along * Weapon->GetComponentScale() / PlayerRoot->GetComponentScale()).Size());
     }
     Strikes = {};
+    Stance = {};
+    StanceLoopSeconds = StandIns.PlayerStance ? StandIns.PlayerStance->GetPlayLength() : 0.0f;
     StrikeTimes = StandIns.PlayerStrikes ? StandIns.Strikes : TArray<FArenaStrike>();
     Opponent->SetStaticMesh(StandIns.OpponentFigure ? nullptr : StandIns.OpponentMesh.Get());
     OpponentBones->SetSkinnedAssetAndUpdate(StandIns.OpponentFigure);
@@ -169,11 +172,14 @@ void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>&
         Face(*PlayerRoot, *LookAt - Ground, bJump ? 0.0f : DeltaSeconds);
     }
     Strikes.Advance(StrikeTimes, ComingBlow, DeltaSeconds);
+    Stance.Advance(bInFight, DeltaSeconds);
     LegWeight = FMath::FInterpConstantTo(LegWeight, Speed > WalkingCmPerSecond ? 0.0f : 1.0f, DeltaSeconds, LegRate);
     if (UArenaMoves* Moves = Cast<UArenaMoves>(Player->GetAnimInstance()))
     {
         Moves->Pose = Strikes.GetPose();
         Moves->Pose.LegWeight = LegWeight;
+        Moves->Pose.StanceTime = Stance.GetTime(StanceLoopSeconds);
+        Moves->Pose.StanceWeight = Stance.GetWeight();
         // A larger figure takes longer steps, so its feet need the pace of a slower walk to stay on the ground.
         Moves->SetBlendSpacePosition(FVector(Speed / Scale, 0.0, 0.0));
     }

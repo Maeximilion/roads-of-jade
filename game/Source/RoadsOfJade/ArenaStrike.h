@@ -42,9 +42,12 @@ struct FArenaStrike
     float SwingEnd = 0.0f;
 };
 
-// The clip over the running figure: the strike and, until it covers it, the one it takes over from.
+// The clips over the running figure: the fighting stance, over it the strike and, until it covers it, the one it takes
+// over from.
 struct FArenaStrikePose
 {
+    float StanceTime = 0.0f;
+    float StanceWeight = 0.0f;
     float Time = 0.0f;
     float Weight = 0.0f;
     float OldTime = 0.0f;
@@ -64,6 +67,25 @@ struct FComingBlow
 // The next blow with the weapon if the server will let it hit from here: the end of a cast, a queued ability or the next
 // swing of a running attack. A client knows all three in advance. Unset when nothing can be foreseen.
 TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, int32 PlayerId, int64 NowMs);
+
+// Whether the player and this opponent are at each other: one attacks or casts at the other, and both stand.
+bool IsFighting(const FCombatEncounter& Fight, int32 PlayerId, int32 OpponentId);
+
+// The stance between the strikes. It is held a little longer than the fight, so that a pause between two abilities does
+// not drop the blade.
+class FArenaStance
+{
+public:
+    void Advance(bool bFighting, float DeltaSeconds);
+    float GetWeight() const { return Weight; }
+    // Where in the clip: a loop of its own goes round; without one the first moment of the strikes sways a little.
+    float GetTime(float LoopSeconds) const;
+
+private:
+    float Left = 0.0f;
+    float Weight = 0.0f;
+    double Seconds = 0.0;
+};
 
 // The strike as the effects on the blade see it.
 struct FBladeStrike
@@ -132,6 +154,9 @@ class UArenaMoves : public UAnimSingleNodeInstance
 public:
     UPROPERTY()
     TObjectPtr<UAnimSequence> Strikes;
+
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Stance;
 
     FArenaStrikePose Pose;
 

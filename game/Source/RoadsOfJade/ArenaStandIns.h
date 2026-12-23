@@ -44,6 +44,11 @@ public:
     UPROPERTY(EditAnywhere, Category = "Player")
     TArray<FArenaStrike> Strikes;
 
+    // A loop for the time between the strikes of a fight, without root motion, optional. Without it the figure holds the
+    // first moment of PlayerStrikes.
+    UPROPERTY(EditAnywhere, Category = "Player")
+    TObjectPtr<UAnimSequence> PlayerStance;
+
     // Puts the model on the ground at the origin, facing +X.
     UPROPERTY(EditAnywhere, Category = "Player")
     FTransform PlayerPlacement;
@@ -89,7 +94,8 @@ public:
     void FollowPlayer(FVector Ground, const TOptional<FVector>& LookAt, float Scale, float DeltaSeconds);
     // The blows of the player and the hits on the opponent among the cues of one frame.
     void React(const TArray<RoadsOfJade::FCombatCue>& Cues, int32 PlayerId, int32 OpponentId);
-    // Call it before FollowPlayer.
+    // Both before FollowPlayer.
+    void Fight(bool bFighting) { bInFight = bFighting; }
     void ExpectBlow(const TOptional<RoadsOfJade::FComingBlow>& Blow) { ComingBlow = Blow; }
 
     // An unset Ground hides the opponent; it always faces LookAt.
@@ -135,6 +141,9 @@ private:
     TArray<FArenaStrike> StrikeTimes;
     TOptional<RoadsOfJade::FComingBlow> ComingBlow;
     float LegWeight = 1.0f;
+    RoadsOfJade::FArenaStance Stance;
+    float StanceLoopSeconds = 0.0f;
+    bool bInFight = false;
 
     // Soft light from all sides; the arena's single lamp leaves a model's shaded side black.
     UPROPERTY()
