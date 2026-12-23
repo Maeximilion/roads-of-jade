@@ -504,6 +504,76 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     World->DestroyWorld(false);
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectBladeTest, "RoadsOfJade.CombatEffects.Blade", TestFlags)
+
+bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ACombatEffects* Effects = World->SpawnActor<ACombatEffects>();
+    UCombatEffectSet* Set = NewObject<UCombatEffectSet>();
+    Set->Effects = { Entry(ECombatCue::WeaponGlow), Entry(ECombatCue::Hit), Entry(ECombatCue::Swing) };
+    Effects->SetUp(Set);
+    AActor* Actor = World->SpawnActor<AActor>();
+    USceneComponent* Figure = NewObject<USceneComponent>(Actor);
+    Actor->SetRootComponent(Figure);
+    Figure->RegisterComponent();
+    USceneComponent* Blade = NewObject<USceneComponent>(Actor);
+    Blade->SetupAttachment(Figure);
+    Blade->SetRelativeLocation(FVector(40.0, 0.0, 100.0));
+    Blade->RegisterComponent();
+    constexpr int32 Own = 1;
+    constexpr int32 Other = 2;
+
+    // The stage goes to the glow and to hits with the weapon, of the one who wears it.
+    const auto Stage = [Effects](const ECombatCue Kind, const int32 Source, const bool bWeapon)
+    {
+        FCombatCue Cue;
+        Cue.Cue = Kind;
+        Cue.SourceId = Source;
+        Cue.Weapon = bWeapon ? Hengdao : NAME_None;
+        const TArray<FCombatPart> Parts = Effects->Choose(Cue, true, {}, 0.0);
+        return Parts.IsEmpty() ? -1.0f : Parts[0].Stage;
+    };
+    Effects->SetWeapon(Own, Blade, 60.0f, {}, 4, Figure);
+    Effects->SetWeapon(Other, Blade, 60.0f, {}, 9, Figure);
+    TestEqual(TEXT("The blade"), Stage(ECombatCue::WeaponGlow, Own, false), 4.0f);
+    TestEqual(TEXT("A hit with it"), Stage(ECombatCue::Hit, Own, true), 4.0f);
+    TestEqual(TEXT("not one of a spell"), Stage(ECombatCue::Hit, Own, false), 0.0f);
+    TestEqual(TEXT("nor another moment"), Stage(ECombatCue::Swing, Own, true), 0.0f);
+    TestEqual(TEXT("nor somebody without a blade"), Stage(ECombatCue::Hit, 3, true), 0.0f);
+    TestEqual(TEXT("There is no stage above 4"), Stage(ECombatCue::Hit, Other, true), 4.0f);
+    Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
+    TestEqual(TEXT("Unknown stays 0"), Stage(ECombatCue::Hit, Own, true), 0.0f);
+
+    // How it moves, at 60 pictures a second.
+    constexpr float Frame = 1.0f / 60.0f;
+    const auto Play = [&](const int32 Frames, const TFunctionRef<void()> Step)
+    {
+        for (int32 Index = 0; Index < Frames; ++Index)
+        {
+            Step();
+            Effects->Tick(Frame);
+        }
+        return Effects->GetBladeMotion(Own);
+    };
+    TestEqual(TEXT("At rest"), Play(2, [] {}).Swing, 0.0f);
+    const FBladeMotion Runs = Play(10, [Figure] { Figure->AddWorldOffset(FVector(1000.0 / 60.0, 0.0, 0.0)); });
+    TestTrue(TEXT("Running is no swing, however fast"), Runs.Swing < 0.01f && Runs.Tempo.IsNearlyZero(1.0));
+    Play(1, [Figure] { Figure->SetWorldLocation(FVector(-5000.0, 0.0, 0.0)); });
+    TestTrue(TEXT("nor is a restart elsewhere"), Effects->GetBladeMotion(Own).Swing < 0.01f && Effects->GetBladeMotion(Own).Tempo.IsNearlyZero(1.0));
+    // Around its base with 20 rad/s: the point at 60% of 60 cm goes 720 cm/s.
+    const FBladeMotion Turns = Play(20, [Blade] { Blade->AddLocalRotation(FRotator(0.0, FMath::RadiansToDegrees(20.0 / 60.0), 0.0)); });
+    TestTrue(TEXT("A turn in the hand"), Turns.Tempo.Size() > 600.0 && Turns.Tempo.Size() < 720.0);
+    const FBladeMotion Thrusts = Play(20, [Blade] { Blade->AddRelativeLocation(FVector(0.0, 0.0, 1100.0 / 60.0)); });
+    TestEqual(TEXT("A full swing of the arm"), Thrusts.Swing, 1.0f, 0.01f);
+    TestTrue(TEXT("does not turn the blade against its base"), Thrusts.Tempo.IsNearlyZero(1.0));
+    TestEqual(TEXT("Nobody without a blade swings"), Effects->GetBladeMotion(3).Swing, 0.0f);
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
 }
 
 #endif

@@ -35,12 +35,14 @@ A lane starts at its beginning with +X along it, a circle at its centre. Everyth
 The blade belongs to the [local stand-in](combat-arena.md#local-stand-ins-optional) of the arena. The server knows neither elements nor upgrades of a weapon yet, so a switch names the reasons:
 
 ```powershell
-'-RojArenaWeapon=Fire+Plus7'
+'-RojArenaWeapon=Fire+Plus7' '-RojArenaWeaponStage=4'
 ```
+
+The second switch is optional: the stage of the weapon's element, 1 to 4. Every system of `WeaponGlow` and of a `Hit` with the weapon gets it as `User.Stufe`, so that the blade and its hits burn alike. It is 0 without the switch and for spells; a system then takes its own default.
 
 `User.Length` is the length of the blade at the figure's normal size and `User.Seconds` and `User.Width` are 0, because neither is known. The effect takes on the size of the figure, which grows while unleashed, and not the scale that fits the model into the hand.
 
-Two more values, both optional, follow the blade in every frame: `User.Tempo` is the speed of its middle against its base in cm/s as a world vector, `User.Schwung` runs from 0 at rest to 1 at 1100 cm/s. The effect moves after the pose of the figure, so the flames do not trail the blade.
+Two more values, both optional, follow the blade in every frame: `User.Tempo` is the speed of its middle against its base in cm/s as a world vector, `User.Schwung` runs from 0 at rest to 1 at 1100 cm/s, measured against the figure: who only runs does not swing. The effect moves after the pose of the figure, so the flames do not trail the blade.
 
 ## The set
 
@@ -74,4 +76,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
+| `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm |
 | `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |

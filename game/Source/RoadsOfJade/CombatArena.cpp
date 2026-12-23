@@ -543,6 +543,9 @@ void ACombatArenaController::BeginPlay()
         // -RojArenaWeapon=Fire+Plus7: why the blade glows. The server knows neither elements nor upgrades of a weapon yet.
         FString Reasons;
         FParse::Value(FCommandLine::Get(), TEXT("RojArenaWeapon="), Reasons);
+        // -RojArenaWeaponStage=<1 to 4>: the stage of its element, for all players.
+        int32 Stage = 0;
+        FParse::Value(FCommandLine::Get(), TEXT("RojArenaWeaponStage="), Stage);
         const ACombatArenaMode* Place = GetArena();
         const AArenaFigures* Figures = Place ? Place->GetFigures() : nullptr;
         USceneComponent* Blade = Figures ? Figures->GetBlade() : nullptr;
@@ -553,11 +556,11 @@ void ACombatArenaController::BeginPlay()
             Reasons.ParseIntoArray(Parts, TEXT("+"));
             TArray<FName> Names;
             Algo::Transform(Parts, Names, [](const FString& Part) { return FName(*Part); });
-            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names);
+            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names, Stage, Figures->GetPlayer());
             for (int32 Index = 0; Index < Place->GetOthers().Num(); ++Index)
             {
                 const AArenaFigures& Other = *Place->GetOtherFigures()[Index];
-                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names);
+                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names, Stage, Other.GetPlayer());
             }
         }
     }
