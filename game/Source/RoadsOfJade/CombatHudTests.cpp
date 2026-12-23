@@ -617,6 +617,42 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaKillTest, "RoadsOfJade.CombatArena.KillMeetsBlade", TestFlags)
+
+bool FArenaKillTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    ACombatArenaMode* Mode = Rig.World->GetAuthGameMode<ACombatArenaMode>();
+    Rig.Controller->Possess(Rig.World->SpawnActor<ACombatArenaPawn>());
+    UArenaStandIns* StandIns = NewObject<UArenaStandIns>();
+    StandIns->PlayerMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EditorMeshes/SkeletalMesh/DefaultSkeletalMesh.DefaultSkeletalMesh"));
+    StandIns->OpponentMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+    StandIns->WeaponMesh = StandIns->OpponentMesh;
+    StandIns->WeaponBone = StandIns->PlayerMesh->GetRefSkeleton().GetBoneName(0);
+    StandIns->PlayerStrikes = NewObject<UAnimSequence>();
+    FArenaStrike Strike;
+    Strike.Hit = 0.5f;
+    Strike.End = 0.7f;
+    StandIns->Strikes = { Strike };
+    Mode->ShowStandIns(*StandIns);
+    const FCombatEncounter& Fight = *Mode->GetEncounter();
+    const FCombatant& Self = *Fight.Find(Mode->GetPlayerId());
+    FCombatant& Foe = const_cast<FCombatant&>(*Fight.Find(Self.TargetId.Get(0)));
+    Foe.PositionCm = Self.PositionCm + FIntPoint(150, 0);
+    Foe.Health = 1;
+    Mode->Tick(0.016f);
+    TestTrue(TEXT("The opponent stands"), Mode->GetFigures()->GetOpponent()->IsVisible());
+    TestTrue(TEXT("One cut kills it"), Mode->UseContent(Cut) == ECombatResult::Accepted && Foe.IsDefeated());
+    Mode->Tick(0.016f);
+    TestTrue(TEXT("It stands while the blade is on its way"), Mode->GetFigures()->GetToHit() > 0.0f && Mode->GetFigures()->GetOpponent()->IsVisible());
+    for (int32 Frame = 0; Frame < 4; ++Frame)
+    {
+        Mode->Tick(0.016f);
+    }
+    TestFalse(TEXT("and is gone when it has landed"), Mode->GetFigures()->GetOpponent()->IsVisible());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudNumbersTest, "RoadsOfJade.CombatHud.NumbersOfOthers", TestFlags)
 
 bool FHudNumbersTest::RunTest(const FString& Parameters)
