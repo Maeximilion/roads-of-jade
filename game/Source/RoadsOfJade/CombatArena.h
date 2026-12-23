@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "ActionBars.h"
 #include "ArenaOthers.h"
+#include "CombatEffects.h"
 #include "CombatRules.h"
 #include "Containers/Queue.h"
 #include "GameFramework/GameModeBase.h"
@@ -108,6 +109,8 @@ private:
     void SpawnOpponent();
     void PlaceFigures(float DeltaSeconds);
     void PlaceOthers(float DeltaSeconds);
+    // Blows and flinches of the figures from the server's events.
+    void MoveFigures();
     AActor* SpawnPrimitive(UStaticMesh* Mesh, FVector Location, FVector Scale, FLinearColor Color);
 
     TUniquePtr<RoadsOfJade::FCombatEncounter> Encounter;
@@ -120,6 +123,7 @@ private:
     // -RojArenaOthers=<1 to 9>: stand-in players who fight and unleash beside the player.
     int32 OtherCount = 0;
     RoadsOfJade::FArenaOthers Others;
+    RoadsOfJade::FCombatCueReader Blows;
     double NextOpponentAt = -1.0;
     double RestartAt = -1.0;
 

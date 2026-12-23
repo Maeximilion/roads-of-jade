@@ -1,0 +1,247 @@
+#include "ArenaStrike.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "CombatRules.h"
+#include "Misc/AutomationTest.h"
+#include "ReferenceSkeleton.h"
+
+namespace RoadsOfJade::ArenaStrikeTests
+{
+constexpr EAutomationTestFlags TestFlags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+constexpr float Frame = 0.01f;
+
+TArray<FArenaStrike> ThreeStrikes()
+{
+    const auto Strike = [](const float Start, const float Hit, const float End, const float Hold)
+    {
+        FArenaStrike Made;
+        Made.Start = Start;
+        Made.Hit = Hit;
+        Made.End = End;
+        Made.HoldSeconds = Hold;
+        return Made;
+    };
+    return { Strike(0.0f, 0.5f, 0.7f, 0.04f), Strike(0.7f, 0.9f, 1.2f, 0.04f), Strike(1.2f, 1.7f, 2.9f, 0.1f) };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaStrikeTimeTest, "RoadsOfJade.CombatArena.StrikeMeetsHit", TestFlags)
+
+bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
+{
+    const TArray<FArenaStrike> Strikes = ThreeStrikes();
+    FArenaStrikes Player;
+    const FArenaStrikePose& Pose = Player.GetPose();
+    const auto Wait = [&](const float From, const float To, const bool bAbility = false)
+    {
+        for (float Left = From; Left > To; Left -= Frame)
+        {
+            Player.Advance(Strikes, FComingBlow{ Left, bAbility }, Frame);
+        }
+    };
+
+    // The first blow of an attack comes without a warning.
+    TestFalse(TEXT("The first strike is a small one"), Player.Land(Strikes, false));
+    TestTrue(TEXT("It starts just before the hit"), Pose.Time > 0.4f && Pose.Time < 0.5f);
+    for (int32 Step = 0; Step < 7; ++Step)
+    {
+        Player.Advance(Strikes, FComingBlow{ 1.5f }, Frame);
+    }
+    TestEqual(TEXT("The movement almost stands still at the hit"), Pose.Time, 0.5f, 0.005f);
+    TestEqual(TEXT("and covers the run"), Pose.Weight, 1.0f);
+    for (int32 Step = 0; Step < 60; ++Step)
+    {
+        Player.Advance(Strikes, FComingBlow{ 1.0f }, Frame);
+    }
+    TestEqual(TEXT("Then the strike fades out"), Pose.Weight, 0.0f);
+
+    // Every further one is known in advance and winds up.
+    Wait(0.6f, 0.21f);
+    TestEqual(TEXT("Nothing before the wind-up is due"), Pose.Weight, 0.0f);
+    Wait(0.2f, 0.005f);
+    TestEqual(TEXT("The second strike arrives with the hit"), Pose.Time, 0.9f, 0.011f);
+    TestFalse(TEXT("The second is small too"), Player.Land(Strikes, false));
+    TestEqual(TEXT("The hit changes nothing about its place"), Pose.Time, 0.9f, 0.011f);
+    Wait(1.5f, 0.005f);
+    TestTrue(TEXT("The third is the big one"), Player.Land(Strikes, false));
+    for (int32 Step = 0; Step < 10; ++Step)
+    {
+        Player.Advance(Strikes, FComingBlow{ 1.5f }, Frame);
+    }
+    TestTrue(TEXT("The big one stands longer"), Pose.Time >= 1.7f && Pose.Time < 1.72f);
+
+    // The target leaves during the wind-up of the first strike, which comes next.
+    Wait(1.4f, 0.3f);
+    TestTrue(TEXT("Winds up"), Pose.Time > 0.1f && Pose.Time < 0.5f);
+    const float Stopped = Pose.Time;
+    for (int32 Step = 0; Step < 30; ++Step)
+    {
+        Player.Advance(Strikes, {}, Frame);
+    }
+    TestTrue(TEXT("No blow without a target"), Pose.Weight == 0.0f && Pose.Time == Stopped);
+
+    // An ability strikes at once and leaves the order of the attack alone: the second strike was next and stays it.
+    Wait(0.45f, 0.005f);
+    Player.Land(Strikes, false);
+    Wait(1.5f, 0.1f);
+    TestTrue(TEXT("The second strike winds up"), Pose.Time > 0.75f && Pose.Time < 0.85f);
+    TestTrue(TEXT("An ability is the big strike"), Player.Land(Strikes, true) && Pose.Time > 1.6f);
+    TestTrue(TEXT("It takes over from the wind-up"), Pose.OldWeight > 0.0f && Pose.OldTime < 0.9f);
+    Wait(1.5f, 0.02f);
+    TestTrue(TEXT("The attack goes on with the second"), Pose.Time > 0.85f && Pose.Time < 0.9f);
+    TestTrue(TEXT("Even just before its hit an ability is the big one"), Player.Land(Strikes, true) && Pose.Time > 1.6f);
+
+    // The end of a cast and a queued ability are known in advance as well.
+    Wait(1.5f, 0.3f, true);
+    TestTrue(TEXT("The big strike winds up"), Pose.Time > 1.3f && Pose.Time < 1.5f);
+    Wait(0.3f, 0.005f, true);
+    TestTrue(TEXT("and lands with the hit"), Player.Land(Strikes, true) && FMath::IsNearlyEqual(Pose.Time, 1.7f, 0.011f));
+
+    // Two blows in one frame, and one just after a wind-up began: what still covers the figure stays below.
+    Wait(1.5f, 1.2f);
+    const float Before = Pose.Time;
+    Player.Land(Strikes, false);
+    TestTrue(TEXT("The ability still strikes"), Player.Land(Strikes, true) && Pose.Time > 1.6f);
+    TestTrue(TEXT("and takes over from what was seen"), Pose.OldWeight == 1.0f && Pose.OldTime == Before);
+
+    FArenaStrikes Bare;
+    TestTrue(TEXT("Without a clip an ability still throws the opponent back"), Bare.Land({}, true));
+    TestFalse(TEXT("and the attack does not"), Bare.Land({}, false));
+    Bare.Advance({}, FComingBlow{ 0.1f }, Frame);
+    TestEqual(TEXT("and nothing moves"), Bare.GetPose().Weight, 0.0f);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaNextSwingTest, "RoadsOfJade.CombatArena.NextSwing", TestFlags)
+
+bool FArenaNextSwingTest::RunTest(const FString& Parameters)
+{
+    const FBasicAttack& Attack = *GetBaseCombatRules().FindBasicAttack(TEXT("Hengdao"));
+    FCharacterProfile Character = FCharacterProfile::Create(TEXT("China")).GetValue();
+    TestTrue(TEXT("The weapon is equipped"), Character.TryEquipWeapon(Attack.Weapon));
+    Character.Progress.Level = 12;
+    TestTrue(TEXT("The abilities are learnt"), Character.TrySetChinaMasteries({ { Attack.Weapon, 1 } }, { { FName(TEXT("Fire")), 1 } }));
+    FCombatEncounter Fight(GetBaseCombatRules());
+    const int32 Player = Fight.AddPlayer(Character, FIntPoint::ZeroValue);
+    FNonPlayerSetup Setup;
+    Setup.PositionCm = FIntPoint(200, 0);
+    Setup.MaxHealth = 100000;
+    const int32 Target = Fight.AddNonPlayer(Setup);
+    const auto Coming = [&Fight, Player](const int64 AtMs) { return GetComingBlow(Fight, Player, AtMs).Get({ -1.0f }); };
+    TestFalse(TEXT("No attack, no swing"), GetComingBlow(Fight, Player, 0).IsSet());
+    TestFalse(TEXT("An unknown player has none"), GetComingBlow(Fight, 999, 0).IsSet());
+    Fight.SetAutoAttack(Player, true, 0);
+    Fight.SelectTarget(Player, Target, 0);
+    TestEqual(TEXT("The attack starts"), Fight.StartAttack(Player, 0), ECombatResult::Accepted);
+    TestEqual(TEXT("One interval to the next"), Coming(0).Seconds, Attack.IntervalMs / 1000.0f, 0.001f);
+
+    const int32 Health = Fight.Find(Target)->Health;
+    Fight.AdvanceTo(Attack.IntervalMs - 1);
+    TestEqual(TEXT("Not yet"), Fight.Find(Target)->Health, Health);
+    TestEqual(TEXT("Foreseen to the end"), Coming(Attack.IntervalMs - 1).Seconds, 0.001f, 0.0005f);
+    Fight.AdvanceTo(Attack.IntervalMs);
+    TestTrue(TEXT("The server hits when it was foreseen"), Fight.Find(Target)->Health < Health);
+
+    Fight.SetHidden(Target, true, Attack.IntervalMs);
+    TestFalse(TEXT("nor against a hidden target"), GetComingBlow(Fight, Player, Attack.IntervalMs).IsSet());
+    Fight.SetHidden(Target, false, Attack.IntervalMs);
+    TestTrue(TEXT("Seen again"), GetComingBlow(Fight, Player, Attack.IntervalMs).IsSet());
+    Fight.MoveCombatant(Target, FIntPoint(Attack.RangeCm + 1, 0), Attack.IntervalMs);
+    TestFalse(TEXT("Out of reach nothing is foreseen"), GetComingBlow(Fight, Player, Attack.IntervalMs).IsSet());
+    Fight.MoveCombatant(Target, FIntPoint(200, 0), Attack.IntervalMs);
+
+    // A cut during the shared cooldown of another waits and goes before the swing, at the same moment.
+    const FName Cut(TEXT("HengdaoCut"));
+    const FName Slash(TEXT("RisingSlash"));
+    int64 Now = Attack.IntervalMs + 1;
+    TestEqual(TEXT("A cut"), Fight.StartAbility(Player, Cut, Now), ECombatResult::Accepted);
+    TestFalse(TEXT("The attack goes on"), Coming(Now).bAbility);
+    const float ToSwing = Coming(Now).Seconds;
+    Fight.StartAbility(Player, Cut, Now + 100);
+    TestEqual(TEXT("The second waits"), Fight.Find(Player)->QueuedAbility, Cut);
+    TestTrue(TEXT("It is foreseen instead of the swing"), Coming(Now).bAbility && Coming(Now).Seconds <= ToSwing);
+    // The next one casts first: its blow is only foreseen from the start of the cast.
+    Now = Fight.Find(Player)->GlobalReadyMs;
+    Fight.AdvanceTo(Now);
+    Fight.StartAbility(Player, Slash, Now + 100);
+    TestEqual(TEXT("The slash waits"), Fight.Find(Player)->QueuedAbility, Slash);
+    TestFalse(TEXT("No blow at the start of a cast"), GetComingBlow(Fight, Player, Now + 100).IsSet());
+    Now = Fight.Find(Player)->GlobalReadyMs;
+    Fight.AdvanceTo(Now);
+    TestTrue(TEXT("The end of the cast is foreseen"), Fight.Find(Player)->bCasting && Coming(Now).bAbility);
+    TestEqual(TEXT("half a second ahead"), Coming(Now).Seconds, 0.5f, 0.001f);
+    const int32 Struck = Fight.Find(Target)->Health;
+    Fight.AdvanceTo(Now + 500);
+    TestTrue(TEXT("and hits then"), Fight.Find(Target)->Health < Struck);
+    // A spell is no blow with the weapon.
+    Now = FMath::Max(Now + 500, Fight.Find(Player)->GlobalReadyMs);
+    TestEqual(TEXT("A spell"), Fight.StartAbility(Player, TEXT("FireBolt"), Now), ECombatResult::Accepted);
+    TestTrue(TEXT("casts without a strike"), Fight.Find(Player)->bCasting && !GetComingBlow(Fight, Player, Now).IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaFlinchTest, "RoadsOfJade.CombatArena.Flinch", TestFlags)
+
+bool FArenaFlinchTest::RunTest(const FString& Parameters)
+{
+    FArenaFlinch Flinch;
+    TestTrue(TEXT("At rest"), FMath::IsNearlyZero(Flinch.GetBlow(), 0.001) && FMath::IsNearlyZero(Flinch.GetAfter(), 0.001));
+    const auto Highest = [&Flinch](const bool bHeavy)
+    {
+        Flinch.Hit(bHeavy);
+        double Most = 0.0;
+        for (int32 Step = 0; Step < 200; ++Step)
+        {
+            Flinch.Advance(Frame);
+            Most = FMath::Max(Most, Flinch.GetBlow());
+        }
+        return Most;
+    };
+    const double Light = Highest(false);
+    TestTrue(TEXT("A light hit moves it a little"), Light > 0.2 && Light < 0.4);
+    TestTrue(TEXT("A heavy one throws it back"), Highest(true) > 0.8);
+    TestEqual(TEXT("After two seconds it stands again"), Flinch.GetBlow(), 0.0, 0.01);
+
+    // A body on one leg: the paw stays where it is while the body gives way.
+    FReferenceSkeleton Skeleton;
+    {
+        FReferenceSkeletonModifier Bones(Skeleton, nullptr);
+        const auto Add = [&Bones](const TCHAR* Name, const int32 Parent, const FVector Offset)
+        {
+            Bones.Add(FMeshBoneInfo(Name, Name, Parent), FTransform(Offset));
+        };
+        Add(TEXT("root"), INDEX_NONE, FVector::ZeroVector);
+        Add(TEXT("pelvis"), 0, FVector(0.0, 0.0, 60.0));
+        Add(TEXT("thigh_l"), 1, FVector(0.0, 10.0, 0.0));
+        Add(TEXT("shin_l"), 2, FVector(10.0, 0.0, -28.0));
+        Add(TEXT("foot_l"), 3, FVector(-10.0, 0.0, -28.0));
+        Add(TEXT("toe_h_l"), 4, FVector(8.0, 0.0, -2.0));
+        Add(TEXT("claw_l"), 5, FVector(4.0, 0.0, -1.0));
+        Add(TEXT("horn"), 0, FVector(5.0, 0.0, 90.0));
+    }
+    const auto At = [&Skeleton](const TArray<FTransform>& Pose, const TCHAR* Name)
+    {
+        FTransform Place = FTransform::Identity;
+        for (int32 Bone = Skeleton.FindBoneIndex(Name); Bone != INDEX_NONE; Bone = Skeleton.GetParentIndex(Bone))
+        {
+            Place = Place * Pose[Bone];
+        }
+        return Place.GetLocation();
+    };
+    const TArray<FTransform> Rest = GetFlinchPose(Skeleton, FTransform::Identity, 0.0, 0.0, 0.0);
+    const TArray<FTransform> Hit = GetFlinchPose(Skeleton, FTransform::Identity, 0.0, 1.0, 0.0);
+    TestTrue(TEXT("At rest as built"), At(Rest, TEXT("toe_h_l")).Equals(FVector(8.0, 10.0, 2.0), 0.01));
+    TestTrue(TEXT("The body goes back and down"), At(Hit, TEXT("pelvis")).X < -5.0 && At(Hit, TEXT("pelvis")).Z < 55.0);
+    TestTrue(TEXT("The paw stays"), At(Hit, TEXT("foot_l")).Equals(At(Rest, TEXT("foot_l")), 0.1) && At(Hit, TEXT("toe_h_l")).Equals(At(Rest, TEXT("toe_h_l")), 0.1));
+    TestTrue(TEXT("and the claw with it"), At(Hit, TEXT("claw_l")).Equals(At(Rest, TEXT("claw_l")), 0.1));
+    TestTrue(TEXT("The leg keeps its length"), FMath::IsNearlyEqual((At(Hit, TEXT("shin_l")) - At(Hit, TEXT("thigh_l"))).Size(), FVector(10.0, 0.0, 28.0).Size(), 0.1));
+    TestTrue(TEXT("An unknown bone too"), At(Hit, TEXT("horn")).Equals(FVector(5.0, 0.0, 90.0), 0.01));
+    // A mesh in metres that looks to +Y, as many exports do: placed, it goes back by the same way.
+    const FTransform Placement(FRotator(0.0, -90.0, 0.0), FVector::ZeroVector, FVector(100.0));
+    const auto Pushed = [&](const double Blow) { return Placement.TransformPosition(At(GetFlinchPose(Skeleton, Placement, 0.0, Blow, 0.0), TEXT("pelvis"))); };
+    TestTrue(TEXT("Back as seen, however the mesh was built"), (Pushed(1.0) - Pushed(0.0)).Equals(At(Hit, TEXT("pelvis")) - At(Rest, TEXT("pelvis")), 0.1));
+    return true;
+}
+}
+
+#endif

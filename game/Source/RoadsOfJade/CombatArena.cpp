@@ -406,8 +406,28 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
             DangerArea->SetActorScale3D(FVector(Enemy->Attack->LengthCm, 2.0 * Enemy->Attack->HalfWidthCm, 2.0) / 100.0);
         }
     }
+    MoveFigures();
     PlaceFigures(DeltaSeconds);
     PlaceOthers(DeltaSeconds);
+}
+
+void ACombatArenaMode::MoveFigures()
+{
+    TArray<FCombatCue> Cues;
+    Blows.Read(*Encounter, Cues);
+    const auto Move = [&](AArenaFigures* Shown, const int32 Id, const int32 TargetId)
+    {
+        if (Shown)
+        {
+            Shown->React(Cues, Id, TargetId);
+            Shown->ExpectBlow(GetComingBlow(*Encounter, Id, GetNowMs()));
+        }
+    };
+    Move(Figures, PlayerId, OpponentId);
+    for (int32 Index = 0; Index < OtherFigures.Num(); ++Index)
+    {
+        Move(OtherFigures[Index], Others.Get()[Index].PlayerId, Others.Get()[Index].TargetId);
+    }
 }
 
 void ACombatArenaMode::PlaceOthers(const float DeltaSeconds)

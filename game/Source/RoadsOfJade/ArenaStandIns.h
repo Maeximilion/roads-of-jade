@@ -1,11 +1,19 @@
 #pragma once
 
+#include "ArenaStrike.h"
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "GameFramework/Actor.h"
 #include "ArenaStandIns.generated.h"
 
+namespace RoadsOfJade
+{
+struct FCombatCue;
+}
+
+class UAnimSequence;
 class UBlendSpace;
+class UPoseableMeshComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
 class USkeletalMesh;
@@ -28,6 +36,14 @@ public:
     UPROPERTY(EditAnywhere, Category = "Player")
     TObjectPtr<UBlendSpace> PlayerMoves;
 
+    // A clip of strikes without root motion, optional; it needs PlayerMoves. Each strike starts and ends at the times below.
+    UPROPERTY(EditAnywhere, Category = "Player")
+    TObjectPtr<UAnimSequence> PlayerStrikes;
+
+    // The attack takes them in turn, an ability with the weapon takes the last one: the big strike.
+    UPROPERTY(EditAnywhere, Category = "Player")
+    TArray<FArenaStrike> Strikes;
+
     // Puts the model on the ground at the origin, facing +X.
     UPROPERTY(EditAnywhere, Category = "Player")
     FTransform PlayerPlacement;
@@ -46,6 +62,10 @@ public:
 
     UPROPERTY(EditAnywhere, Category = "Opponent")
     TObjectPtr<UStaticMesh> OpponentMesh;
+
+    // The same with bones, instead of OpponentMesh: a hit bends it (GetFlinchPose), while the mesh without bones only jerks.
+    UPROPERTY(EditAnywhere, Category = "Opponent")
+    TObjectPtr<USkeletalMesh> OpponentFigure;
 
     UPROPERTY(EditAnywhere, Category = "Opponent")
     FTransform OpponentPlacement;
@@ -67,6 +87,11 @@ public:
 
     // Follows the player's point on the ground and turns to where the player runs, at rest towards LookAt.
     void FollowPlayer(FVector Ground, const TOptional<FVector>& LookAt, float Scale, float DeltaSeconds);
+    // The blows of the player and the hits on the opponent among the cues of one frame.
+    void React(const TArray<RoadsOfJade::FCombatCue>& Cues, int32 PlayerId, int32 OpponentId);
+    // Call it before FollowPlayer.
+    void ExpectBlow(const TOptional<RoadsOfJade::FComingBlow>& Blow) { ComingBlow = Blow; }
+
     // An unset Ground hides the opponent; it always faces LookAt.
     void FollowOpponent(const TOptional<FVector>& Ground, FVector LookAt, float DeltaSeconds);
 
@@ -97,6 +122,18 @@ private:
 
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Opponent;
+
+    UPROPERTY()
+    TObjectPtr<UPoseableMeshComponent> OpponentBones;
+
+    FTransform OpponentPlacement;
+    RoadsOfJade::FArenaFlinch Flinches;
+    double OpponentSeconds = 0.0;
+
+    RoadsOfJade::FArenaStrikes Strikes;
+    TArray<FArenaStrike> StrikeTimes;
+    TOptional<RoadsOfJade::FComingBlow> ComingBlow;
+    float LegWeight = 1.0f;
 
     // Soft light from all sides; the arena's single lamp leaves a model's shaded side black.
     UPROPERTY()

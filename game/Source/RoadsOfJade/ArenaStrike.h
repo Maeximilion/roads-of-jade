@@ -1,0 +1,117 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "ArenaStrike.generated.h"
+
+class UAnimSequence;
+struct FReferenceSkeleton;
+
+namespace RoadsOfJade
+{
+class FCombatEncounter;
+}
+
+// One strike in the clip UArenaStandIns::PlayerStrikes, in seconds of the clip. BlueprintType lets the scripts that build
+// the stand-ins reach it.
+USTRUCT(BlueprintType)
+struct FArenaStrike
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float Start = 0.0f;
+
+    // The blade meets the opponent.
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float Hit = 0.0f;
+
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float End = 0.0f;
+
+    // How long the movement almost stands still at the hit.
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float HoldSeconds = 0.0f;
+};
+
+// The clip over the running figure: the strike and, until it covers it, the one it takes over from.
+struct FArenaStrikePose
+{
+    float Time = 0.0f;
+    float Weight = 0.0f;
+    float OldTime = 0.0f;
+    float OldWeight = 0.0f;
+    // Running legs run on.
+    float LegWeight = 1.0f;
+};
+
+namespace RoadsOfJade
+{
+struct FComingBlow
+{
+    float Seconds = 0.0f;
+    bool bAbility = false;
+};
+
+// The next blow with the weapon if the server will let it hit from here: the end of a cast, a queued ability or the next
+// swing of a running attack. A client knows all three in advance. Unset when nothing can be foreseen.
+TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, int32 PlayerId, int64 NowMs);
+
+// Places the strikes so that the blade lands when the server reports the hit. Show only: the server never waits for it.
+class FArenaStrikes
+{
+public:
+    // The server reports a blow with the weapon. The attack takes the strikes in turn, an ability always the last one, the
+    // big strike. True for it.
+    bool Land(const TArray<FArenaStrike>& Strikes, bool bAbility);
+    void Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, float DeltaSeconds);
+    const FArenaStrikePose& GetPose() const { return Pose; }
+
+private:
+    void Begin(int32 Strike, float Time, float InBlendSeconds);
+
+    FArenaStrikePose Pose;
+    // The strike that plays, none while it fades out.
+    int32 Current = INDEX_NONE;
+    int32 Next = 0;
+    // Winding up for a hit the server has not reported yet.
+    bool bWaiting = false;
+    float HoldLeft = 0.0f;
+    float BlendSeconds = 0.0f;
+};
+
+// How a hit goes through an opponent: Blow is the push, After what swings on in head, ears and tail.
+class FArenaFlinch
+{
+public:
+    void Hit(bool bHeavy) { (bHeavy ? HeavyAge : LightAge) = 0.0; }
+    void Advance(float DeltaSeconds);
+    double GetBlow() const;
+    double GetAfter() const;
+
+private:
+    static constexpr double Long = 100.0;
+    double HeavyAge = Long;
+    double LightAge = Long;
+};
+
+// The pose of a four-legged opponent, relative to each parent bone: at rest it breathes, a blow pushes it back while its
+// paws stay. A bone it does not know keeps its place on its parent. Placement turns and scales the mesh to face +X.
+TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const FTransform& Placement, double Seconds, double Blow, double After);
+}
+
+// The moves of the player's stand-in with a strike over them.
+UCLASS(Transient)
+class UArenaMoves : public UAnimSingleNodeInstance
+{
+    GENERATED_BODY()
+
+public:
+    UPROPERTY()
+    TObjectPtr<UAnimSequence> Strikes;
+
+    FArenaStrikePose Pose;
+
+protected:
+    virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+};
