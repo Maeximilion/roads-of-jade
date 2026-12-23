@@ -771,33 +771,34 @@ void SCombatHud::PaintMinimap(FCombatHudPainter& Paint) const
     const auto Place = [&](const FVector2D WorldCm) { return Centre + FVector2D(WorldCm.Y - Self->PositionCm.Y, Self->PositionCm.X - WorldCm.X) * PerCm; };
     Hits.Add({ FBox2D(Centre - FVector2D(R), Centre + FVector2D(R)), EHit::Map });
 
-    // shortcut: the floor of the arena, 60 m wide, with a line every 10 m; the terrain comes with the map of #26.
+    // shortcut: bare ground with a line every 10 m and the floor of the arena, 60 m wide, a little lighter; the terrain
+    // comes with the map of #26.
     constexpr double HalfFloorCm = 3000.0;
-    Paint.Ball(Centre, R, Rgb(0x0b1512, 0.95f), Rgb(0x070c0a, 0.95f), FVector2D::ZeroVector);
+    Paint.Ball(Centre, R, Rgb(0x3b463a), Rgb(0x262f27), FVector2D::ZeroVector);
     const FBox2D Floor(Place(FVector2D(HalfFloorCm, -HalfFloorCm)), Place(FVector2D(-HalfFloorCm, HalfFloorCm)));
-    TArray<FVector2D> Ground;
-    for (const FVector2D& Edge : FCombatHudPainter::Ellipse(Centre, R - U, R - U, 96))
-    {
-        Ground.Add(Floor.GetClosestPointTo(Edge));
-    }
     if (Floor.IsInside(Centre))
     {
-        Paint.Fan(Centre, Rgb(0x59664f), Ground, Rgb(0x465240));
-    }
-    for (double Line = -HalfFloorCm; Line <= HalfFloorCm; Line += 1000.0)
-    {
-        const FVector2D At = Place(FVector2D(Line, Line));
-        const double HalfX = FMath::Sqrt(FMath::Max(0.0, FMath::Square(R - U) - FMath::Square(At.X - Centre.X)));
-        const double HalfY = FMath::Sqrt(FMath::Max(0.0, FMath::Square(R - U) - FMath::Square(At.Y - Centre.Y)));
-        const FVector2D Down(FMath::Max(Floor.Min.Y, Centre.Y - HalfX), FMath::Min(Floor.Max.Y, Centre.Y + HalfX));
-        const FVector2D Along(FMath::Max(Floor.Min.X, Centre.X - HalfY), FMath::Min(Floor.Max.X, Centre.X + HalfY));
-        if (HalfX > 0.0 && Down.Y > Down.X)
+        TArray<FVector2D> Ground;
+        for (const FVector2D& Edge : FCombatHudPainter::Ellipse(Centre, R - U, R - U, 96))
         {
-            Paint.Lines({ FVector2D(At.X, Down.X), FVector2D(At.X, Down.Y) }, Paper.CopyWithNewOpacity(0.12f), 1.0f * U);
+            Ground.Add(Floor.GetClosestPointTo(Edge));
         }
-        if (HalfY > 0.0 && Along.Y > Along.X)
+        Paint.Fan(Centre, Rgb(0x6b785e), Ground, Rgb(0x566349));
+    }
+    const double LineCm = MapMetres > 90.0 ? 5000.0 : 1000.0;
+    const int32 Lines = FMath::CeilToInt32(MapMetres * 100.0 / LineCm);
+    const FVector2D Nearest(FMath::GridSnap(static_cast<double>(Self->PositionCm.X), LineCm), FMath::GridSnap(static_cast<double>(Self->PositionCm.Y), LineCm));
+    for (int32 Line = -Lines; Line <= Lines; ++Line)
+    {
+        const FVector2D Off = Place(Nearest + FVector2D(Line * LineCm)) - Centre;
+        const FVector2D Half(FMath::Sqrt(FMath::Max(0.0, FMath::Square(R) - FMath::Square(Off.Y))), FMath::Sqrt(FMath::Max(0.0, FMath::Square(R) - FMath::Square(Off.X))));
+        if (Half.Y > 0.0)
         {
-            Paint.Lines({ FVector2D(Along.X, At.Y), FVector2D(Along.Y, At.Y) }, Paper.CopyWithNewOpacity(0.12f), 1.0f * U);
+            Paint.Lines({ Centre + FVector2D(Off.X, -Half.Y), Centre + FVector2D(Off.X, Half.Y) }, Paper.CopyWithNewOpacity(0.1f), 1.0f * U);
+        }
+        if (Half.X > 0.0)
+        {
+            Paint.Lines({ Centre + FVector2D(-Half.X, Off.Y), Centre + FVector2D(Half.X, Off.Y) }, Paper.CopyWithNewOpacity(0.1f), 1.0f * U);
         }
     }
     Paint.Stops(Centre, { { R * 0.75, Ink.CopyWithNewOpacity(0.0f) }, { R, Ink.CopyWithNewOpacity(0.55f) } });

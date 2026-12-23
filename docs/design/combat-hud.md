@@ -20,7 +20,7 @@ Arrangement A, "classic", is the default (decision 58).
 | --- | --- | --- |
 | Own frame | Top left, about 350 wide | Round portrait with the level: the face of the own figure with everything it wears, a disguise included, as a still picture that changes with the clothes; the cord of five beads in an arc along its left edge; name; health and focus as two thin bars with "current / maximum"; below them the hint for Tab at a full cord |
 | Target | Top centre | Name above a thin wide health bar, tier and level beside it, a mark for special enemies; below it a Unique's announced skill with its name and the time left |
-| Minimap | Top right | Round, region name above, coordinates below ([#141](https://github.com/Maeximilion/roads-of-jade/issues/141) has its own draft) |
+| Minimap | Top right | Round in a fine frame, region name above, coordinates below; an aerial picture with one dot per kind (owner, 2026-12-23): enemies red, Uniques violet, NPCs blue, all other players yellow-green, whatever their job. North is always up and the own arrow turns. Signs vanish near the edge; only the group and the tracked quest will stay there as arrows. The server sends kind and place only, and never a hidden player ([#141](https://github.com/Maeximilion/roads-of-jade/issues/141)) |
 | Main bar | Bottom centre, flush with the edge | Experience as ten segments with its percent; level and skill points; ten slots of about 50, keys 1 to 0; the page F1 to F4 with arrows; buttons for character (C), inventory (I), abilities (K), the shop and the menu |
 | Own bar | Starts below the minimap, vertical, two lines | Ten slots, Alt with 1 to 0 |
 | Chat | Bottom left | Channel tabs and lines; its own rules are open |
