@@ -91,7 +91,7 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns)
         const FVector From = Base ? Base->RelativeLocation : FVector::ZeroVector;
         const FVector Along = (Tip ? Tip->RelativeLocation : FVector(0.0, 0.0, Sword->GetBoundingBox().Max.Z)) - From;
         Blade->SetRelativeLocationAndRotation(From, FRotationMatrix::MakeFromXZ(Along, FVector::ForwardVector).ToQuat());
-        BladeCm = static_cast<float>((Along * StandIns.WeaponPlacement.GetScale3D() * StandIns.PlayerPlacement.GetScale3D()).Size());
+        BladeCm = static_cast<float>((Along * Weapon->GetComponentScale() / PlayerRoot->GetComponentScale()).Size());
     }
     Opponent->SetStaticMesh(StandIns.OpponentMesh);
     Opponent->SetRelativeTransform(StandIns.OpponentPlacement);

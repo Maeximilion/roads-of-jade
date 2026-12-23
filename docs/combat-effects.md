@@ -38,11 +38,11 @@ The blade belongs to the [local stand-in](combat-arena.md#local-stand-ins-option
 '-RojArenaWeapon=Fire+Plus7'
 ```
 
-`User.Length` is the length of the blade at the figure's normal size and `User.Seconds` is 0, because the end is not known. The effect takes on the size of the figure, which grows while unleashed, and not the scale that fits the model into the hand.
+`User.Length` is the length of the blade at the figure's normal size and `User.Seconds` and `User.Width` are 0, because neither is known. The effect takes on the size of the figure, which grows while unleashed, and not the scale that fits the model into the hand.
 
 ## The set
 
-- **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, `Surface` what is hit, `bUnleashed` an attack during the unleashing; left empty they fit everything. Nothing that fits means silence.
+- **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing; left empty they fit everything. Nothing that fits means silence.
 - **Layers:** `Signal`, `Body`, `Decor` and `Extra`, each with takes and one Niagara system, both optional. A take never plays twice in a row.
 - **`Surfaces`:** enemy family to surface, for example `FieldRat` to `Fur`. The server knows no materials.
 - **`Danger`, `Own`, `Group`, `Others`, `Decor`:** sound class, attenuation, concurrency and volume. `Danger` carries `HeavyWindUp`, `DangerArea` and `HeavyImpact`, `Decor` the layers `Decor` and `Extra`; otherwise it depends on who causes the cue.
@@ -68,7 +68,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 
 | Test | Covers |
 | --- | --- |
-| `Cues` | Every cue from real fights: the unleashing with success, abort by death and by leaving, a cut and a spell, light and heavy attacks of a bandit and the Ershu, an impact into the void and an enemy removed during its wind-up |
+| `Cues` | Every cue of the event log from real fights: the unleashing with success, abort by death and by leaving, a cut and a spell, light and heavy attacks of a bandit and the Ershu, an impact into the void and an enemy removed during its wind-up |
 | `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, and its end when put away, at death and its new start in the next fight |

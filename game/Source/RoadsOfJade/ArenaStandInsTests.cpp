@@ -4,7 +4,9 @@
 
 #include "CombatArena.h"
 #include "Engine/Engine.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/SkeletalMeshSocket.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
@@ -37,6 +39,7 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     // A weapon in the hand: the cone is 1 m high around its origin, so 50 cm of it stand above the grip.
     StandIns->WeaponMesh = DuplicateObject(StandIns->OpponentMesh.Get(), nullptr);
     StandIns->WeaponPlacement = FTransform(FRotator(30.0, 40.0, 50.0), FVector(1.0, 2.0, 3.0), FVector(2.0));
+    StandIns->PlayerPlacement.SetScale3D(FVector(1.5));
     AddExpectedMessage(TEXT("No weapon in the arena"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
     StandIns->WeaponBone = TEXT("FixtureNoBone");
     Figures->Show(*StandIns);
@@ -49,7 +52,9 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     }
     const USceneComponent* Blade = Figures->GetBlade();
     const USceneComponent* Weapon = Blade->GetAttachParent();
-    TestEqual(TEXT("The blade from the origin to the top"), Figures->GetBladeCm(), 100.0f, 0.1f);
+    TestEqual(TEXT("The blade from the origin to the top"), Figures->GetBladeCm(), 150.0f, 0.1f);
+    TestTrue(TEXT("It hangs on the bone as placed"), Weapon->GetAttachSocketName() == StandIns->WeaponBone
+        && Weapon->GetRelativeTransform().Equals(StandIns->WeaponPlacement, 0.001));
     TestTrue(TEXT("It points to the tip and its top to the edge"), Blade->GetForwardVector().Equals(Weapon->GetUpVector(), 0.001)
         && Blade->GetUpVector().Equals(Weapon->GetForwardVector(), 0.001));
     for (const TPair<FName, double>& End : { TPair<FName, double>(TEXT("BladeBase"), 6.0), TPair<FName, double>(TEXT("BladeTip"), 70.0) })
@@ -60,8 +65,18 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
         StandIns->WeaponMesh->AddSocket(Socket);
     }
     Figures->Show(*StandIns);
-    TestEqual(TEXT("The sockets name its ends"), Figures->GetBladeCm(), 128.0f, 0.1f);
+    TestEqual(TEXT("The sockets name its ends"), Figures->GetBladeCm(), 192.0f, 0.1f);
     TestTrue(TEXT("It starts at its base"), Blade->GetComponentLocation().Equals(Weapon->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 6.0)), 0.01));
+    // A socket of the model can hold it too, and its scale shows in the length.
+    StandIns->PlayerMesh = DuplicateObject(StandIns->PlayerMesh.Get(), nullptr);
+    USkeletalMeshSocket* Hand = NewObject<USkeletalMeshSocket>(StandIns->PlayerMesh);
+    Hand->SocketName = TEXT("FixtureHand");
+    Hand->BoneName = StandIns->WeaponBone;
+    Hand->RelativeScale = FVector(0.5);
+    StandIns->PlayerMesh->GetMeshOnlySocketList().Add(Hand);
+    StandIns->WeaponBone = Hand->SocketName;
+    Figures->Show(*StandIns);
+    TestEqual(TEXT("A scaled socket"), Figures->GetBladeCm(), 96.0f, 0.1f);
 
     // Standing, the player faces the opponent; running, the way ahead.
     const FVector Foe(0.0, 500.0, -90.0);

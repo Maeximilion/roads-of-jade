@@ -99,5 +99,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.
 - German and Polish texts: the HUD texts are localizable (`RoadsOfJadeHud` namespace) but not gathered or translated yet.
-- Not yet built: Space to jump, Ctrl to crouch, the return scroll in the ability window, the shockwave and the rest of the transformation (aura, posture, glowing weapon).
+- Not yet built: Space to jump, Ctrl to crouch, the return scroll in the ability window, the shockwave and the stronger posture of the transformation. Its aura and glowing weapon appear only with local [effects](combat-effects.md) and a local weapon.
 - The focus bar adds the server's regeneration rule between two commands, as the next command would; it shows no value the rules do not give.
