@@ -104,6 +104,36 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The ability still strikes"), Player.Land(Strikes, true) && Pose.Time > 1.6f);
     TestTrue(TEXT("and takes over from what was seen"), Pose.OldWeight == 1.0f && Pose.OldTime == Before);
 
+    // The window in which the blade cuts, for the trail: one number per strike, none outside.
+    TArray<FArenaStrike> Cutting = Strikes;
+    Cutting[0].SwingStart = 0.3f;
+    Cutting[0].SwingEnd = 0.6f;
+    Cutting[2].SwingStart = 1.5f;
+    Cutting[2].SwingEnd = 1.8f;
+    FArenaStrikes Cutter;
+    TestEqual(TEXT("Without windows nothing is known"), Cutter.GetBlade(Strikes).Number, FBladeStrike::Unknown);
+    TestEqual(TEXT("At rest it does not cut"), Cutter.GetBlade(Cutting).Number, FBladeStrike::None);
+    const auto Play = [&](const float From, const float To, const bool bAbility)
+    {
+        TSet<int32> Numbers;
+        for (float Left = From; Left > To; Left -= Frame)
+        {
+            Cutter.Advance(Cutting, FComingBlow{ Left, bAbility }, Frame);
+            const FBladeStrike Blade = Cutter.GetBlade(Cutting);
+            const bool bIn = Blade.Time >= (bAbility ? 1.5f : 0.3f) && Blade.Time < (bAbility ? 1.8f : 0.6f);
+            TestEqual(TEXT("A number exactly within the window"), Blade.Number > 0, bIn);
+            TestEqual(TEXT("Only the last strike is big"), Blade.bBig, bIn && bAbility);
+            Numbers.Add(Blade.Number);
+        }
+        Numbers.Remove(FBladeStrike::None);
+        return Numbers;
+    };
+    const TSet<int32> First = Play(0.5f, 0.005f, false);
+    TestEqual(TEXT("One number for the whole strike"), First.Num(), 1);
+    Cutter.Land(Cutting, true);
+    const FBladeStrike Second = Cutter.GetBlade(Cutting);
+    TestTrue(TEXT("Another one for the ability that takes over"), Second.Number > 0 && !First.Contains(Second.Number) && Second.bBig);
+
     FArenaStrikes Bare;
     TestTrue(TEXT("Without a clip an ability still throws the opponent back"), Bare.Land({}, true));
     TestFalse(TEXT("and the attack does not"), Bare.Land({}, false));

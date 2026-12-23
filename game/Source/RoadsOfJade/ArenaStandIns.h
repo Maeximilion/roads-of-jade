@@ -101,6 +101,7 @@ public:
     USceneComponent* GetBlade() const { return BladeCm > 0.0f ? Blade.Get() : nullptr; }
     // At the normal size of the figure.
     float GetBladeCm() const { return BladeCm; }
+    RoadsOfJade::FBladeStrike GetBladeStrike() const { return Strikes.GetBlade(StrikeTimes); }
 
 private:
     UPROPERTY()

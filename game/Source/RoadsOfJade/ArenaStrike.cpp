@@ -115,8 +115,19 @@ void FArenaStrikes::Begin(const int32 Strike, const float Time, const float InBl
     Pose.Time = Time;
     Pose.Weight = 0.0f;
     Current = Strike;
+    Number = Number % 1000000 + 1;
     BlendSeconds = InBlendSeconds;
     HoldLeft = 0.0f;
+}
+
+FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
+{
+    if (!Strikes.ContainsByPredicate([](const FArenaStrike& Strike) { return Strike.SwingEnd > Strike.SwingStart; }))
+    {
+        return {};
+    }
+    const bool bCuts = Strikes.IsValidIndex(Current) && Pose.Time >= Strikes[Current].SwingStart && Pose.Time < Strikes[Current].SwingEnd;
+    return { bCuts ? Number : FBladeStrike::None, bCuts && Current == Strikes.Num() - 1, Pose.Time };
 }
 
 bool FArenaStrikes::Land(const TArray<FArenaStrike>& Strikes, const bool bAbility)

@@ -76,7 +76,7 @@ A client draws the effects of the player, of the group and of all others at one 
 | `Extra` | Extra fullness for Ultra | hidden | hidden | shown |
 
 - **`Signal` is never suppressed,** at no level, distance or number.
-- **Distance and number take only decoration,** and only that of the group and others: `Decor` ends at 30 m, `Extra` at 15 m, and both once a number of their effects play: 24 at Standard, 120 at Ultra. The player's own effects keep theirs. The ranges and the 24 are start values; 120 is measured, see below.
+- **Distance and number take only decoration,** and only that of the group and others: `Decor` ends at 30 m, `Extra` at 15 m, and both once a number of their effects play: 24 at Standard, 120 at Ultra. The player's own effects keep theirs, and a burning blade counts only by number: it walks about, so the distance at its start would say nothing. The ranges and the 24 are start values; 120 is measured, see below.
 - **The 120** come from the [arena scene](combat-arena.md#other-players-optional) with ten burning blades at Ultra on 2026-12-23. Of 161 hits, 13 had their sparks at a limit of 24, 21 at 60, and about 158 at 120, 240 and without a limit. Nine blades of four layers hold 36 places all the time. A larger crowd will reach the limit again; then decoration goes first, never a signal.
 - Enemies, and a group member who has become hostile, count as others.
 - An effect asks once per layer when it starts, and each layer that plays counts as one effect.

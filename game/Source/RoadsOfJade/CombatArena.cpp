@@ -556,11 +556,15 @@ void ACombatArenaController::BeginPlay()
             Reasons.ParseIntoArray(Parts, TEXT("+"));
             TArray<FName> Names;
             Algo::Transform(Parts, Names, [](const FString& Part) { return FName(*Part); });
-            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names, Stage, Figures->GetPlayer());
+            const auto StrikeOf = [](const AArenaFigures& Shown)
+            {
+                return [Weak = TWeakObjectPtr<const AArenaFigures>(&Shown)] { return Weak.IsValid() ? Weak->GetBladeStrike() : FBladeStrike(); };
+            };
+            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names, Stage, Figures->GetPlayer(), StrikeOf(*Figures));
             for (int32 Index = 0; Index < Place->GetOthers().Num(); ++Index)
             {
                 const AArenaFigures& Other = *Place->GetOtherFigures()[Index];
-                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names, Stage, Other.GetPlayer());
+                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names, Stage, Other.GetPlayer(), StrikeOf(Other));
             }
         }
     }

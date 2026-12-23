@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArenaStrike.h"
 #include "CombatRules.h"
 #include "EffectLevels.h"
 #include "Engine/DataAsset.h"
@@ -207,6 +208,9 @@ struct FBladeMotion
     FVector Tempo = FVector::ZeroVector;
     // 0 at rest to 1 at a full swing. The way of the figure does not count: who only runs does not swing.
     float Swing = 0.0f;
+    FBladeStrike Strike;
+    // How strongly the tip cuts, 0 to 1, in the time of the clip: the stop at the hit does not tear the trail.
+    float Force = 0.0f;
 };
 }
 
@@ -230,9 +234,10 @@ public:
         FVector CameraAt, double GroundZ);
 
     // The blade of a player's weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away. Stage is that
-    // of its element, 1 to 4 or 0 for unknown; Figure is who holds it.
+    // of its element, 1 to 4 or 0 for unknown; Figure is who holds it and
+    // Strike tells what the blade does, both optional.
     void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
-        const USceneComponent* Figure = nullptr);
+        const USceneComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
     RoadsOfJade::FBladeMotion GetBladeMotion(int32 PlayerId) const;
 
     // What the set and the effect levels give for a cue; draws the takes.
@@ -285,6 +290,7 @@ private:
         TArray<FName> Reasons;
         int32 Stage = 0;
         TWeakObjectPtr<const USceneComponent> Figure;
+        TFunction<RoadsOfJade::FBladeStrike()> Strike;
         // What glows now.
         FGlow Glow;
         // Middle and base of the blade and the figure in the last frame, and the smoothed speed of the middle in cm/s
@@ -293,11 +299,14 @@ private:
         {
             FVector Middle;
             FVector Base;
+            FVector Tip;
             FVector Figure;
         };
         TOptional<FPlaces> Last;
         FVector Speed = FVector::ZeroVector;
         FVector Tempo = FVector::ZeroVector;
+        RoadsOfJade::FBladeStrike Shown;
+        float Force = 0.0f;
     };
     TMap<int32, FWorn> Weapons;
 };

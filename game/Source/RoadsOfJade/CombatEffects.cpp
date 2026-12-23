@@ -24,6 +24,9 @@ constexpr float FadeSeconds = 0.03f;
 constexpr double BladeMiddle = 0.6;
 constexpr float SpeedRate = 40.0f;
 constexpr double FullSwing = 1100.0;
+// The speed of the tip in cm/s at which the trail begins and at which it is full.
+constexpr double TrailFrom = 300.0;
+constexpr double TrailFull = 1100.0;
 // A longer step in one frame is a restart, not a swing.
 constexpr double JumpCm = 200.0;
 
@@ -209,16 +212,29 @@ void ACombatEffects::Tick(const float DeltaSeconds)
         const FTransform& Blade = Worn.Blade->GetComponentTransform();
         const FVector Base = Blade.GetLocation();
         const FVector Middle = Blade.TransformPosition(FVector(BladeMiddle * Worn.BladeCm, 0.0, 0.0));
+        const FVector Tip = Blade.TransformPosition(FVector(Worn.BladeCm, 0.0, 0.0));
         const FVector Figure = Worn.Figure.IsValid() ? Worn.Figure->GetComponentLocation() : FVector::ZeroVector;
         if (!Worn.Last || FVector::Dist(Base, Worn.Last->Base) > JumpCm)
         {
-            Worn.Last = { Middle, Base, Figure };
+            Worn.Last = { Middle, Base, Tip, Figure };
             Worn.Speed = Worn.Tempo = FVector::ZeroVector;
         }
         const FVector Moved = Middle - Worn.Last->Middle;
         Worn.Speed = FMath::VInterpTo(Worn.Speed, (Moved - (Figure - Worn.Last->Figure)) / DeltaSeconds, DeltaSeconds, SpeedRate);
         Worn.Tempo = FMath::VInterpTo(Worn.Tempo, (Moved - (Base - Worn.Last->Base)) / DeltaSeconds, DeltaSeconds, SpeedRate);
-        Worn.Last = { Middle, Base, Figure };
+        const FBladeStrike Strike = Worn.Strike ? Worn.Strike() : FBladeStrike();
+        // A strike that has just begun has no last moment of its own yet.
+        const float ClipSeconds = Strike.Number == Worn.Shown.Number ? Strike.Time - Worn.Shown.Time : DeltaSeconds;
+        if (Strike.Number <= 0)
+        {
+            Worn.Force = 0.0f;
+        }
+        else if (ClipSeconds > UE_KINDA_SMALL_NUMBER)
+        {
+            Worn.Force = static_cast<float>(FMath::SmoothStep(TrailFrom, TrailFull, (Tip - Worn.Last->Tip - (Figure - Worn.Last->Figure)).Size() / ClipSeconds));
+        }
+        Worn.Shown = Strike;
+        Worn.Last = { Middle, Base, Tip, Figure };
 #if !UE_SERVER
         const FBladeMotion Motion = GetBladeMotion(Weapon.Key);
         for (const FRunning& Glow : Running)
@@ -233,6 +249,9 @@ void ACombatEffects::Tick(const float DeltaSeconds)
                 {
                     Flames->SetVariableVec3(TEXT("User.Tempo"), Motion.Tempo);
                     Flames->SetVariableFloat(TEXT("User.Schwung"), Motion.Swing);
+                    Flames->SetVariableFloat(TEXT("User.Hieb"), static_cast<float>(Motion.Strike.Number));
+                    Flames->SetVariableFloat(TEXT("User.Kraft"), Motion.Force);
+                    Flames->SetVariableFloat(TEXT("User.Gross"), Motion.Strike.bBig ? 1.0f : 0.0f);
                 }
             }
         }
@@ -305,7 +324,7 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
 }
 
 void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons, const int32 Stage,
-    const USceneComponent* Figure)
+    const USceneComponent* Figure, TFunction<FBladeStrike()> Strike)
 {
     FWorn& Worn = Weapons.FindOrAdd(PlayerId);
     Worn.Blade = Blade;
@@ -313,12 +332,13 @@ void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, con
     Worn.Reasons = Reasons;
     Worn.Stage = FMath::Clamp(Stage, 0, 4);
     Worn.Figure = Figure;
+    Worn.Strike = MoveTemp(Strike);
 }
 
 FBladeMotion ACombatEffects::GetBladeMotion(const int32 PlayerId) const
 {
     const FWorn* Worn = Weapons.Find(PlayerId);
-    return Worn ? FBladeMotion{ Worn->Tempo, static_cast<float>(FMath::Min(Worn->Speed.Size() / FullSwing, 1.0)) } : FBladeMotion();
+    return Worn ? FBladeMotion{ Worn->Tempo, static_cast<float>(FMath::Min(Worn->Speed.Size() / FullSwing, 1.0)), Worn->Shown, Worn->Force } : FBladeMotion();
 }
 
 void ACombatEffects::FollowWeapons(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt, const double GroundZ)
@@ -385,7 +405,9 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
         { EEffectLayer::Decor, &Entry->Decor }, { EEffectLayer::Extra, &Entry->Extra } };
     for (const TPair<EEffectLayer, const FCombatEffectLayer*>& Layer : Stack)
     {
-        if (!ShowEffectLayer(Layer.Key, Source, Levels, DistanceCm, Foreign.Num()))
+        // A burning blade walks about, and only its start is checked: the distance then says nothing about later.
+        // shortcut: blades far away fill the budget like near ones; check them while they burn once crowds are larger.
+        if (!ShowEffectLayer(Layer.Key, Source, Levels, Cue.Cue == ECombatCue::WeaponGlow ? 0.0 : DistanceCm, Foreign.Num()))
         {
             continue;
         }
