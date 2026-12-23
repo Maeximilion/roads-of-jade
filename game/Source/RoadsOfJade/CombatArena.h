@@ -189,6 +189,7 @@ public:
     void FirstLayout();
     // Tab or the round button at the cord.
     void Unleash();
+    bool IsAskingOwnHit() const { return Readability.IsAsking(); }
 
     RoadsOfJade::FActionBars Bars;
     TSharedPtr<SCombatHud> Hud;
@@ -214,6 +215,8 @@ private:
     void OnDigit(FKey Key);
     void OnPage(FKey Key);
     void OnAbilityWindow();
+    // Y and N answer the question of the readability test.
+    void OnAnswer(FKey Key);
     // Arrow keys and Del in the ability window.
     void OnPick(FKey Key);
     void OnEscape();

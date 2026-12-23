@@ -12,7 +12,18 @@ class FReadabilityLog
 public:
     // A trial: the first heavy attacks are practice and only leave a row, the next ones count, and then it is over.
     void StartTrial(int32 InPractice, int32 InCounted);
-    bool IsTrialOver() const { return Counted > 0 && Evaded + Hit >= Counted; }
+    bool IsTrialOver() const { return AreHeavyCounted() && Told.IsEmpty(); }
+
+    // Asks this many times, half after a hit of the player and half after one of somebody else, in mixed order, whether
+    // the hit was the player's own. Only after the practice, and never while a heavy attack on the player winds up.
+    void StartOwnHits(int32 Questions, int32 Seed);
+    bool IsAsking() const { return AskedMs >= 0; }
+    // What the open question is about; for the scripted player only.
+    bool IsAskedOwn() const { return IsAsking() && Told[0]; }
+    // Since the open question appeared, in ms.
+    int64 GetAskingMs() const { return IsAsking() ? NowMs - AskedMs : 0; }
+    void AnswerOwnHit(bool bOwn);
+    int32 GetToldApart() const { return ToldApart; }
 
     // Reads new events; heavy attacks on this player count as walked out of or as a hit.
     void Read(const FCombatEncounter& Fight, int32 PlayerId);
@@ -26,7 +37,8 @@ public:
 
     // Rows since the last call, "fight ms;what;attack;value" each. A heavy attack adds ";sign;moved;left": from its start
     // to the impact, to the player's first step and to leaving the area, in ms and empty for never. Leaving is the last time
-    // for who got away and the first time for who was hit, so a hit with it means out and in again.
+    // for who got away and the first time for who was hit, so a hit with it means out and in again. A question gives
+    // "ownhit;own or other;right, wrong or none;ms to the answer".
     FString TakeRows();
     FString GetSummary() const;
 
@@ -54,5 +66,15 @@ private:
     TMap<int32, FSign> Signs;
     TArray<double> Responses;
     FString Rows;
+
+    bool AreHeavyCounted() const { return Counted > 0 && Evaded + Hit >= Counted; }
+    void CloseQuestion(const TCHAR* Result);
+    // The questions still to come, true for a hit of the player; the first one is open while AskedMs is set.
+    TArray<bool> Told;
+    int32 Questions = 0;
+    int32 ToldApart = 0;
+    int64 AskedMs = -1;
+    int64 LastAskedMs = 0;
+    int64 LastOwnHitMs = -10000;
 };
 }

@@ -142,6 +142,99 @@ bool FReadabilityLogTest::RunTest(const FString& Parameters)
     }
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOwnHitQuestionTest, "RoadsOfJade.Readability.OwnHits",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FOwnHitQuestionTest::RunTest(const FString& Parameters)
+{
+    const FName Cut(TEXT("HengdaoCut"));
+    FCharacterProfile Character = FCharacterProfile::Create(FName(TEXT("China"))).GetValue();
+    verify(Character.TryEquipWeapon(FName(TEXT("Hengdao"))));
+    // Plays until all questions are asked; Answer gets whether the hit was the player's own and says yes, no or nothing.
+    const auto Play = [&](TFunctionRef<TOptional<bool>(bool)> Answer, FReadabilityLog& Log)
+    {
+        FCombatEncounter Fight;
+        const int32 Self = Fight.AddPlayer(Character, { 0, 0 });
+        const int32 Other = Fight.AddPlayer(Character, { 500, 0 });
+        Fight.SelectTarget(Self, Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 100 }, 1000000 }), 0);
+        Fight.SelectTarget(Other, Fight.AddNonPlayer({ ECombatantKind::Enemy, { 500, 100 }, 1000000 }), 0);
+        int32 Asked = 0;
+        int64 LastMs = -10000;
+        for (int64 Now = 20; Now < 400000; Now += 20)
+        {
+            Fight.AdvanceTo(Now);
+            // The other one strikes 0.3 s and 2 s after the player.
+            Now % 5000 == 1000 ? Fight.StartAbility(Self, Cut, Now) : ECombatResult::Accepted;
+            Now % 5000 == 3000 || Now % 10000 == 1300 ? Fight.StartAbility(Other, Cut, Now) : ECombatResult::Accepted;
+            const bool bWas = Log.IsAsking();
+            Log.Read(Fight, Self);
+            if (!bWas && Log.IsAsking())
+            {
+                ++Asked;
+                TestTrue(TEXT("At the moment of the hit it is about"), Log.IsAskedOwn() ? Now % 5000 == 1000 : Now % 5000 == 3000);
+                TestTrue(TEXT("Not one after the other"), Now - LastMs >= 6000);
+                LastMs = Now;
+                if (const TOptional<bool> Said = Answer(Log.IsAskedOwn()))
+                {
+                    Log.AnswerOwnHit(*Said);
+                }
+            }
+        }
+        return Asked;
+    };
+    FReadabilityLog Right;
+    Right.StartOwnHits(10, 7);
+    TestEqual(TEXT("Ten questions"), Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Right), 10);
+    TestEqual(TEXT("All right"), Right.GetToldApart(), 10);
+    TArray<FString> Rows;
+    Right.TakeRows().ParseIntoArrayLines(Rows);
+    TestEqual(TEXT("Half of them the player's own"), Rows.FilterByPredicate([](const FString& Row) { return Row.Contains(TEXT(";ownhit;own;right;0")); }).Num(), 5);
+    TestTrue(TEXT("The summary"), Right.GetSummary().Contains(TEXT("own hits told apart: 10 of 10")));
+
+    // Whoever always says yes gets half of them right, and silence counts as not recognised.
+    FReadabilityLog Yes;
+    Yes.StartOwnHits(10, 7);
+    Play([](bool) { return TOptional<bool>(true); }, Yes);
+    TestEqual(TEXT("Always yes"), Yes.GetToldApart(), 5);
+    FReadabilityLog Silent;
+    Silent.StartOwnHits(4, 7);
+    Play([](bool) { return TOptional<bool>(); }, Silent);
+    TestTrue(TEXT("Silence"), Silent.GetToldApart() == 0 && Silent.TakeRows().Contains(TEXT(";none;4000")) && !Silent.IsAsking());
+    // The clock of the next fight starts at zero, so a question late in the one before must not hold back the next.
+    FReadabilityLog Again;
+    Again.StartOwnHits(200, 7);
+    const int32 First = Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Again);
+    const FCombatEncounter Between;
+    Again.Read(Between, 1);
+    const int32 Second = Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Again);
+    TestTrue(TEXT("Asked in the next fight as in the first"), First >= 10 && Second >= First / 2);
+    // Two hits in one picture, that of the other one first: a question about it would have two right answers.
+    FReadabilityLog Both;
+    Both.StartOwnHits(10, 7);
+    FCombatEncounter Close;
+    const int32 Self = Close.AddPlayer(Character, { 0, 0 });
+    const int32 Other = Close.AddPlayer(Character, { 500, 0 });
+    Close.SelectTarget(Self, Close.AddNonPlayer({ ECombatantKind::Enemy, { 0, 100 }, 1000000 }), 0);
+    Close.SelectTarget(Other, Close.AddNonPlayer({ ECombatantKind::Enemy, { 500, 100 }, 1000000 }), 0);
+    bool bAskedOther = false;
+    for (int64 Now = 10000; Now < 200000; Now += 10000)
+    {
+        Close.AdvanceTo(Now);
+        TestTrue(TEXT("Both strike"), Close.StartAbility(Other, Cut, Now) == ECombatResult::Accepted && Close.StartAbility(Self, Cut, Now) == ECombatResult::Accepted);
+        Both.Read(Close, Self);
+        bAskedOther |= Both.IsAsking() && !Both.IsAskedOwn();
+        Both.AnswerOwnHit(true);
+    }
+    TestFalse(TEXT("Not asked about the other one's hit beside an own one"), bAskedOther);
+    // A trial with practice left asks nothing.
+    FReadabilityLog Practice;
+    Practice.StartTrial(1, 1);
+    Practice.StartOwnHits(2, 7);
+    TestEqual(TEXT("Nothing during the practice"), Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Practice), 0);
+    TestFalse(TEXT("and the trial waits for the questions"), Practice.IsTrialOver());
+    return true;
+}
 }
 
 #endif

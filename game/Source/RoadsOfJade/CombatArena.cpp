@@ -64,6 +64,7 @@ constexpr double CheckStepSeconds = 0.5;
 constexpr int32 CheckShotEvery = 2;
 constexpr int32 TrialPractice = 5;
 constexpr int32 TrialCounted = 10;
+constexpr int32 TrialQuestions = 10;
 // The last impact stays visible for a moment.
 constexpr double TrialEndSeconds = 2.0;
 constexpr int32 CheckShotCount = 30;
@@ -701,6 +702,7 @@ void ACombatArenaController::StartTrial()
         // The raid sample of #27: the player's own effects full, those of the others strongly reduced.
         Bars.Effects.Levels[static_cast<int32>(EEffectSource::Own)] = EEffectLevel::Ultra;
         Bars.Effects.Levels[static_cast<int32>(EEffectSource::Others)] = EEffectLevel::SignalsOnly;
+        Readability.StartOwnHits(TrialQuestions, static_cast<int32>(FPlatformTime::Cycles()));
     }
     OwnQuality = Scalability::GetQualityLevels();
     Scalability::FQualityLevels Quality;
@@ -731,6 +733,10 @@ void ACombatArenaController::RunTrial(const double Now)
     if (TrialReaction < 0.0 || !Foe)
     {
         return;
+    }
+    if (Readability.IsAsking() && Readability.GetAskingMs() >= TrialReaction * 1000.0)
+    {
+        Readability.AnswerOwnHit(Readability.IsAskedOwn());
     }
     const bool bSign = Foe->IsWindingUpHeavy();
     SignSeenAt = !bSign ? -1.0 : SignSeenAt < 0.0 ? Now : SignSeenAt;
@@ -903,6 +909,10 @@ void ACombatArenaController::SetupInputComponent()
     InputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACombatArenaController::OnWheel);
     InputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACombatArenaController::OnWheel);
     InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ACombatArenaController::OnAbilityWindow);
+    for (const FKey& Key : { EKeys::Y, EKeys::N })
+    {
+        InputComponent->BindKey(Key, IE_Pressed, this, &ACombatArenaController::OnAnswer);
+    }
     for (const FKey& Key : { EKeys::Left, EKeys::Right, EKeys::Up, EKeys::Down, EKeys::Delete })
     {
         InputComponent->BindKey(Key, IE_Pressed, this, &ACombatArenaController::OnPick);
@@ -1082,6 +1092,11 @@ void ACombatArenaController::OnAbilityWindow()
     {
         Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
     }
+}
+
+void ACombatArenaController::OnAnswer(const FKey Key)
+{
+    Readability.AnswerOwnHit(Key == EKeys::Y);
 }
 
 void ACombatArenaController::OnPick(const FKey Key)

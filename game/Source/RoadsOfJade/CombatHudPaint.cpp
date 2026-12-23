@@ -988,6 +988,15 @@ void SCombatHud::PaintMainBar(FCombatHudPainter& Paint) const
 void SCombatHud::PaintAboveMainBar(FCombatHudPainter& Paint) const
 {
     const float U = Paint.U;
+    if (Controller->IsAskingOwnHit())
+    {
+        // Only in the run "Crowd" of the readability test; high enough to leave the bars and the fight free.
+        const FVector2D Size(330.0 * U, 34.0 * U);
+        const FVector2D At((LocalSize.X - Size.X) * 0.5, LocalSize.Y * 0.68);
+        Paint.Box(At, Size, Ink.CopyWithNewOpacity(0.85f));
+        Paint.Frame(At, Size, Gold, 1.2f * U);
+        Paint.Text(At + Size * 0.5, LOCTEXT("OwnHitQuestion", "Was this hit yours?   Y yes   N no"), 16.0f, Paper, Centred, true);
+    }
     const FCombatant* Self = Player();
     const FCombatRules& Rules = GetBaseCombatRules();
     const int64 Now = NowMs();
