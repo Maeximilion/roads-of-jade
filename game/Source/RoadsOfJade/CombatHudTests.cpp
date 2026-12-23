@@ -267,6 +267,13 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     Rig.Click(Rig.Settings(150.0, 351.0));
     Rig.Click(SlotsReset);
     TestEqual(TEXT("Another click took it back"), Bars.Save(), Changed);
+    Rig.Click(Rig.Settings(150.0, 351.0));
+    Rig.Click(SlotsReset);
+    TestTrue(TEXT("Esc closes the window with the question open"), Rig.Hud->CloseTop());
+    Rig.Click(Rig.Gear());
+    Rig.Click(SlotsReset);
+    TestEqual(TEXT("and the way back into it took the question back"), Bars.Save(), Changed);
+    Rig.Click(Rig.Settings(150.0, 351.0));
     Bars.Options.bLockSlots = true;
     Rig.Click(SlotsReset);
     Rig.Click(SlotsReset);
