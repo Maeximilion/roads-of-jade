@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ActionBars.h"
 #include "CombatRules.h"
 #include "Misc/AutomationTest.h"
 #include "ReferenceSkeleton.h"
@@ -218,6 +219,83 @@ bool FArenaNextSwingTest::RunTest(const FString& Parameters)
     Now = FMath::Max(Now + 500, Fight.Find(Player)->GlobalReadyMs);
     TestEqual(TEXT("A spell"), Fight.StartAbility(Player, TEXT("FireBolt"), Now), ECombatResult::Accepted);
     TestTrue(TEXT("casts without a strike"), Fight.Find(Player)->bCasting && !GetComingBlow(Fight, Player, Now).IsSet());
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaStanceTest, "RoadsOfJade.CombatArena.Stance", TestFlags)
+
+bool FArenaStanceTest::RunTest(const FString& Parameters)
+{
+    // Who is in a fight.
+    FCharacterProfile Character = FCharacterProfile::Create(TEXT("China")).GetValue();
+    TestTrue(TEXT("The weapon is equipped"), Character.TryEquipWeapon(TEXT("Hengdao")));
+    Character.Progress.Level = 12;
+    TestTrue(TEXT("The spell is learnt"), Character.TrySetChinaMasteries({ { FName(TEXT("Hengdao")), 1 } }, { { FName(TEXT("Fire")), 1 } }));
+    FCombatEncounter Fight(GetBaseCombatRules());
+    const int32 Player = Fight.AddPlayer(Character, FIntPoint::ZeroValue);
+    const int32 Quiet = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 200, 0 }, 100000 });
+    const int32 Angry = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 200 }, 100000, 1, 250, 1000 });
+    const auto IsFighting = [&Fight](const int32 Id, const int32 Other) { return GetStance(Fight, Id, Other) == EStance::Fight; };
+    TestFalse(TEXT("Not beside an opponent who does nothing"), IsFighting(Player, Quiet));
+    TestFalse(TEXT("Nobody fights somebody unknown"), IsFighting(Player, 999) || IsFighting(999, Quiet));
+    Fight.SelectTarget(Player, Quiet, 0);
+    TestEqual(TEXT("A spell opens the fight"), Fight.StartAbility(Player, TEXT("FireBolt"), 0), ECombatResult::Accepted);
+    TestTrue(TEXT("The player casts at it"), Fight.Find(Player)->bCasting && IsFighting(Player, Quiet));
+    Fight.CancelCast(Player, 0);
+    TestFalse(TEXT("and no longer"), IsFighting(Player, Quiet));
+    Fight.SetAutoAttack(Player, true, 0);
+    Fight.StartAttack(Player, 0);
+    TestTrue(TEXT("The player attacks"), IsFighting(Player, Quiet));
+    TestFalse(TEXT("only this one"), IsFighting(Player, Angry));
+    Fight.SelectTarget(Player, Angry, 1);
+    Fight.StartAttack(Player, 1);
+    // The swing at the other one has to pass first.
+    constexpr int64 Struck = 1600;
+    Fight.AdvanceTo(Struck);
+    Fight.CancelCast(Player, Struck);
+    TestTrue(TEXT("The opponent goes on after the player has stopped"), Fight.Find(Player)->AttackTargetId == 0 && IsFighting(Player, Angry));
+    TestFalse(TEXT("the quiet one does not"), IsFighting(Player, Quiet));
+    Fight.SetHidden(Angry, true, Struck);
+    TestTrue(TEXT("Out of sight is a pause"), GetStance(Fight, Player, Angry) == EStance::Pause);
+    Fight.SetHidden(Angry, false, Struck);
+    TestTrue(TEXT("Seen again"), IsFighting(Player, Angry));
+    UseBarContent(Fight, Player, SitAction, Struck);
+    TestTrue(TEXT("Who sits puts the blade down, though the opponent goes on"), Fight.Find(Player)->bSeated && GetStance(Fight, Player, Angry) == EStance::AtEase);
+
+    // How long the stance is held.
+    FArenaStance Stance;
+    const auto Go = [&Stance](const EStance Wanted, const float Seconds)
+    {
+        for (int32 Step = 0; Step < FMath::RoundToInt32(Seconds / Frame); ++Step)
+        {
+            Stance.Advance(Wanted, Frame);
+        }
+        return Stance.GetWeight();
+    };
+    TestEqual(TEXT("At ease"), Go(EStance::Pause, 1.0f), 0.0f);
+    TestTrue(TEXT("It is taken without a jump"), Go(EStance::Fight, 0.1f) > 0.2f && Stance.GetWeight() < 0.5f);
+    TestEqual(TEXT("and held"), Go(EStance::Fight, 1.0f), 1.0f);
+    TestEqual(TEXT("through a pause"), Go(EStance::Pause, 2.9f), 1.0f);
+    TestTrue(TEXT("Then the blade goes down, without a jump either"), Go(EStance::Pause, 0.25f) > 0.2f && Stance.GetWeight() < 0.8f);
+    TestEqual(TEXT("all the way"), Go(EStance::Pause, 0.3f), 0.0f);
+    Go(EStance::Fight, 1.0f);
+    TestTrue(TEXT("Sitting down does not wait for the pause to end"), Go(EStance::AtEase, 0.15f) > 0.2f && Stance.GetWeight() < 0.8f);
+    TestEqual(TEXT("the blade is down"), Go(EStance::AtEase, 0.2f), 0.0f);
+    TestEqual(TEXT("and stays there"), Go(EStance::Pause, 0.5f), 0.0f);
+    float Least = 1.0f;
+    float Most = 0.0f;
+    float LoopLeast = 2.0f;
+    float LoopMost = 0.0f;
+    for (int32 Step = 0; Step < 400; ++Step)
+    {
+        Go(EStance::Fight, Frame);
+        Least = FMath::Min(Least, Stance.GetTime(0.0f));
+        Most = FMath::Max(Most, Stance.GetTime(0.0f));
+        LoopLeast = FMath::Min(LoopLeast, Stance.GetTime(2.0f));
+        LoopMost = FMath::Max(LoopMost, Stance.GetTime(2.0f));
+    }
+    TestTrue(TEXT("A loop plays from its start to its end and no further"), LoopLeast >= 0.0f && LoopLeast < 0.05f && LoopMost > 1.95f && LoopMost < 2.0f);
+    TestTrue(TEXT("Without a loop it sways a little, from the first moment of the strikes"), Least < 0.002f && Most > 0.07f && Most <= 0.0801f);
     return true;
 }
 

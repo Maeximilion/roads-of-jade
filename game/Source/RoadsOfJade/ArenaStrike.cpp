@@ -14,6 +14,11 @@ constexpr float LateBlendSeconds = 0.04f;
 constexpr float BlendInSeconds = 0.12f;
 constexpr float BlendOutSeconds = 0.25f;
 constexpr float HoldRate = 0.06f;
+constexpr float StanceHeldSeconds = 3.0f;
+constexpr float StanceBlendSeconds = 0.3f;
+// Without a loop: how far into the first strike the stance sways, and how long one breath takes.
+constexpr double SwayClipSeconds = 0.08;
+constexpr double SwaySeconds = 3.2;
 constexpr double HeavyHoldSeconds = 0.1;
 constexpr double LightHoldSeconds = 0.035;
 constexpr double LightShare = 0.34;
@@ -29,38 +34,42 @@ struct FArenaMovesProxy : FAnimSingleNodeInstanceProxy
         FAnimSingleNodeInstanceProxy::PreUpdate(Instance, DeltaSeconds);
         const UArenaMoves& Moves = *CastChecked<UArenaMoves>(Instance);
         Strikes = Moves.Strikes;
+        Stance = Moves.Stance ? Moves.Stance.Get() : Strikes;
         Pose = Moves.Pose;
     }
 
     virtual bool Evaluate(FPoseContext& Output) override
     {
         const bool bDone = FAnimSingleNodeInstanceProxy::Evaluate(Output);
-        Add(Output, Pose.OldTime, Pose.OldWeight);
-        Add(Output, Pose.Time, Pose.Weight);
+        // Who runs, runs as always, with the whole body.
+        Add(Output, Stance, Pose.StanceTime, Pose.StanceWeight * Pose.LegWeight, 1.0f);
+        Add(Output, Strikes, Pose.OldTime, Pose.OldWeight, Pose.LegWeight);
+        Add(Output, Strikes, Pose.Time, Pose.Weight, Pose.LegWeight);
         return bDone;
     }
 
 private:
-    void Add(FPoseContext& Output, const float Time, const float Weight) const
+    static void Add(FPoseContext& Output, const UAnimSequence* Clip, const float Time, const float Weight, const float LegWeight)
     {
-        if (!Strikes || Weight <= 0.0f)
+        if (!Clip || Weight <= 0.0f)
         {
             return;
         }
-        FPoseContext Strike(Output);
-        FAnimationPoseData Data(Strike);
-        Strikes->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Time)));
+        FPoseContext Over(Output);
+        FAnimationPoseData Data(Over);
+        Clip->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Time)));
         const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
         const int32 Upper = Bones.GetReferenceSkeleton().FindBoneIndex(UpperBody);
         for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
         {
             const int32 Index = Bones.MakeMeshPoseIndex(Bone).GetInt();
             const bool bUpper = Upper != INDEX_NONE && (Index == Upper || Bones.GetReferenceSkeleton().BoneIsChildOf(Index, Upper));
-            Output.Pose[Bone].BlendWith(Strike.Pose[Bone], Weight * (bUpper ? 1.0f : Pose.LegWeight));
+            Output.Pose[Bone].BlendWith(Over.Pose[Bone], Weight * (bUpper ? 1.0f : LegWeight));
         }
     }
 
     const UAnimSequence* Strikes = nullptr;
+    const UAnimSequence* Stance = nullptr;
     FArenaStrikePose Pose;
 };
 }
@@ -102,6 +111,35 @@ TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, const int32 
         return {};
     }
     return FComingBlow{ static_cast<float>(FMath::Max<int64>(0, AtMs - NowMs)) / 1000.0f, Ability != nullptr };
+}
+
+EStance GetStance(const FCombatEncounter& Fight, const int32 PlayerId, const int32 OpponentId)
+{
+    const FCombatant* Player = Fight.Find(PlayerId);
+    if (!Player || Player->IsDefeated() || Player->bSeated)
+    {
+        return EStance::AtEase;
+    }
+    const FCombatant* Opponent = Fight.Find(OpponentId);
+    if (!Opponent || Opponent->IsDefeated() || Opponent->bGone || Opponent->bHidden)
+    {
+        return EStance::Pause;
+    }
+    return Player->AttackTargetId == OpponentId || (Player->bCasting && Player->CastTargetId == OpponentId)
+        || (Opponent->AggroId.IsSet() && *Opponent->AggroId == PlayerId) ? EStance::Fight : EStance::Pause;
+}
+
+void FArenaStance::Advance(const EStance Wanted, const float DeltaSeconds)
+{
+    Left = Wanted == EStance::Fight ? StanceHeldSeconds : Wanted == EStance::Pause ? Left - DeltaSeconds : 0.0f;
+    Weight = FMath::FInterpConstantTo(Weight, Left > 0.0f ? 1.0f : 0.0f, DeltaSeconds, 1.0f / StanceBlendSeconds);
+    Seconds += DeltaSeconds;
+}
+
+float FArenaStance::GetTime(const float LoopSeconds) const
+{
+    return static_cast<float>(LoopSeconds > 0.0f ? FMath::Fmod(Seconds, static_cast<double>(LoopSeconds))
+        : SwayClipSeconds * (0.5 - 0.5 * FMath::Cos(UE_DOUBLE_TWO_PI * Seconds / SwaySeconds)));
 }
 
 void FArenaStrikes::Begin(const int32 Strike, const float Time, const float InBlendSeconds)
