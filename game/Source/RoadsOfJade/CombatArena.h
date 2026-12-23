@@ -184,6 +184,10 @@ private:
     void MarkPress();
     void OnFrameEnd();
     bool WriteReadability();
+    // -RojArenaTrial=<run>: one run of the readability test from practice to its end, with the settings of that run.
+    // -RojArenaTrialReaction=<ms>: a scripted player takes it and walks away that long after a heavy attack begins.
+    void StartTrial();
+    void RunTrial(double Now);
     // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
     // -RojArenaHud=<size><A or B>, for example 150B, shows it with these settings without saving them.
     void RunCheckStep();
@@ -201,11 +205,17 @@ private:
     int32 CheckSteps = 0;
     int32 CheckShots = 0;
     int32 CheckFullSteps = 0;
+    // Walks to the right by itself: in the check and for the scripted player of a trial.
     bool bCheckRuns = false;
 
     RoadsOfJade::FReadabilityLog Readability;
     FString ReadabilityFile;
     bool bReadabilityHead = false;
+    FString TrialRun;
+    double TrialEndsAt = -1.0;
+    // Of the scripted player; negative for a person.
+    double TrialReaction = -1.0;
+    double SignSeenAt = -1.0;
     // Waits for the next try while another program holds the file.
     FString UnwrittenRows;
     FDelegateHandle FrameEnd;

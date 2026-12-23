@@ -2,6 +2,18 @@
 
 namespace RoadsOfJade
 {
+namespace
+{
+// Start value of #27: eight of ten.
+constexpr int32 PassPercent = 80;
+}
+
+void FReadabilityLog::StartTrial(const int32 InPractice, const int32 InCounted)
+{
+    Practice = InPractice;
+    Counted = InCounted;
+}
+
 void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
 {
     const TArray<FCombatEvent>& Events = Fight.GetEvents();
@@ -9,13 +21,19 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
     {
         Seen = &Fight;
         Cursor = 0;
+        Signs.Reset();
     }
     NowMs = Fight.GetNowMs();
+    const FCombatant* Player = Fight.Find(PlayerId);
     for (; Cursor < Events.Num(); ++Cursor)
     {
         const FCombatEvent& Event = Events[Cursor];
+        if (Event.Type == ECombatEventType::AttackWindUp && Event.TargetId == PlayerId && Player)
+        {
+            Signs.Add(Event.SourceId, FSign{ Event.TimeMs, Player->PositionCm });
+        }
         // Who was already defeated, gone or hidden at the impact walked out of nothing.
-        if (Event.Type != ECombatEventType::AreaStruck || Event.TargetId != PlayerId || Event.Reason != ECombatResult::Accepted)
+        if (Event.Type != ECombatEventType::AreaStruck || Event.TargetId != PlayerId || Event.Reason != ECombatResult::Accepted || IsTrialOver())
         {
             continue;
         }
@@ -25,13 +43,35 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         {
             bHit |= Events[Next].Type == ECombatEventType::Hit && Events[Next].SourceId == Event.SourceId && Events[Next].TargetId == PlayerId;
         }
-        ++(bHit ? Hit : Evaded);
-        Rows += FString::Printf(TEXT("%lld;heavy;%s;%s\n"), Event.TimeMs, *Event.AbilityId.ToString(), bHit ? TEXT("hit") : TEXT("evaded"));
+        const bool bPractice = Practice > 0;
+        bPractice ? --Practice : ++(bHit ? Hit : Evaded);
+        const FSign Sign = Signs.FindRef(Event.SourceId, FSign{ Event.TimeMs });
+        const auto Ms = [](const int64 Value) { return Value < 0 ? FString() : FString::Printf(TEXT("%lld"), Value); };
+        Rows += FString::Printf(TEXT("%lld;%s;%s;%s;%lld;%s;%s\n"), Event.TimeMs, bPractice ? TEXT("practice") : TEXT("heavy"), *Event.AbilityId.ToString(),
+            bHit ? TEXT("hit") : TEXT("evaded"), Event.TimeMs - Sign.StartMs, *Ms(Sign.MovedMs), *Ms(Sign.LeftMs));
+    }
+    for (TPair<int32, FSign>& Sign : Signs)
+    {
+        const FCombatant* Enemy = Fight.Find(Sign.Key);
+        if (!Player || !Enemy || !Enemy->IsWindingUpHeavy())
+        {
+            continue;
+        }
+        const int64 SinceMs = NowMs - Sign.Value.StartMs;
+        if (Sign.Value.MovedMs < 0 && Player->PositionCm != Sign.Value.PlayerCm)
+        {
+            Sign.Value.MovedMs = SinceMs;
+        }
+        Sign.Value.LeftMs = IsInArea(*Enemy, Player->PositionCm) ? -1 : Sign.Value.LeftMs < 0 ? SinceMs : Sign.Value.LeftMs;
     }
 }
 
 void FReadabilityLog::AddResponse(const double Milliseconds)
 {
+    if (Practice > 0 || IsTrialOver())
+    {
+        return;
+    }
     Responses.Add(Milliseconds);
     Rows += FString::Printf(TEXT("%lld;response;;%.1f\n"), NowMs, Milliseconds);
 }
@@ -55,6 +95,8 @@ FString FReadabilityLog::TakeRows()
 FString FReadabilityLog::GetSummary() const
 {
     return FString::Printf(TEXT("heavy attacks: %d of %d walked out of; key to picture: %d presses, median %.1f ms, 95%% within %.1f ms"),
-        Evaded, Evaded + Hit, Responses.Num(), GetResponse(0.5), GetResponse(0.95));
+        Evaded, Evaded + Hit, Responses.Num(), GetResponse(0.5), GetResponse(0.95))
+        + (Counted == 0 ? TEXT("") : !IsTrialOver() ? TEXT("; trial not finished")
+            : Evaded * 100 >= Counted * PassPercent ? TEXT("; trial passed") : TEXT("; trial not passed"));
 }
 }

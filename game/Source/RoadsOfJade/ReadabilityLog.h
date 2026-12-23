@@ -10,6 +10,10 @@ namespace RoadsOfJade
 class FReadabilityLog
 {
 public:
+    // A trial: the first heavy attacks are practice and only leave a row, the next ones count, and then it is over.
+    void StartTrial(int32 InPractice, int32 InCounted);
+    bool IsTrialOver() const { return Counted > 0 && Evaded + Hit >= Counted; }
+
     // Reads new events; heavy attacks on this player count as walked out of or as a hit.
     void Read(const FCombatEncounter& Fight, int32 PlayerId);
     // From reading a key to handing the picture with its answer to the graphics card.
@@ -20,7 +24,8 @@ public:
     // The value that this share of the responses does not exceed; 0 without any.
     double GetResponse(double Share) const;
 
-    // Rows since the last call, "fight ms;what;attack;value" each.
+    // Rows since the last call, "fight ms;what;attack;value" each. A heavy attack adds ";sign;moved;left": from its start
+    // to the impact, to the player's first step and to leaving the area for good, in ms and empty for never.
     FString TakeRows();
     FString GetSummary() const;
 
@@ -29,8 +34,20 @@ private:
     const FCombatEncounter* Seen = nullptr;
     int64 NowMs = 0;
     int32 Cursor = 0;
+    int32 Practice = 0;
+    // 0 outside a trial.
+    int32 Counted = 0;
     int32 Evaded = 0;
     int32 Hit = 0;
+    // The attacks on the player that wind up now, by enemy.
+    struct FSign
+    {
+        int64 StartMs;
+        FIntPoint PlayerCm;
+        int64 MovedMs = -1;
+        int64 LeftMs = -1;
+    };
+    TMap<int32, FSign> Signs;
     TArray<double> Responses;
     FString Rows;
 };
