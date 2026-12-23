@@ -184,6 +184,7 @@ public:
     void Unleash();
 
     RoadsOfJade::FActionBars Bars;
+    TSharedPtr<SCombatHud> Hud;
     // Where the bars and HUD settings are kept on this computer.
     FString BarsFile;
 
@@ -206,6 +207,8 @@ private:
     void OnDigit(FKey Key);
     void OnPage(FKey Key);
     void OnAbilityWindow();
+    // Arrow keys and Del in the ability window.
+    void OnPick(FKey Key);
     void OnEscape();
     void OnWheel(FKey Key);
     // -RojArenaReadability=<file>: counts for the readability test (docs/readability-test.md); the picture does not change.
@@ -225,7 +228,6 @@ private:
     // Presses the left button on the opponent, through the HUD as the mouse would.
     void ClickOpponent(const RoadsOfJade::FCombatant& Foe);
 
-    TSharedPtr<SCombatHud> Hud;
 
     // Sounds and effects of this computer, with -RojArenaEffects=<object path>.
     UPROPERTY()

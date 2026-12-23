@@ -49,7 +49,13 @@ public:
     static bool IsAnnounced(const RoadsOfJade::FCombatant& Foe);
     // Whether the announced attack would hit someone who stays at this point.
     static bool Threatens(const RoadsOfJade::FCombatant& Foe, FIntPoint PointCm);
-    // Esc: the menu first, then the top-most window; false when nothing was open.
+    // Filling slots by keyboard, while the ability window is open: Step chooses the next entry, one column and one row
+    // at a time; the empty choice clears a slot. The next slot key places it.
+    void Pick(FIntPoint Step);
+    void PickEmpty() { SetPicked(NAME_None); }
+    // False when nothing is chosen: then the key uses its slot as always.
+    bool PlacePicked(RoadsOfJade::FActionSlotRef Slot);
+    // Esc: the menu first, then the choice, then the top-most window; false when nothing was open.
     bool CloseTop();
 
     virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(1920.0, 1080.0); }
@@ -82,6 +88,8 @@ public:
     FName GetInterruptedCast() const;
 
 private:
+    static constexpr int32 AbilityColumns = 2;
+
     enum class EHit : uint8
     {
         Slot,
@@ -175,6 +183,8 @@ private:
     const FHit* HitAt(FVector2D Local) const;
     void Save() const;
     void ToggleOption(int32 Option);
+    void SetPicked(FName Content);
+    void NoticeSlotsLocked();
     void Click(const FHit& Hit);
     void DragTo(FVector2D Local);
     static int32 GetDisplayFocus(const RoadsOfJade::FCombatant& Self, int64 Now);
@@ -212,6 +222,8 @@ private:
     bool bMenuOpen = false;
     // Open windows, the top-most last.
     TArray<EWindow> OpenWindows;
+    // The entry of the ability window chosen by keyboard, None to clear a slot.
+    TOptional<FName> Picked;
     // Unset until the player moves the window by its title.
     TOptional<FVector2D> WindowPositions[static_cast<int32>(EWindow::Count)];
     FText NoticeText;

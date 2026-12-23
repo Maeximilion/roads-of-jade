@@ -982,17 +982,27 @@ void SCombatHud::PaintAbilities(FCombatHudPainter& Paint) const
 {
     const float U = Paint.U;
     const TArray<FName> Content = Controller->GetArena()->GetWindowContent();
-    const int32 Rows = FMath::DivideAndRoundUp(Content.Num(), 2);
+    const int32 Rows = FMath::DivideAndRoundUp(Content.Num(), AbilityColumns);
     const FVector2D At = PaintWindowFrame(Paint, EWindow::Abilities, LOCTEXT("AbilityWindow", "Abilities and supplies"),
-        FVector2D(350.0, 56.0 + Rows * 46.0), FVector2D(30.0, 202.0) * U);
+        FVector2D(350.0, 76.0 + Rows * 46.0), FVector2D(30.0, 202.0) * U);
     const float Size = 40.0f * U;
     for (int32 Index = 0; Index < Content.Num(); ++Index)
     {
-        const FVector2D SlotAt = At + FVector2D((Index % 2) * 165.0, (Index / 2) * 46.0) * U;
+        const FVector2D SlotAt = At + FVector2D((Index % AbilityColumns) * 165.0, (Index / AbilityColumns) * 46.0) * U;
+        if (Picked == Content[Index])
+        {
+            Paint.Box(SlotAt - FVector2D(4.0, 3.0) * U, FVector2D(162.0 * U, Size + 6.0 * U), Gold.CopyWithNewOpacity(0.22f));
+            Paint.Frame(SlotAt - FVector2D(4.0, 3.0) * U, FVector2D(162.0 * U, Size + 6.0 * U), Gold, 1.5f * U);
+        }
         PaintSlot(Paint, SlotAt, Size, Content[Index], FText::GetEmpty(), false);
         Paint.Text(SlotAt + FVector2D(Size + 8.0 * U, Size * 0.5), NameOf(Content[Index]), 12.0f, Paper, LeftMiddle);
         Hits.Add({ FBox2D(SlotAt, SlotAt + FVector2D(160.0 * U, Size)), EHit::WindowItem, {}, 0, Content[Index] });
     }
+    // The only words that tell of the keyboard.
+    const FText Help = !Picked ? LOCTEXT("PickHelp", "Arrow keys: choose   Del: empty a slot")
+        : Picked->IsNone() ? LOCTEXT("PickClear", "Empty which slot? 1 to 0, own bar with Alt")
+        : LOCTEXT("PickPlace", "Place it where? 1 to 0, own bar with Alt");
+    Paint.Text(At + FVector2D(0.0, Rows * 46.0 + 8.0) * U, Help, 12.0f, Picked ? Paper : Dim, LeftMiddle);
 }
 
 void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
