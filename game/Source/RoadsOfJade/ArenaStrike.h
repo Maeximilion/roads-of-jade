@@ -32,6 +32,14 @@ struct FArenaStrike
     // How long the movement almost stands still at the hit.
     UPROPERTY(EditAnywhere, Category = "Strike")
     float HoldSeconds = 0.0f;
+
+    // The part in which the blade cuts, for the trail behind it; without it the effect goes by the speed of the blade
+    // during this strike.
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float SwingStart = 0.0f;
+
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float SwingEnd = 0.0f;
 };
 
 // The clip over the running figure: the strike and, until it covers it, the one it takes over from.
@@ -57,6 +65,18 @@ struct FComingBlow
 // swing of a running attack. A client knows all three in advance. Unset when nothing can be foreseen.
 TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, int32 PlayerId, int64 NowMs);
 
+// The strike as the effects on the blade see it.
+struct FBladeStrike
+{
+    // Another one for every strike while the blade cuts, None outside of that and Unknown when the strikes do not tell.
+    static constexpr int32 None = -1;
+    static constexpr int32 Unknown = 0;
+    int32 Number = Unknown;
+    bool bBig = false;
+    // Seconds of the clip; they stand almost still at the hit.
+    float Time = 0.0f;
+};
+
 // Places the strikes so that the blade lands when the server reports the hit. Show only: the server never waits for it.
 class FArenaStrikes
 {
@@ -66,6 +86,7 @@ public:
     bool Land(const TArray<FArenaStrike>& Strikes, bool bAbility);
     void Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, float DeltaSeconds);
     const FArenaStrikePose& GetPose() const { return Pose; }
+    FBladeStrike GetBlade(const TArray<FArenaStrike>& Strikes) const;
 
 private:
     void Begin(int32 Strike, float Time, float InBlendSeconds);
@@ -74,6 +95,8 @@ private:
     // The strike that plays, none while it fades out.
     int32 Current = INDEX_NONE;
     int32 Next = 0;
+    // Counts every strike that begins; a float still tells the numbers apart.
+    int32 Number = 0;
     // Winding up for a hit the server has not reported yet.
     bool bWaiting = false;
     float HoldLeft = 0.0f;

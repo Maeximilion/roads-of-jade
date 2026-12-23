@@ -104,6 +104,47 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The ability still strikes"), Player.Land(Strikes, true) && Pose.Time > 1.6f);
     TestTrue(TEXT("and takes over from what was seen"), Pose.OldWeight == 1.0f && Pose.OldTime == Before);
 
+    // The window in which the blade cuts, for the trail: one number per strike, none outside.
+    TArray<FArenaStrike> Cutting = Strikes;
+    Cutting[0].SwingStart = 0.3f;
+    Cutting[0].SwingEnd = 0.6f;
+    Cutting[2].SwingStart = 1.5f;
+    Cutting[2].SwingEnd = 1.8f;
+    FArenaStrikes Cutter;
+    TestEqual(TEXT("Without windows nothing is known"), Cutter.GetBlade(Strikes).Number, FBladeStrike::Unknown);
+    TestEqual(TEXT("At rest it does not cut"), Cutter.GetBlade(Cutting).Number, FBladeStrike::None);
+    const auto Play = [&](const float Seconds, const TOptional<FComingBlow>& Blow, const float From, const float To, const bool bBig)
+    {
+        TSet<int32> Numbers;
+        TOptional<FComingBlow> Coming = Blow;
+        for (float Left = Seconds; Left > 0.0f; Left -= Frame)
+        {
+            if (Coming)
+            {
+                Coming->Seconds = Left;
+            }
+            Cutter.Advance(Cutting, Coming, Frame);
+            const FBladeStrike Blade = Cutter.GetBlade(Cutting);
+            const bool bIn = Blade.Time >= From && Blade.Time < To;
+            TestEqual(FString::Printf(TEXT("A number exactly within the window, at %.3f s"), Blade.Time), Blade.Number > 0, bIn);
+            TestEqual(TEXT("Big only while the big strike cuts"), Blade.bBig, bIn && bBig);
+            Numbers.Add(Blade.Number);
+        }
+        TestTrue(TEXT("Both sides of the window were seen"), Numbers.Contains(FBladeStrike::None) && Numbers.Num() > 1);
+        Numbers.Remove(FBladeStrike::None);
+        return Numbers;
+    };
+    TSet<int32> First = Play(0.5f, FComingBlow(), 0.3f, 0.6f, false);
+    Cutter.Land(Cutting, false);
+    First.Append(Play(0.35f, {}, 0.3f, 0.6f, false));
+    TestEqual(TEXT("One number for the whole strike"), First.Num(), 1);
+    Cutter.Land(Cutting, true);
+    const TSet<int32> Second = Play(0.6f, {}, 1.5f, 1.8f, true);
+    TestTrue(TEXT("Another one for the next"), Second.Num() == 1 && First.Intersect(Second).IsEmpty());
+    Cutter.Land(Cutting, false);
+    Cutter.Advance(Cutting, {}, Frame);
+    TestEqual(TEXT("A strike without a window of its own is unknown"), Cutter.GetBlade(Cutting).Number, FBladeStrike::Unknown);
+
     FArenaStrikes Bare;
     TestTrue(TEXT("Without a clip an ability still throws the opponent back"), Bare.Land({}, true));
     TestFalse(TEXT("and the attack does not"), Bare.Land({}, false));

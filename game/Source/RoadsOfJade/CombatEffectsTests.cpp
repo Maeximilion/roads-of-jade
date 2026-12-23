@@ -570,6 +570,47 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A full swing of the arm"), Thrusts.Swing, 1.0f, 0.01f);
     TestTrue(TEXT("does not turn the blade against its base"), Thrusts.Tempo.IsNearlyZero(1.0));
     TestEqual(TEXT("Nobody without a blade swings"), Effects->GetBladeMotion(3).Swing, 0.0f);
+    TestEqual(TEXT("Nobody told what the blade does"), Effects->GetBladeMotion(Own).Strike.Number, FBladeStrike::Unknown);
+
+    // The trail: the tip at 700 cm/s is halfway between its first and its full speed.
+    FBladeStrike Now{ FBladeStrike::None };
+    Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure, [&Now] { return Now; });
+    const auto Go = [&](const float ClipSeconds, const double CmPerSecond)
+    {
+        Now.Time += ClipSeconds;
+        Blade->AddRelativeLocation(FVector(0.0, 0.0, CmPerSecond * ClipSeconds));
+        Figure->AddWorldOffset(FVector(1000.0 * Frame, 0.0, 0.0));
+        Effects->Tick(Frame);
+        return Effects->GetBladeMotion(Own);
+    };
+    const FBladeMotion WindUp = Go(Frame, 700.0);
+    TestTrue(TEXT("The way back leaves no trail"), WindUp.Strike.Number == FBladeStrike::None && WindUp.Force == 0.0f);
+    Now.Number = 7;
+    Now.bBig = true;
+    Go(Frame, 700.0);
+    const FBladeMotion Cuts = Go(Frame, 700.0);
+    TestTrue(TEXT("The cut does"), Cuts.Strike.Number == 7 && Cuts.Strike.bBig);
+    TestEqual(TEXT("with the speed of the tip, not of the runner"), Cuts.Force, 0.5f, 0.01f);
+    TestEqual(TEXT("The stop at the hit does not weaken it"), Go(Frame * 0.06f, 700.0).Force, 0.5f, 0.02f);
+    TestEqual(TEXT("nor does a clip that waits"), Go(0.0f, 700.0).Force, 0.5f, 0.02f);
+    Figure->AddWorldRotation(FRotator(0.0, 10.0, 0.0));
+    TestEqual(TEXT("nor does a figure that turns meanwhile strengthen it"), Go(Frame * 0.06f, 700.0).Force, 0.5f, 0.02f);
+    // Around its base: only the tip goes 700 cm/s, the middle 420 and the base not at all.
+    Blade->AddLocalRotation(FRotator(0.0, FMath::RadiansToDegrees(700.0 / 60.0 * Frame), 0.0));
+    TestEqual(TEXT("It is the tip that counts"), Go(Frame, 0.0).Force, 0.5f, 0.02f);
+    TestEqual(TEXT("A slow tip has none"), Go(Frame, 200.0).Force, 0.0f, 0.01f);
+    Now.Number = FBladeStrike::None;
+    TestEqual(TEXT("It ends with the cut"), Go(Frame, 1500.0).Force, 0.0f);
+
+    // How far away a blade began to burn does not matter, how far away a hit is does.
+    const auto Layers = [Effects](const ECombatCue Kind, const double DistanceCm)
+    {
+        FCombatCue Cue;
+        Cue.Cue = Kind;
+        return Effects->Choose(Cue, false, { { EEffectLevel::Ultra, EEffectLevel::Ultra, EEffectLevel::Ultra } }, DistanceCm).Num();
+    };
+    TestEqual(TEXT("A blade far away"), Layers(ECombatCue::WeaponGlow, 1.0e6), 4);
+    TestEqual(TEXT("A hit far away"), Layers(ECombatCue::Hit, 1.0e6), 2);
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
     return true;

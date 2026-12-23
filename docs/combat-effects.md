@@ -44,6 +44,14 @@ The second switch is optional: the stage of the weapon's element, 1 to 4. Every 
 
 Two more values, both optional, follow the blade in every frame: `User.Tempo` is the speed of its middle against its base in cm/s as a world vector, `User.Schwung` runs from 0 at rest to 1 at 1100 cm/s, measured against the figure: who only runs does not swing. The effect moves after the pose of the figure, so the flames do not trail the blade.
 
+Three more describe the strike of a [figure](combat-arena.md#strikes-and-flinches), for a trail behind the blade:
+
+| Value | Meaning |
+| --- | --- |
+| `User.Hieb` | A number above 0 while the blade cuts, another one for every strike; -1 outside of a cut; 0 when the stand-ins name no cut for this strike, then an effect has to go by the speed of the blade |
+| `User.Kraft` | While `User.Hieb` is above 0: 0 to 1, smoothly from 3 to 11 m/s of the tip against the figure, in the time of the clip; it keeps its value while the movement almost stands at the hit, so the trail does not tear. Otherwise 0 |
+| `User.Gross` | 1 while `User.Hieb` is above 0 and the strike is the big one, else 0 |
+
 ## The set
 
 - **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing; left empty they fit everything. Nothing that fits means silence.
@@ -76,5 +84,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
-| `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm |
+| `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm; the strength of the trail in the time of the clip, and that a blade far away keeps its layers |
 | `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |
