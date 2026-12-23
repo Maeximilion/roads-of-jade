@@ -108,6 +108,16 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
         Figures->FollowOpponent(Near, FVector(0.0, 0.0, -90.0), 0.016f);
     }
     TestTrue(TEXT("Arrives"), Figures->GetOpponent()->GetComponentLocation().Equals(Near, 1.0));
+    // A heavy hit pushes the mesh back from the player and it returns; without a clip the player does not strike.
+    const USceneComponent* Model = Figures->GetOpponent()->GetChildComponent(0);
+    Figures->Flinch(Figures->Strike(true));
+    double Pushed = 0.0;
+    for (int32 Step = 0; Step < 120; ++Step)
+    {
+        Figures->FollowOpponent(Near, FVector(0.0, 0.0, -90.0), 0.016f);
+        Pushed = FMath::Min(Pushed, Model->GetRelativeLocation().X);
+    }
+    TestTrue(TEXT("Thrown back and up again"), Pushed < -20.0 && Model->GetRelativeLocation().Equals(FVector::ZeroVector, 0.5));
     Figures->FollowOpponent({}, FVector::ZeroVector, 0.016f);
     TestFalse(TEXT("A defeated opponent is gone"), Figures->GetOpponent()->IsVisible());
 

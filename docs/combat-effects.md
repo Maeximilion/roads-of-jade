@@ -40,6 +40,8 @@ The blade belongs to the [local stand-in](combat-arena.md#local-stand-ins-option
 
 `User.Length` is the length of the blade at the figure's normal size and `User.Seconds` and `User.Width` are 0, because neither is known. The effect takes on the size of the figure, which grows while unleashed, and not the scale that fits the model into the hand.
 
+Two more values, both optional, follow the blade in every frame: `User.Tempo` is the speed of its middle against its base in cm/s as a world vector, `User.Schwung` runs from 0 at rest to 1 at 1100 cm/s. The effect moves after the pose of the figure, so the flames do not trail the blade.
+
 ## The set
 
 - **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing; left empty they fit everything. Nothing that fits means silence.

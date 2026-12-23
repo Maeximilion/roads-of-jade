@@ -207,6 +207,8 @@ class ACombatEffects : public AActor
 
 public:
     ACombatEffects();
+    // Tells the effects on the blades how fast they move, once the figures have their pose.
+    virtual void Tick(float DeltaSeconds) override;
     // Never on a dedicated server.
     static bool RunsIn(const ENetMode Mode) { return Mode != NM_DedicatedServer; }
 
@@ -269,6 +271,9 @@ private:
         TArray<FName> Reasons;
         // What glows now.
         FGlow Glow;
+        // Its middle and base in the last frame, and the smoothed speed of the middle in cm/s.
+        TOptional<TPair<FVector, FVector>> Last;
+        FVector Speed = FVector::ZeroVector;
     };
     TMap<int32, FWorn> Weapons;
 };

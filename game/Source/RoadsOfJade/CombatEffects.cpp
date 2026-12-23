@@ -20,6 +20,10 @@ namespace
 constexpr double HitHeightCm = 100.0;
 // Short, so that an aborted build-up does not run into the sound of the abort.
 constexpr float FadeSeconds = 0.03f;
+// Where on the blade its speed is measured, how fast the measure follows, and the speed in cm/s of a full swing.
+constexpr double BladeMiddle = 0.6;
+constexpr float SpeedRate = 40.0f;
+constexpr double FullSwing = 1100.0;
 
 bool IsDanger(const ECombatCue Cue)
 {
@@ -185,6 +189,46 @@ int32 RoadsOfJade::PickTake(const int32 Takes, const int32 Last, FRandomStream& 
 ACombatEffects::ACombatEffects()
 {
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.TickGroup = TG_PostPhysics;
+}
+
+void ACombatEffects::Tick(const float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    for (TPair<int32, FWorn>& Weapon : Weapons)
+    {
+        FWorn& Worn = Weapon.Value;
+        if (!Worn.Blade.IsValid() || DeltaSeconds <= 0.0f)
+        {
+            Worn.Last.Reset();
+            continue;
+        }
+        const FTransform& Blade = Worn.Blade->GetComponentTransform();
+        const FVector Base = Blade.GetLocation();
+        const FVector Middle = Blade.TransformPosition(FVector(BladeMiddle * Worn.BladeCm, 0.0, 0.0));
+        const FVector MiddleSpeed = Worn.Last ? (Middle - Worn.Last->Key) / DeltaSeconds : FVector::ZeroVector;
+        const FVector BaseSpeed = Worn.Last ? (Base - Worn.Last->Value) / DeltaSeconds : FVector::ZeroVector;
+        Worn.Last = TPair<FVector, FVector>(Middle, Base);
+        Worn.Speed = FMath::VInterpTo(Worn.Speed, MiddleSpeed, DeltaSeconds, SpeedRate);
+#if !UE_SERVER
+        for (const FRunning& Glow : Running)
+        {
+            if (Glow.Cue != ECombatCue::WeaponGlow || Glow.SourceId != Weapon.Key)
+            {
+                continue;
+            }
+            for (const TWeakObjectPtr<UFXSystemComponent>& Effect : Glow.Effects)
+            {
+                if (UNiagaraComponent* Flames = Cast<UNiagaraComponent>(Effect.Get()))
+                {
+                    Flames->SetVariableVec3(TEXT("User.Tempo"), Worn.Speed - BaseSpeed);
+                    Flames->SetVariableFloat(TEXT("User.Schwung"), static_cast<float>(FMath::Min(Worn.Speed.Size() / FullSwing, 1.0)));
+                }
+            }
+        }
+#endif
+    }
 }
 
 void ACombatEffects::SetUp(UCombatEffectSet* InSet)
@@ -407,6 +451,9 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             {
                 // It grows and shrinks with the figure, also when it starts while the figure is large.
                 Effect->SetRelativeScale3D(FVector::OneVector);
+                // After the pose of the figure and Tick; before them the flames would trail the blade by a frame.
+                Effect->SetTickBehavior(ENiagaraTickBehavior::UseComponentTickGroup);
+                Effect->SetTickGroup(TG_PostUpdateWork);
             }
             if (Effect)
             {

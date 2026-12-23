@@ -1,7 +1,8 @@
 #include "ArenaStandIns.h"
 
-#include "Animation/AnimSingleNodeInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Animation/BlendSpace.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -10,6 +11,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/TextureCube.h"
+#include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 
 namespace
 {
@@ -19,6 +22,8 @@ constexpr float WalkingCmPerSecond = 15.0f;
 constexpr float TurnRate = 10.0f;
 // The rules move an enemy in one step per attack; the figure slides there quickly instead of jumping.
 constexpr float SlideRate = 12.0f;
+// How fast the legs change between the strike and the run.
+constexpr float LegRate = 8.0f;
 
 void Face(USceneComponent& Figure, const FVector& Direction, const float DeltaSeconds)
 {
@@ -52,6 +57,10 @@ AArenaFigures::AArenaFigures()
     Opponent->SetupAttachment(OpponentRoot);
     Opponent->SetVisibility(false);
     Opponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    OpponentBones = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("OpponentBones"));
+    OpponentBones->SetupAttachment(OpponentRoot);
+    OpponentBones->SetVisibility(false);
+    OpponentBones->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Fill = CreateDefaultSubobject<USkyLightComponent>(TEXT("Fill"));
     Fill->SetupAttachment(RootComponent);
     Fill->SetMobility(EComponentMobility::Movable);
@@ -77,7 +86,16 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
         // A blend space made by a script has no segments between its samples; only the editor's window calculates them.
         StandIns.PlayerMoves->ResampleData();
 #endif
-        Player->PlayAnimation(StandIns.PlayerMoves, true);
+        Player->SetAnimInstanceClass(UArenaMoves::StaticClass());
+        UArenaMoves* Moves = CastChecked<UArenaMoves>(Player->GetAnimInstance());
+        Moves->SetAnimationAsset(StandIns.PlayerMoves, true);
+        Moves->SetPlaying(true);
+        Moves->Strikes = StandIns.PlayerStrikes;
+        // The mode places the figure and its strike; the pose follows in the same frame.
+        if (AGameModeBase* Mode = GetWorld()->GetAuthGameMode())
+        {
+            Player->AddTickPrerequisiteActor(Mode);
+        }
     }
     const bool bHand = StandIns.PlayerMesh && Player->DoesSocketExist(StandIns.WeaponBone);
     UE_CLOG(StandIns.WeaponMesh && !bHand, LogTemp, Warning, TEXT("No weapon in the arena: the player's model has no bone %s"), *StandIns.WeaponBone.ToString());
@@ -95,8 +113,13 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
         Blade->SetRelativeLocationAndRotation(From, FRotationMatrix::MakeFromXZ(Along, FVector::ForwardVector).ToQuat());
         BladeCm = static_cast<float>((Along * Weapon->GetComponentScale() / PlayerRoot->GetComponentScale()).Size());
     }
-    Opponent->SetStaticMesh(StandIns.OpponentMesh);
-    Opponent->SetRelativeTransform(StandIns.OpponentPlacement);
+    Strikes = {};
+    StrikeTimes = StandIns.PlayerStrikes ? StandIns.Strikes : TArray<FArenaStrike>();
+    Opponent->SetStaticMesh(StandIns.OpponentFigure ? nullptr : StandIns.OpponentMesh.Get());
+    OpponentBones->SetSkinnedAssetAndUpdate(StandIns.OpponentFigure);
+    OpponentPlacement = StandIns.OpponentPlacement;
+    Opponent->SetRelativeTransform(OpponentPlacement);
+    OpponentBones->SetRelativeTransform(OpponentPlacement);
 }
 
 bool AArenaFigures::HasPlayer() const
@@ -106,7 +129,7 @@ bool AArenaFigures::HasPlayer() const
 
 bool AArenaFigures::HasOpponent() const
 {
-    return Opponent->GetStaticMesh() != nullptr;
+    return Opponent->GetStaticMesh() || OpponentBones->GetSkinnedAsset();
 }
 
 void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>& LookAt, const float Scale, const float DeltaSeconds)
@@ -125,8 +148,12 @@ void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>&
     {
         Face(*PlayerRoot, *LookAt - Ground, bJump ? 0.0f : DeltaSeconds);
     }
-    if (UAnimSingleNodeInstance* Moves = Player->GetSingleNodeInstance())
+    Strikes.Advance(StrikeTimes, SecondsToSwing, DeltaSeconds);
+    LegWeight = FMath::FInterpConstantTo(LegWeight, Speed > WalkingCmPerSecond ? 0.0f : 1.0f, DeltaSeconds, LegRate);
+    if (UArenaMoves* Moves = Cast<UArenaMoves>(Player->GetAnimInstance()))
     {
+        Moves->Pose = Strikes.GetPose();
+        Moves->Pose.LegWeight = LegWeight;
         // A larger figure takes longer steps, so its feet need the pace of a slower walk to stay on the ground.
         Moves->SetBlendSpacePosition(FVector(Speed / Scale, 0.0, 0.0));
     }
@@ -143,5 +170,19 @@ void AArenaFigures::FollowOpponent(const TOptional<FVector>& Ground, const FVect
     {
         OpponentRoot->SetWorldLocation(bAppears ? *Ground : FMath::VInterpTo(OpponentRoot->GetComponentLocation(), *Ground, DeltaSeconds, SlideRate));
         Face(*OpponentRoot, LookAt - *Ground, bAppears ? 0.0f : DeltaSeconds);
+        Flinches = bAppears ? RoadsOfJade::FArenaFlinch() : Flinches;
+        Flinches.Advance(DeltaSeconds);
+        OpponentSeconds += DeltaSeconds;
+        if (const USkinnedAsset* Bones = OpponentBones->GetSkinnedAsset())
+        {
+            OpponentBones->BoneSpaceTransforms = RoadsOfJade::GetFlinchPose(Bones->GetRefSkeleton(), OpponentSeconds, Flinches.GetBlow(), Flinches.GetAfter());
+            OpponentBones->MarkRefreshTransformDirty();
+        }
+        else
+        {
+            // Away from the player, a little aside, the front lifted.
+            const double Blow = Flinches.GetBlow();
+            Opponent->SetRelativeTransform(OpponentPlacement * FTransform(FRotator(9.0 * Blow, 0.0, 6.6 * Blow), FVector(-30.0, 10.5, 0.0) * Blow));
+        }
     }
 }
