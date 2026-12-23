@@ -252,6 +252,7 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
     {
         return;
     }
+    MapMetres = FMath::FInterpTo(MapMetres, MapRadius(MapStep), static_cast<double>(DeltaTime), 9.0);
     const TArray<FCombatEvent>& Events = Fight->GetEvents();
     if (Fight != SeenEncounter || Events.Num() < EventCursor)
     {
@@ -472,6 +473,9 @@ void SCombatHud::Click(const FHit& Hit)
         break;
     case EHit::Unleash:
         Controller->Unleash();
+        return;
+    case EHit::MapZoom:
+        MapStep = FMath::Clamp(MapStep + Hit.Value, 0, MapSteps - 1);
         return;
     case EHit::Target:
         Controller->UseContent(AttackAction);

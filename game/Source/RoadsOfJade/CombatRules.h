@@ -153,6 +153,22 @@ enum class ECombatantKind : uint8
     Object,
 };
 
+// The signs of the minimap, one per kind as in the reference: no job, guild or enmity of a player shows there.
+enum class EMapSign : uint8
+{
+    Player,
+    Npc,
+    Enemy,
+    Unique,
+};
+
+// All a client learns about a sign: no name, no ID and nothing of what somebody carries.
+struct FMapSign
+{
+    EMapSign Sign = EMapSign::Player;
+    FIntPoint PositionCm = FIntPoint::ZeroValue;
+};
+
 enum class ECombatResult : uint8
 {
     Accepted,
@@ -526,6 +542,11 @@ public:
     ECombatResult Stand(int32 PlayerId, int64 NowMs);
     // bInventoryFull comes from the server's inventory, never from the client.
     ECombatResult PickUpDrop(int32 PlayerId, int32 DropId, int64 NowMs, bool bInventoryFull = false);
+
+    // Everybody else the viewer may see on the minimap, up to its farthest reach. Decided here, so that a hidden player
+    // never reaches a client.
+    static constexpr int32 MapReachCm = 16000;
+    TArray<FMapSign> GetMapSigns(int32 ViewerId) const;
 
     // State of the caster's selection for the target ring of one ability.
     ECombatResult GetTargetStatus(int32 CasterId, FName AbilityId) const;

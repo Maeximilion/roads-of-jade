@@ -781,6 +781,18 @@ UTextureRenderTarget2D* ACombatArenaController::GetPortrait(const bool bUnleashe
     return Portrait ? Portrait->GetPicture(bUnleashed) : nullptr;
 }
 
+double ACombatArenaController::GetFacing() const
+{
+    const ACombatArenaMode* Arena = GetArena();
+    const AArenaFigures* Figures = Arena ? Arena->GetFigures() : nullptr;
+    if (Figures && Figures->HasPlayer())
+    {
+        return Figures->GetPlayer()->GetComponentRotation().Yaw;
+    }
+    // The cylinder has no front; it looks where the camera does.
+    return PlayerCameraManager ? PlayerCameraManager->GetCameraRotation().Yaw : 0.0;
+}
+
 void ACombatArenaController::FirstLayout()
 {
     for (int32 Index = 0; Index < FActionBars::MainSlots; ++Index)

@@ -1507,6 +1507,27 @@ void FCombatEncounter::SetBystander(const int32 Id)
     }
 }
 
+TArray<FMapSign> FCombatEncounter::GetMapSigns(const int32 ViewerId) const
+{
+    TArray<FMapSign> Signs;
+    const FCombatant* Viewer = Find(ViewerId);
+    if (!Viewer || Viewer->bGone)
+    {
+        return Signs;
+    }
+    for (const FCombatant& Other : Combatants)
+    {
+        if (Other.Id == ViewerId || Other.Kind == ECombatantKind::Object || Other.bHidden || Other.bGone || Other.IsDefeated()
+            || FVector2D::Distance(FVector2D(Other.PositionCm), FVector2D(Viewer->PositionCm)) > MapReachCm)
+        {
+            continue;
+        }
+        Signs.Add({ Other.Kind == ECombatantKind::Player ? EMapSign::Player : Other.Kind == ECombatantKind::Trader ? EMapSign::Npc
+            : Other.Tier == EEncounterTier::Unique ? EMapSign::Unique : EMapSign::Enemy, Other.PositionCm });
+    }
+    return Signs;
+}
+
 void FCombatEncounter::SetHidden(const int32 Id, const bool bHidden, const int64 AtMs)
 {
     AdvanceTo(AtMs);
