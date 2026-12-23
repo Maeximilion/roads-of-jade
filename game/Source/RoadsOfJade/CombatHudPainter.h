@@ -46,10 +46,14 @@ struct FCombatHudPainter
     // Core moves the innermost stop, for the highlight of a ball.
     void Stops(const FVector2D Centre, const TArray<FStop>& Of, const FVector2D Core = FVector2D::ZeroVector, const bool bLight = false)
     {
-        constexpr int32 Steps = 64;
+        // A spark needs fewer corners than the portrait.
+        const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Of.Last().Radius * 2.0), 12, 64);
         TArray<FVector2D> Points;
         TArray<FLinearColor> Colors;
         TArray<SlateIndex> Indices;
+        Points.Reserve(Of.Num() * Steps);
+        Colors.Reserve(Of.Num() * Steps);
+        Indices.Reserve(Of.Num() * Steps * 6);
         for (int32 Stop = 0; Stop < Of.Num(); ++Stop)
         {
             Points.Append(Ellipse(Stop == 0 ? Centre + Core : Centre, Of[Stop].Radius, Of[Stop].Radius, Steps));
@@ -70,7 +74,7 @@ struct FCombatHudPainter
     }
 
     // How far an edge fades so that it looks smooth and not cut.
-    double Feather() const { return 0.8 * U; }
+    double Feather() const { return FMath::Max(0.8 * U, 1.0 / Geometry.Scale); }
 
     void Ring(const FVector2D Centre, const double Radius, const double Width, const FLinearColor& Color)
     {
@@ -94,10 +98,15 @@ struct FCombatHudPainter
     // Light from a point: strong in the middle and long in dying away.
     void SoftGlow(const FVector2D Centre, const double Radius, const FLinearColor& Color)
     {
-        TArray<FStop> Of;
-        for (int32 Step = 0; Step <= 8; ++Step)
+        if (Color.A <= 0.0f)
         {
-            const double Share = Step / 8.0;
+            return;
+        }
+        TArray<FStop> Of;
+        const int32 Rings = Radius < 8.0 * U ? 3 : 8;
+        for (int32 Step = 0; Step <= Rings; ++Step)
+        {
+            const double Share = static_cast<double>(Step) / Rings;
             Of.Add({ Radius * Share, Fade(Color, static_cast<float>(FMath::Square(1.0 - Share) * (1.0 - 0.4 * Share))) });
         }
         Stops(Centre, Of, FVector2D::ZeroVector, true);

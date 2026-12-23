@@ -49,6 +49,7 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     constexpr int32 Settles = 3;
     TestEqual(TEXT("It is taken until everything has loaded, and then no more"), Look(), Settles);
     TestNotNull(TEXT("A picture to show"), Portrait->GetPicture());
+    // That its light really is in it is judged by eye: without a graphics card the pictures stay empty.
     TestTrue(TEXT("and one of the unleashing"), Portrait->GetPicture(true) && Portrait->GetPicture(true) != Portrait->GetPicture(false));
     TInlineComponentArray<UPointLightComponent*> Lights(Portrait);
     TestEqual(TEXT("Only the lamp for the face stays on between the pictures"), Lights.FilterByPredicate([](const UPointLightComponent* Light) { return Light->GetVisibleFlag(); }).Num(), 1);

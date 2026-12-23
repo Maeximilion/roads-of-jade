@@ -524,6 +524,7 @@ bool FHudUnleashKeyTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A second press starts no second one"), Count(ECombatEventType::UnleashChannel), 1);
     Fight.AdvanceTo(Rig.Player().UnleashEndsMs);
     TestTrue(TEXT("Unleashed"), Rig.Player().UnleashState == EUnleashState::Active);
+    Rig.Paint();
     Tab();
     TestTrue(TEXT("nor while unleashed"), Count(ECombatEventType::UnleashChannel) == 1 && Count(ECombatEventType::Unleashed) == 1);
     TestTrue(TEXT("It uses no slot"), Rig.Player().AttackTargetId == 0 && !Rig.Player().bCasting && Rig.Player().QueuedAbility.IsNone() && Count(ECombatEventType::Hit) == 0);

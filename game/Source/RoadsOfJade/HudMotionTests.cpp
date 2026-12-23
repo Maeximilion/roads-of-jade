@@ -68,6 +68,10 @@ bool FBeadBurnTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The bottom bead is the last"), Burning(5000), FString(TEXT("10000")));
     TestEqual(TEXT("Over"), Burning(0), FString(TEXT("00000")));
     TestEqual(TEXT("Nothing burns after the end"), Burning(-3000), FString(TEXT("00000")));
+    for (const TPair<int64, float>& At : { TPair<int64, float>(60000, 0.0f), { 58500, 0.5f }, { 57000, 1.0f }, { 1000, 1.0f }, { 500, 0.5f }, { 0, 0.0f }, { -3000, 0.0f } })
+    {
+        TestEqual(FString::Printf(TEXT("Light on the portrait with %lld ms left"), At.Key), GetUnleashLight(At.Key, 60000), At.Value, 0.001f);
+    }
     return true;
 }
 }
