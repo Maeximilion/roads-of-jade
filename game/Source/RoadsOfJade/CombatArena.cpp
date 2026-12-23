@@ -855,7 +855,7 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
         };
         Body->MoveInput = bCheckRuns ? FVector2D(0.0, 1.0) : FVector2D(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A));
     }
-    if (const AArenaFigures* Figures = GetArena() ? GetArena()->GetFigures() : nullptr; Figures && (Portrait || Figures->HasPlayer()))
+    if (const AArenaFigures* Figures = IsLocalController() && GetArena() ? GetArena()->GetFigures() : nullptr; Figures && (Portrait || Figures->HasPlayer()))
     {
         Portrait = Portrait ? Portrait : TObjectPtr<AArenaPortrait>(GetWorld()->SpawnActor<AArenaPortrait>());
         Portrait->Follow(*Figures->GetPlayerMesh());
