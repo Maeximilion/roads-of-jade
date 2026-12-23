@@ -1,6 +1,6 @@
 # Equipment up to level 80
 
-Status: design proposal for [#191](https://github.com/Maeximilion/roads-of-jade/issues/191), 2026-12-23. Owner decisions 19, 22, 69, 71, 73 to 75, 86, 88, 89, 101 and 102 in [content research](../content-research.md) are settled, and so are the owner's answers of 2026-12-22 and 2026-12-23 listed under "[Decided by the owner](#decided-by-the-owner)"; everything else here is a proposal. Nothing is built: G07 is locked. It should stand before [#29](https://github.com/Maeximilion/roads-of-jade/issues/29) so that the right fields are stored ("[Fields for #29](#fields-for-29)").
+Status: design proposal for [#191](https://github.com/Maeximilion/roads-of-jade/issues/191), 2026-12-23. Owner decisions 19, 22, 69, 71, 73 to 75, 86, 88, 89, 101 to 103, 105, 112 and 113 in [content research](../content-research.md) are settled, and so are the owner's answers of 2026-12-22 and 2026-12-23 listed under "[Decided by the owner](#decided-by-the-owner)"; everything else here is a proposal. Nothing is built: G07 is locked. It should stand before [#29](https://github.com/Maeximilion/roads-of-jade/issues/29) so that the right fields are stored ("[Fields for #29](#fields-for-29)").
 
 Every number is a starting value for [#50](https://github.com/Maeximilion/roads-of-jade/issues/50) (power budget), [#52](https://github.com/Maeximilion/roads-of-jade/issues/52) (progression) and [#55](https://github.com/Maeximilion/roads-of-jade/issues/55) (comparison fights), calculated on paper and not measured. The tables come from one private script with a self-test. Silkroad Online gives structure, the kind of formula and some ratios; no name and no table is taken from it. Where a starting value is the reference's own, such as the 10% block chance or the bonus of a pure armour set, the text says so. Statements about it come from the [mechanics reference](sro-mechanics-reference.md) or, for items, rare steps, sets and drops, from one fan database: srocodex.com on [items](https://srocodex.com/mechanics/items), [sets](https://srocodex.com/mechanics/sets), [drops](https://srocodex.com/mechanics/drops) and [combat](https://srocodex.com/mechanics/combat), read on 2026-12-22, one source each. The rule for broken items comes from the notes of the OpenSRO emulator (`skill_gear.md`, commit `34e1d97`).
 
@@ -313,11 +313,11 @@ Assumptions: the section totals of #52's start curve, 180 kills per hour (its pa
 | Hengdao and Polearm | 108% | +9% |
 | Bow and Polearm | 102% | +3% |
 
-- **Weapon and fire is stronger:** that gain stays below any single weapon line with fire (121 to 125%), which needs no change at all. The bigger gain of a change is reach: a bow for the approach, a blade for the fight. #191 asked for no gain; a lock of a few seconds would be the correction if #55 finds more.
+- **Weapon and fire is stronger:** that gain stays below any single weapon line with fire (121 to 125%), which needs no change at all. The bigger gain of a change is reach: a bow for the approach, a blade for the fight. #191 asked for no gain; the owner keeps the change free.
 - **Changes with a caster weapon,** by the same calculation:
   - Between disc staff and mirror: at most 2% more damage than the better one alone.
   - Between a weapon line and a caster weapon for the spells: 1 to 12% more, the most with ice.
-  - Healing at every chance with the ring staff and attacking with the disc staff: 20 to 32% more damage than either alone, with about the same healing. A free change makes the ring staff a tool for the heal and not a whole weapon, for anyone who carries both. That follows from the owner's choice; #55 checks whether the ring staff keeps a role of its own. A cost for the change would be the correction.
+  - Healing at every chance with the ring staff and attacking with the disc staff: 20 to 32% more damage than either alone, with about the same healing. A free change makes the ring staff a tool for the heal and not a whole weapon, for anyone who carries both. The owner knows this and keeps the change free, without a price or a lock (2026-12-23). #55 measures whether the ring staff keeps a role of its own.
 - **Armour and jewellery** change only outside combat, 10 s after the last hit dealt or taken. Health and mana never change with equipment.
 - The server checks owner, slot, level, state and combat for every change and refuses the rest. Two changes at the same time are applied in the order of arrival.
 
@@ -345,13 +345,13 @@ Decision 71 lets all of this count in job PvP. A level 80 character in grade 8 C
 | 70 against 60 | 1.50 |
 | 80 against 60 | 2.19 |
 
-Level 62 against 60 comes to 9% on paper; #55 tests whether players notice it. The text of #50, #55 and decision 71 still names the 5%.
+Level 62 against 60 comes to 9% on paper; #55 tests whether players notice it. The text of #50 and #55 still names the 5%; decision 112 drops it.
 
 **Finding for #50: attributes.** With the same equipment at level 80, a pure Strength fighter beats an even split by 2.7 and a pure Intellect caster by 3.7 in medium armour. Decision 22 puts health on Strength, and this proposal adds attack and protection from weapons. With the right tools the gap closes only partly: a halberd fighter in heavy armour still beats a pure caster in cloth with the disc staff by 2.8 if both deal 100% of their attack per second. Distance, control and burst have to carry the rest, as the owner wants for the fire caster. The strongest spell burst of the skill draft (637.5% of attack plus skill value) takes 54% of the health of an even split in cloth, 45% of the heavy fighter and 102% of another pure caster, all with `Common` items, without jewellery and before resistances. So it can defeat a pure caster in cloth from full health, which the owner allows for lightly armoured targets. A caster who has trained all three elements can also cast the three bursts one after the other, in about 5.5 s: 102% of the even split in cloth, 86% of the heavy fighter and 194% of the pure caster, with the disc staff and without strengthening skills. Only distance, blocks, interruption and control stand against it. #55 checks both.
 
 ## Weapon kinds and who carries them
 
-- **Players:** hengdao with or without a shield (reach 3 m), spear and halberd (4.5 m), bow (24 m, up to 30 m with a skill of its line), disc staff, mirror and ring staff (15 m for the basic attack). The outline of the weapon kind stays the same in every grade and must be recognised at 20 m. The halberd needs a picture comparison with the reference before its approval.
+- **Players:** hengdao with or without a shield (reach 3 m), spear and halberd (4.5 m), bow (24 m, up to 30 m with a skill of its line), disc staff, mirror and ring staff (15 m for the basic attack). Every grade has its own design, but the weapon kind must be recognised by its outline at 20 m. The halberd needs a picture comparison with the reference before its approval.
 - **The mirror** is only 24 cm wide and needs a sign of its own: both hands hold it high in front of the face, two silk ribbons 90 cm long hang from it, and the disc flashes white with every cast.
 - **The ring staff only helps.** Its model is a sacred object of Buddhist monks. It stays upright, never strikes, never points at anyone and never touches the ground; for damage spells and the basic attack one hand leaves the shaft. It has four rings and frame shapes of our own, no pagoda, no six or twelve rings, and copies no surviving piece.
 - **Human enemies and NPC thieves** (decision 88) carry the outlines of hengdao, shield, polearm and bow in plainer versions of the same grades. The grade follows the enemy's level by the weapon column of the level table.
@@ -362,27 +362,30 @@ Level 62 against 60 comes to 9% on paper; #55 tests whether players notice it. T
 | Spearman | Polearm | 7 | Thrust | From 22: wide sweep that hits several targets |
 | Archer | Bow | 7 | Arrow | From 30: volley on an area, then a step back |
 
-- Within one town the grades of enemy weapons also differ in form: rings on the shaft and grip, a band, the shield boss. Tassels, buds and pennants belong to players.
+- Enemy weapons are plainer versions of the design of their grade, without tassels and pennants.
 - **Still open in #205:** armour of human enemies by grade, the outfit of NPC thieves (alone or with visible armour, an owner question there), the list of suitable enemy families, the caster and healer roles (a caster can now carry the disc staff or the mirror, a healer the ring staff), and a peculiarity for the spearman.
 - What an enemy carries is look and value only and never drops automatically. Animals carry no weapons.
 
 ## Looks and approval
 
 - **Familiar but our own** (decision 73): silhouette and sense of size should feel familiar to players of the reference; parts, patterns and details are our own.
-- **One design per grade** (owner, 2026-12-23), as in the reference: blade or head, guard, grip, pommel, scabbard and pattern change with every grade, and each grade looks clearly more splendid than the one before. This replaces the earlier rule of one shape per town. The town still gives the theme: rock, millet and lotus bud in Huayin; canal wave and silk knot in Huazhou; grapevine and symmetrical blossom in gilt silver in Chang'an.
-- **Scope:** 64 weapon designs (eight grades; hengdao, shield, bow, spear, halberd, disc staff, mirror, ring staff). The hengdao comes first, the other seven follow after its approval. Armour was planned with nine designs (three towns, three armour kinds, each fitted to Adam and Eve); whether it also gets one per grade is open (A1).
-- **The eight hengdao** stay straight, narrow and single-edged:
+- **The reference comes first** (owner, 2026-12-23). Before a weapon kind is drawn, its models in the reference are looked at grade by grade and written down in words: outline, parts, colours, decoration and the one thing players look forward to. No picture is saved. From it we take the mood of each grade: a similar colour world and a similar step in size and splendour. Outline, patterns and parts are our own designs; the basic shape, the mounts and many ornaments follow Tang models. An independent reviewer compares every design with the reference before the owner sees it. The same will hold for armour later.
+- **One design per grade,** as in the reference: blade or head, guard, grip, pommel, scabbard and pattern change with every grade, and each grade looks clearly more splendid than the one before. This replaces the earlier rule of one shape per town. The town still gives the theme of the patterns: millet, rock and lotus in Huayin; canal wave and silk knot in Huazhou; grapevine and symmetrical blossom in Chang'an.
+- **Colour world per grade,** the same for all weapon kinds: 1 iron and brown wood; 2 verdigris with violet; 3 bright steel with gold and red-brown; 4 silver and midnight blue; 5 gold on black with red; 6 turquoise with gold; 7 gold on black with dark green; 8 pale blue steel, deep blue and gold with red tassels. These colours follow the game and not a find. Green, turquoise and red are material here and never shine by themselves.
+- **Growth:** in the reference the one-handed blades grow by at least a third from grade 1 to 8 (estimated in a model viewer), ours by 38% in length. Grades 1 to 3 stay simple, grade 4 brings a clear step in width, and from grade 6 on the outline itself becomes special.
+- **Scope:** 64 weapon designs (eight grades; hengdao, shield, bow, spear, halberd, disc staff, mirror, ring staff). The hengdao comes first, the other seven follow after its approval. Armour gets one design per grade too: 24 (eight grades, three armour kinds), each fitted to Adam and Eve (owner, 2026-12-23). It comes after the weapons.
+- **The eight hengdao** stay straight and single-edged. Lengths are those of the blade and of the whole sabre without the tassel:
 
-| Grade | Theme | Blade | Guard | Grip | Pommel | Scabbard |
-| ---: | --- | --- | --- | --- | --- | --- |
-| 1 | Road blade | Hammer marks, slanted tip, 62 cm | Iron collar only | Hemp cord | Iron ring | Raw wood, hemp bindings |
-| 2 | Granary watch | One fuller, rounded tip, 64 cm | Small bronze oval | Indigo yarn | Ring with a millet ear | Wood, lower half in stitched leather |
-| 3 | Rock ridge | Wider towards the front, chisel tip, 66 cm | Angular, bent forward | Green leather lozenges | Hexagonal ring | Green lacquer, slanting ribs |
-| 4 | Stone lotus | Slender, gilded petals, 68 cm | Four silvered petals clasp the blade | Black leather, silver bands | Lotus bud | Green lacquer, gold clouds |
-| 5 | Canal wave | Wavy temper line and spine, 70 cm | S-shaped sweep | Silver ribbon | Oval ring with a wave | Blue lacquer, silk spiral |
-| 6 | Silk knot | Clipped tip, two fullers, 72 cm | Two open knots | Crossed gold ribbon | Large knot, two tassels | Brocade with lozenges |
-| 7 | Grapevine | Golden vine inlay, 74 cm | Gilt openwork | Violet leather, gold wire | Ring with a grape cluster | Black-violet lacquer, gilt vines |
-| 8 | Palace blossom | Gold line and blossoms, tip sharpened on both sides, 77 cm | Large petals with pearls | White ray skin | Eight-petalled blossom, crystal | Crimson lacquer, gold blossoms, glass |
+| Grade | Theme | Length | Blade | Guard | Grip | Pommel | Scabbard |
+| ---: | --- | ---: | --- | --- | --- | --- | --- |
+| 1 | Road blade | 56 / 79 cm | Mottled iron, slanted tip | Brass collar only | Red-brown wood, hemp | Plain ring | Raw wood, hemp bindings |
+| 2 | Granary watch | 60 / 84 cm | Green patina, millet stalk | Small oval | Straw bast | Ring with a millet ear | Green lacquer, violet leather |
+| 3 | Rock ridge | 64 / 89 cm | Bright steel, grind line in four large steps | Stepped on both sides | Red-brown leather | Hexagonal ring | Red-brown lacquer, ribs |
+| 4 | Stone lotus | 68 / 93 cm | Broad and bright, four nested lotus petals in blue | Petals open flat | Midnight-blue leather | Lotus bud | Midnight-blue lacquer, clouds |
+| 5 | Canal wave | 72 / 97 cm | Black back, one gold wave along the edge | S-shaped sweep | Red leather, gold rings | Oval ring with a wave | Black lacquer, red silk spiral |
+| 6 | Silk knot | 75 / 100 cm | Turquoise band on the spine, open braidwork below | Two open knots | Copper-red silk | Large knot, two tassels | Turquoise brocade |
+| 7 | Grapevine | 79 / 104 cm | Blackened, golden vine relief, dense below and light above | Two vine leaves | Black leather, gold wire | Ring with a grape cluster | Black lacquer, golden vines |
+| 8 | Palace blossom | 83 / 109 cm | Pale blue steel, drifting gold petals | Open half blossom of five petals | Blue leather, ray skin | Eight-petalled blossom | Deep blue lacquer, gold blossoms |
 
 - **Order:** measured drawing, painted sheet, the owner's approval, then the first model. No 3D model starts before the owner has approved a drawn or painted design. The first complete set is measured in hours before the rest is estimated.
 - **Each set** gets a name of its own and a provenance record that names its Tang-era models. A comparison with Silkroad Online belongs to every approval and must show no part or pattern taken over.
@@ -423,12 +426,13 @@ Answers in chat on 2026-12-22 and 2026-12-23. The owner's principle: when in dou
 | E2 | Mixing armour kinds? | As in the reference: mixing gives nothing extra, a pure set gives a bonus |
 | E2a | May cloth be mixed with the other kinds? | No, cloth only by itself; medium and heavy can be mixed. In the reference garments cannot be worn with any other armour, according to a [player guide](http://www.silkroadforums.com/viewtopic.php?t=1228) of 2006 |
 | E4 | From which level are better qualities worn? | From the first level of their grade |
-| E7 | Weapon change in combat? | Yes, without a lock; a small gain with two lines is accepted |
+| E7 | Weapon change in combat? | Yes, without a lock and without a price, also when healing with one weapon and attacking with another (confirmed on 2026-12-23) |
 | E8 | How rare are good finds? | Very rare: three steps above the smith's goods, together about 1 in 1,000 finds |
 | E9 | Level in job PvP? | The formulas count in full, the 5% target is dropped |
 | Z1 | Which caster weapon? | All three, each with its own role: disc staff for damage, mirror for speed, ring staff for healing |
 | S1 | Which shield form? | Every grade its own form, mostly curved and angular, rarely round. The variety follows the reference, outlines and order are our own |
-| D1 | How do the grades differ? | Every grade gets its own design, as in the reference; the hengdao comes first |
+| D1 | How do the grades differ? | Every grade gets its own design, as in the reference; the hengdao comes first. The reference gives colours, growth and splendour, the designs are our own |
+| A1 | Does armour also get one design per grade? | Yes, as in the reference: 24 designs, after the weapons |
 
 Taken over from the principle without a separate question: E3 cloth protects best from spells, E5 a full set is only visual, E6 a broken weapon leaves weak strikes with the bare hand.
 
@@ -436,5 +440,4 @@ Taken over from the principle without a separate question: E3 cloth protects bes
 
 | No. | Question | Choices (recommendation first) | In Silkroad Online |
 | --- | --- | --- | --- |
-| A1 | Does armour also get one design per grade? | A: yes, like the weapons, 24 designs. B: no, one per town, nine designs | Not checked for armour |
 | D2 | Are the eight hengdao designs approved? | Decided on the painted pictures, one by one | |
