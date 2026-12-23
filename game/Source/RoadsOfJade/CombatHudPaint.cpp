@@ -650,7 +650,7 @@ void SCombatHud::PaintSlot(FCombatHudPainter& Paint, FVector2D Position, float S
         Position.X += FMath::Sin((Now - RefusedMs) * 0.052) * 0.05 * Size;
     }
     const FSlotView View = ViewOf(Content);
-    const bool bFaded = View.bLowFocus || View.bFar || View.Count == 0;
+    const bool bFaded = View.bLowFocus || View.bFar || View.bInvalidTarget || View.Count == 0;
     const float Alpha = bTransparent && !View.bGuardCue ? 0.45f : 1.0f;
     const TArray<FVector2D> Shape = FCombatHudPainter::RoundedBox(Position, FVector2D(Size), 5.0 * U);
     Paint.Fan(Position + FVector2D(0.35, 0.28) * Size, FMath::Lerp(Rgb(0x191412), AccentOf(Content), bFaded ? 0.08f : 0.3f).CopyWithNewOpacity(Alpha),
@@ -683,7 +683,14 @@ void SCombatHud::PaintSlot(FCombatHudPainter& Paint, FVector2D Position, float S
         }
     }
     const FVector2D Corner = Position + FVector2D(Size - 10.0 * U, 10.0 * U);
-    if (View.bFar)
+    if (View.bInvalidTarget)
+    {
+        // The target ring, crossed out.
+        const FVector2D Slash = FVector2D(5.0, -5.0) * U;
+        Paint.Circle(Corner, 6.0 * U, CinnabarLight, 2.0f * U);
+        Paint.Lines({ Corner - Slash, Corner + Slash }, CinnabarLight, 2.0f * U);
+    }
+    else if (View.bFar)
     {
         // A double arrow: the target is beyond this ability's range.
         for (const double Offset : { -3.0, 3.0 })
@@ -814,6 +821,19 @@ void SCombatHud::PaintAboveMainBar(FCombatHudPainter& Paint) const
         Paint.Gradient(At, FVector2D(Size.X * Share, Size.Y), { Light, Light, Dark, Dark });
         Paint.Frame(At, Size, Gold.CopyWithNewOpacity(0.5f), 1.0f * U);
         Paint.Text(At + Size * 0.5, Cast ? NameOf(Cast->Id) : LOCTEXT("ChannelName", "Unleashing"), 12.0f, Paper, Centred, true);
+    }
+    else if (const FName Lost = GetInterruptedCast(); !Lost.IsNone())
+    {
+        // The bar breaks in the middle, so the end without an effect does not look like a finished cast.
+        const FVector2D Size(225.0 * U, 21.0 * U);
+        const FVector2D At(CentreX - Size.X * 0.5, Bottom - Size.Y);
+        const FVector2D Half(Size.X * 0.5 - 3.0 * U, Size.Y);
+        for (const double Side : { 0.0, Size.X - Half.X })
+        {
+            Paint.Box(At + FVector2D(Side, 0.0), Half, Rgb(0x040605, 0.8f));
+            Paint.Frame(At + FVector2D(Side, 0.0), Half, CinnabarLight, 2.0f * U);
+        }
+        Paint.Text(At + Size * 0.5, FText::Format(LOCTEXT("Interrupted", "{0} interrupted"), NameOf(Lost)), 12.0f, Paper, Centred, true);
     }
     TArray<TPair<FText, int32>> Buffs;
     if (Self->ActiveBuff.IsSet() && Self->ActiveBuff->EndsMs > Now)
@@ -969,7 +989,7 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     const FVector2D BarAt = Bars.GetOwnBarPosition(LocalSize, U);
     const double BarWidth = Bars.GetOwnBarSize(U).X;
     const bool bLeft = BarAt.X + BarWidth * 0.5 > LocalSize.X * 0.5;
-    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 386.0),
+    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 415.0),
         FVector2D(bLeft ? BarAt.X - (WidthPx + 8.0) * U : BarAt.X + BarWidth + 8.0 * U, BarAt.Y));
     const double Width = (WidthPx - 30.0) * U;
 
@@ -1045,6 +1065,14 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     Paint.Text(At + FVector2D(0.0, 322.5 * U), LOCTEXT("OthersNumbers", "Damage numbers of others"), 13.0f, Dim, LeftMiddle);
     PaintButton(Paint, OthersNumbers, AutoSize, OnOff(Bars.bOthersNumbers), Bars.bOthersNumbers);
     Hits.Add({ FBox2D(OthersNumbers, OthersNumbers + AutoSize), EHit::Option, {}, 10 });
+
+    // It empties and fills both bars, so it asks once.
+    const FVector2D SlotsSize(130.0 * U, AutoSize.Y);
+    const FVector2D Slots = At + FVector2D(Width - SlotsSize.X, 341.0 * U);
+    Paint.Text(At + FVector2D(0.0, 351.5 * U), LOCTEXT("SlotContent", "Content of the slots"), 13.0f, Dim, LeftMiddle);
+    PaintButton(Paint, Slots, SlotsSize, Options.bLockSlots ? LOCTEXT("SlotsResetLocked", "Locked") : bSlotsResetAsked ? LOCTEXT("SlotsResetSure", "Really reset?")
+        : LOCTEXT("SlotsReset", "First layout"), bSlotsResetAsked);
+    Hits.Add({ FBox2D(Slots, Slots + SlotsSize), EHit::SlotsReset });
 }
 
 void SCombatHud::PaintOrbFlights(FCombatHudPainter& Paint) const

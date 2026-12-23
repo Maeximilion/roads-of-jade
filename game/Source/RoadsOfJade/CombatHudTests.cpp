@@ -4,6 +4,7 @@
 
 #include "ArenaStandIns.h"
 #include "CombatArena.h"
+#include "CombatHudText.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -252,6 +253,29 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     Rig.Click(Rig.Settings(340.0 - 30.0, 322.0));
     TestFalse(TEXT("and off by click"), Bars.bOthersNumbers);
 
+    // Back to the first layout: the first click asks, any other click takes the question back, and locked slots stay.
+    const FVector2D SlotsReset = Rig.Settings(340.0 - 60.0, 351.0);
+    Rig.Controller->FirstLayout();
+    const FString First = Bars.Save();
+    TestFalse(TEXT("The first layout fills the bars"), Bars.Get({ EActionBar::Main, 0 }).IsNone() || Bars.Get({ EActionBar::Own, 0 }).IsNone());
+    Bars.Assign({ EActionBar::Main, 0 }, Potion);
+    Bars.Assign({ EActionBar::Main, 25 }, Guard);
+    Bars.Clear({ EActionBar::Own, 0 });
+    const FString Changed = Bars.Save();
+    Rig.Click(SlotsReset);
+    TestEqual(TEXT("The first click only asks"), Bars.Save(), Changed);
+    Rig.Click(Rig.Settings(150.0, 351.0));
+    Rig.Click(SlotsReset);
+    TestEqual(TEXT("Another click took it back"), Bars.Save(), Changed);
+    Bars.Options.bLockSlots = true;
+    Rig.Click(SlotsReset);
+    Rig.Click(SlotsReset);
+    Bars.Options.bLockSlots = false;
+    TestEqual(TEXT("Locked slots stay"), Bars.Save(), Changed);
+    Rig.Click(SlotsReset);
+    Rig.Click(SlotsReset);
+    TestEqual(TEXT("The second click brings the first layout back"), Bars.Save(), First);
+
     // Over the window nothing beneath it reacts, and Esc closes the top-most window first.
     Bars.Options = FOwnBarOptions();
     Bars.Assign({ EActionBar::Main, 0 }, Guard);
@@ -262,6 +286,102 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Then Esc is free to cancel the attack"), Rig.Hud->CloseTop());
     Rig.Click(Rig.Settings(260.0, 88.0));
     TestTrue(TEXT("Esc closed the window"), Bars.Arrangement == EHudArrangement::Classic);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudSlotStateTest, "RoadsOfJade.CombatHud.SlotStates", TestFlags)
+
+bool FHudSlotStateTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    const ACombatArenaMode* Arena = Rig.Controller->GetArena();
+    FCombatEncounter& Fight = *const_cast<FCombatEncounter*>(Arena->GetEncounter());
+    const int32 Self = Arena->GetPlayerId();
+    const FName Slash(TEXT("RisingSlash"));
+    const auto View = [&Rig](const FName Content) { return Rig.Hud->ViewOf(Content); };
+    const auto Now = [&Arena] { return Arena->GetNowMs(); };
+
+    // The opponent of the arena stands 9 m away.
+    const int32 Foe = Rig.Player().TargetId.Get(0);
+    TestTrue(TEXT("Too far is not invalid"), View(Cut).bFar && !View(Cut).bInvalidTarget && View(AttackAction).bFar);
+    TestFalse(TEXT("A guard needs no target"), View(Guard).bFar || View(Guard).bInvalidTarget);
+    Fight.MoveCombatant(Foe, FIntPoint(200, 0), Now());
+    TestFalse(TEXT("In reach nothing is marked"), View(Cut).bFar || View(Cut).bInvalidTarget || View(Cut).bLowFocus || View(Cut).bQueued);
+    Fight.SetHidden(Foe, true, Now());
+    TestTrue(TEXT("A target out of sight"), View(Cut).bInvalidTarget && View(AttackAction).bInvalidTarget && !View(Cut).bFar);
+    Fight.SetHidden(Foe, false, Now());
+    const int32 Friend = Fight.AddPlayer(FCharacterProfile::Create(TEXT("China")).GetValue(), FIntPoint(100, 0));
+    Fight.SelectTarget(Self, Friend, Now());
+    TestTrue(TEXT("Not hostile"), View(Cut).bInvalidTarget && !View(Cut).bFar);
+    const int32 Weak = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 1 });
+    Fight.SelectTarget(Self, Weak, Now());
+    TestEqual(TEXT("A cut"), Fight.StartAbility(Self, Cut, Now()), ECombatResult::Accepted);
+    TestTrue(TEXT("A defeated target"), Fight.Find(Weak)->IsDefeated() && View(Cut).bInvalidTarget);
+    TestTrue(TEXT("The shared cooldown sweeps without seconds"), View(Cut).CooldownShare > 0.0f && View(Cut).CooldownSeconds == 0);
+
+    // From here on the arena's clock follows the fight's.
+    const int32 Dummy = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 1000000 });
+    const auto GoTo = [&Rig, &Fight](const int64 AtMs)
+    {
+        Fight.AdvanceTo(AtMs);
+        Rig.World->TimeSeconds = AtMs / 1000.0;
+        Rig.Paint();
+    };
+    Fight.SelectTarget(Self, Dummy, Now());
+    Fight.StartAbility(Self, Slash, Now());
+    TestTrue(TEXT("The next one waits"), View(Slash).bQueued && !View(Slash).bActive);
+    GoTo(Rig.Player().GlobalReadyMs);
+    TestTrue(TEXT("It casts"), View(Slash).bActive && !View(Slash).bQueued);
+    TestTrue(TEXT("Nothing was interrupted yet"), Rig.Hud->GetInterruptedCast().IsNone());
+    GoTo(Rig.Player().CastEndsMs - 1);
+    Fight.MoveCombatant(Self, FIntPoint(10, 0), Now());
+    Rig.Paint();
+    TestTrue(TEXT("A step interrupts it, and the bar says so"), !Rig.Player().bCasting && Rig.Hud->GetInterruptedCast() == Slash);
+    const int64 Broken = Now();
+    GoTo(Broken + 699);
+    TestEqual(TEXT("for 0.7 s"), Rig.Hud->GetInterruptedCast(), Slash);
+    GoTo(Broken + 700);
+    TestTrue(TEXT("and no longer"), Rig.Hud->GetInterruptedCast().IsNone());
+
+    // A bolt is broken off late, and a slash that waited for it lands within the 0.7 s.
+    GoTo(FMath::Max(Now(), Rig.Player().GlobalReadyMs));
+    TestEqual(TEXT("A bolt"), Fight.StartAbility(Self, TEXT("FireBolt"), Now()), ECombatResult::Accepted);
+    GoTo(Now() + 900);
+    Fight.CancelCast(Self, Now());
+    Rig.Paint();
+    TestEqual(TEXT("It is broken off"), Rig.Hud->GetInterruptedCast(), FName(TEXT("FireBolt")));
+    Fight.StartAbility(Self, Slash, Now());
+    GoTo(Rig.Player().GlobalReadyMs);
+    TestTrue(TEXT("The slash casts"), View(Slash).bActive);
+    GoTo(Rig.Player().CastEndsMs);
+    TestTrue(TEXT("The sign of the bolt does not come back after it"), !Rig.Player().bCasting && Rig.Hud->GetInterruptedCast().IsNone());
+    TestTrue(TEXT("An own cooldown shows its seconds"), View(Slash).CooldownShare > 0.9f && View(Slash).CooldownSeconds == 6);
+
+    Fight.StartAttack(Self, Now());
+    TestTrue(TEXT("The attack runs"), View(AttackAction).bActive);
+    // It comes back faster than cuts spend it, so the test takes it away.
+    FCombatant& Tired = *const_cast<FCombatant*>(Fight.Find(Self));
+    Tired.Focus = 0;
+    Tired.FocusUpdatedMs = Now();
+    TestTrue(TEXT("Too little focus"), View(Cut).bLowFocus && !View(Cut).bInvalidTarget);
+    Fight.CancelCast(Self, Now());
+    TestFalse(TEXT("Not sitting"), View(SitAction).bActive);
+    GoTo(Rig.Player().GlobalReadyMs);
+    UseBarContent(Fight, Self, SitAction, Now());
+    TestTrue(TEXT("Sitting"), View(SitAction).bActive);
+
+    TestEqual(TEXT("A potion counts"), View(Potion).Count, 20);
+    TestTrue(TEXT("An ability does not"), View(Cut).Count == INDEX_NONE);
+    // The refusals the player can meet have words of their own.
+    const FString Fallback = CombatHudText::Refusal(ECombatResult::UnknownCaster, Cut, &Rig.Player(), 0).ToString();
+    for (const ECombatResult Reason : { ECombatResult::TargetOutOfRange, ECombatResult::NotEnoughFocus, ECombatResult::NoTarget, ECombatResult::TargetDefeated,
+             ECombatResult::TargetHidden, ECombatResult::TargetGone, ECombatResult::TargetNotHostile, ECombatResult::NoPotion, ECombatResult::AbilityCooldown,
+             ECombatResult::PotionCooldown, ECombatResult::AbilityNotEquipped, ECombatResult::NotEnoughOrbs, ECombatResult::Seated, ECombatResult::HealthFull,
+             ECombatResult::CasterDefeated, ECombatResult::AlreadyCasting, ECombatResult::AlreadyUnleashed, ECombatResult::LevelTooLow })
+    {
+        const FString Text = CombatHudText::Refusal(Reason, Reason == ECombatResult::PotionCooldown ? Potion : Cut, &Rig.Player(), 0).ToString();
+        TestTrue(FString::Printf(TEXT("Reason %d: %s"), static_cast<int32>(Reason), *Text), !Text.IsEmpty() && Text != Fallback);
+    }
     return true;
 }
 

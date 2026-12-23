@@ -72,6 +72,7 @@ Only a Unique's heavy attacks are announced (decisions 65 and 87); the HUD decid
 - **Attack:** an action like sitting, on the first slot of the first layout. A left click on the targeted enemy does the same. With auto attack the character walks up to a target out of reach. For an ability it always does; the slot meanwhile shows that it starts next. While the server repeats the attack the slot keeps a jade outline, and the dark sweep runs from swing to swing.
 - **Damage numbers** rise over whoever is hit. The player's own, dealt and taken, are large and warm; those of other players are smaller and pale blue, so colour is not the only difference. The numbers of others are shown at first and can be switched off (owner decision 131). Nothing a hidden player deals or takes shows a number to anyone else; once clients are remote, the server must not send it to them either.
 - **Use:** key or left click. Clicking and dragging are told apart by a distance of 6 pixels.
+- **First layout:** a button in the HUD settings empties both bars and fills them as on the first start. It asks once, any other click takes the question back, and locked slots stay.
 - **Saved:** slot content per character, position and options of the own bar. The draft keeps them locally; where the game stores them is open.
 
 | State | Shown as |
@@ -84,10 +85,11 @@ Only a Unique's heavy attacks are announced (decisions 65 and 87); the HUD decid
 | Queued, starts next | Dashed outline and a triangle in the lower left corner |
 | Not enough focus | Faded icon and a crossed-out drop |
 | Target out of range | Faded icon and a double arrow; the target ring is dashed |
+| Selected target defeated, gone, out of sight or not hostile | Faded icon and a crossed-out ring; without a target nothing is marked |
 | Consumable | Amount in the lower corner |
 | Empty | Dashed frame with its key |
 
-A refused action marks its slot and shows its reason as text, for example "Too far away", "Not enough focus" or the seconds left. No state relies on colour alone.
+A refused action marks its slot and shows its reason as text, for example "Too far away", "Not enough focus" or the seconds left. No state relies on colour alone. A cast that ends without its effect shows its bar broken in two for 0.7 s, with its name and "interrupted".
 
 ## Windows
 

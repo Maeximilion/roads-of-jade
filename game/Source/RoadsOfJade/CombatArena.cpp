@@ -519,22 +519,7 @@ void ACombatArenaController::BeginPlay()
     }
     else
     {
-        // First start: the attack and the abilities on page F1, potions and guards on the own bar, as in the approved draft.
-        int32 Main = 0;
-        int32 Own = 0;
-        for (const FName Content : Window)
-        {
-            const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(Content);
-            const bool bOwn = Content != RoadsOfJade::AttackAction && (!Ability || Ability->SelfBuff.IncomingDamagePercent < 100);
-            if (!bOwn && Main < FActionBars::SlotsPerPage)
-            {
-                Bars.Assign({ EActionBar::Main, Main++ }, Content);
-            }
-            if (bOwn && Own < FActionBars::OwnSlots)
-            {
-                Bars.Assign({ EActionBar::Own, Own++ }, Content);
-            }
-        }
+        FirstLayout();
     }
 
     Hud = SNew(SCombatHud).Controller(this);
@@ -770,6 +755,35 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
         Hud.Reset();
     }
     Super::EndPlay(Reason);
+}
+
+void ACombatArenaController::FirstLayout()
+{
+    for (int32 Index = 0; Index < FActionBars::MainSlots; ++Index)
+    {
+        Bars.Clear({ EActionBar::Main, Index });
+    }
+    for (int32 Index = 0; Index < FActionBars::OwnSlots; ++Index)
+    {
+        Bars.Clear({ EActionBar::Own, Index });
+    }
+    Bars.SetPage(0);
+    int32 Main = 0;
+    int32 Own = 0;
+    const ACombatArenaMode* Arena = GetArena();
+    for (const FName Content : Arena ? Arena->GetWindowContent() : TArray<FName>())
+    {
+        const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(Content);
+        const bool bOwn = Content != RoadsOfJade::AttackAction && (!Ability || Ability->SelfBuff.IncomingDamagePercent < 100);
+        if (!bOwn && Main < FActionBars::SlotsPerPage)
+        {
+            Bars.Assign({ EActionBar::Main, Main++ }, Content);
+        }
+        if (bOwn && Own < FActionBars::OwnSlots)
+        {
+            Bars.Assign({ EActionBar::Own, Own++ }, Content);
+        }
+    }
 }
 
 void ACombatArenaController::SaveBars() const
