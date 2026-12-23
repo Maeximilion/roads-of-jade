@@ -247,6 +247,9 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     Rig.Click(Rig.Settings(290.0, 293.0));
     TestTrue(TEXT("Effect levels by click"), Bars.Effects[EEffectSource::Own] == EEffectLevel::Ultra
         && Bars.Effects[EEffectSource::Group] == EEffectLevel::Standard && Bars.Effects[EEffectSource::Others] == EEffectLevel::SignalsOnly);
+    TestTrue(TEXT("Numbers of others at first"), Bars.bOthersNumbers);
+    Rig.Click(Rig.Settings(340.0 - 30.0, 322.0));
+    TestFalse(TEXT("and off by click"), Bars.bOthersNumbers);
 
     // Over the window nothing beneath it reacts, and Esc closes the top-most window first.
     Bars.Options = FOwnBarOptions();
@@ -451,6 +454,35 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Back to normal"), Pawn->GetBodyScale(), 1.0f);
     TestEqual(TEXT("The visible body too"), Body->Bounds.BoxExtent.Z, Height, 0.1);
     Unchanged(TEXT("After"));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudNumbersTest, "RoadsOfJade.CombatHud.NumbersOfOthers", TestFlags)
+
+bool FHudNumbersTest::RunTest(const FString& Parameters)
+{
+    FCharacterProfile Character = FCharacterProfile::Create(FName(TEXT("China"))).GetValue();
+    verify(Character.TryEquipWeapon(FName(TEXT("Hengdao"))));
+    FCombatEncounter Fight;
+    const int32 Self = Fight.AddPlayer(Character, FIntPoint::ZeroValue);
+    const int32 Other = Fight.AddPlayer(Character, { 0, 100 });
+    const int32 Foe = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 200, 0 }, 1000 });
+    const auto Is = [&](const TCHAR* What, const int32 Source, const int32 Target, const ECombatNumber Expected)
+    {
+        const FCombatEvent Event{ 0, ECombatEventType::Hit, Source, Target, Cut, 5, ECombatResult::Accepted };
+        TestTrue(What, NumberOf(Event, Fight, Self) == Expected);
+    };
+    Is(TEXT("Dealt"), Self, Foe, ECombatNumber::Own);
+    Is(TEXT("Taken"), Foe, Self, ECombatNumber::Own);
+    Is(TEXT("Dealt by another"), Other, Foe, ECombatNumber::Others);
+    Is(TEXT("Taken by another"), Foe, Other, ECombatNumber::Others);
+    Is(TEXT("Healed by itself"), Other, Other, ECombatNumber::Others);
+    Fight.SetHidden(Other, true, 0);
+    Is(TEXT("A hidden player deals"), Other, Foe, ECombatNumber::None);
+    Is(TEXT("A hidden player takes"), Foe, Other, ECombatNumber::None);
+    Is(TEXT("What a hidden player does to oneself is one's own"), Other, Self, ECombatNumber::Own);
+    Fight.SetHidden(Self, true, 0);
+    Is(TEXT("One's own stay while hidden"), Self, Foe, ECombatNumber::Own);
     return true;
 }
 }

@@ -372,6 +372,8 @@ struct FCombatant
     int32 MaxHealth = 0;
     bool bHidden = false;
     bool bGone = false;
+    // A stand-in of the test arena: seen by everyone, struck by no heavy attack.
+    bool bBystander = false;
 
     // Players
     FName Origin;
@@ -490,6 +492,7 @@ public:
     // World updates decided by other server systems (movement, line of sight, zone membership).
     void MoveCombatant(int32 Id, FIntPoint PositionCm, int64 NowMs);
     void SetHidden(int32 Id, bool bHidden, int64 NowMs);
+    void SetBystander(int32 Id);
     void RemoveFromZone(int32 Id, int64 NowMs);
     // The server supplies the profile of the same authenticated character.
     bool UpdatePlayerProfile(int32 Id, const FCharacterProfile& Profile, int64 NowMs);

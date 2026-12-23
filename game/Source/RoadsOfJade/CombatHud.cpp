@@ -13,6 +13,8 @@ using namespace RoadsOfJade;
 // State and input of the combat HUD; CombatHudPaint.cpp draws it.
 namespace
 {
+// Cool and pale beside the warm own numbers, and painted smaller, so colour is not the only difference.
+const FLinearColor OthersNumber(0.5f, 0.62f, 0.78f);
 constexpr double DragThresholdPx = 6.0;
 constexpr int64 NoticeMs = 1600;
 constexpr int64 NumberMs = 1000;
@@ -27,6 +29,18 @@ bool IsMotionReduced()
     return false;
 #endif
 }
+}
+
+ECombatNumber RoadsOfJade::NumberOf(const FCombatEvent& Event, const FCombatEncounter& Fight, const int32 OwnId)
+{
+    if (Event.SourceId == OwnId || Event.TargetId == OwnId)
+    {
+        return ECombatNumber::Own;
+    }
+    // A number over an empty place would give a hidden player away.
+    const FCombatant* Source = Fight.Find(Event.SourceId);
+    const FCombatant* Target = Fight.Find(Event.TargetId);
+    return (Source && Source->bHidden) || (Target && Target->bHidden) ? ECombatNumber::None : ECombatNumber::Others;
 }
 
 void SCombatHud::Construct(const FArguments& Args)
@@ -193,16 +207,26 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
             break;
         case ECombatEventType::Hit:
         {
+            const ECombatNumber Kind = NumberOf(Event, *Fight, Self->Id);
+            if (Kind == ECombatNumber::None)
+            {
+                break;
+            }
             const FCombatant* Hurt = Fight->Find(Event.TargetId);
             const bool bOnPlayer = Hurt && Hurt->Kind == ECombatantKind::Player;
             const bool bUnleashed = Source && Source->UnleashState == EUnleashState::Active;
+            const bool bOthers = Kind == ECombatNumber::Others;
             Numbers.Add({ Event.TargetId, FText::AsNumber(bOnPlayer ? -Event.Amount : Event.Amount),
-                bOnPlayer ? FLinearColor(1.0f, 0.34f, 0.2f) : bUnleashed ? FLinearColor(1.0f, 0.74f, 0.25f) : FLinearColor(0.95f, 0.92f, 0.85f),
-                Now, FMath::FRandRange(-12.0f, 12.0f) });
+                bOthers ? OthersNumber : bOnPlayer ? FLinearColor(1.0f, 0.34f, 0.2f) : bUnleashed ? FLinearColor(1.0f, 0.74f, 0.25f) : FLinearColor(0.95f, 0.92f, 0.85f),
+                Now, FMath::FRandRange(-12.0f, 12.0f), bOthers });
             break;
         }
         case ECombatEventType::Healed:
-            Numbers.Add({ Event.TargetId, FText::Format(LOCTEXT("Healed", "+{0}"), Event.Amount), FLinearColor(0.4f, 0.9f, 0.6f), Now, 0.0f });
+            if (const ECombatNumber Kind = NumberOf(Event, *Fight, Self->Id); Kind != ECombatNumber::None)
+            {
+                const bool bOthers = Kind == ECombatNumber::Others;
+                Numbers.Add({ Event.TargetId, FText::Format(LOCTEXT("Healed", "+{0}"), Event.Amount), bOthers ? OthersNumber : FLinearColor(0.4f, 0.9f, 0.6f), Now, 0.0f, bOthers });
+            }
             break;
         case ECombatEventType::OrbGained:
             // Amount is the new count: one orb flies per bead it fills, so a Unique sends all five one after the other.
@@ -340,6 +364,7 @@ void SCombatHud::ToggleOption(const int32 Option)
         Level = static_cast<EEffectLevel>((static_cast<int32>(Level) + 1) % static_cast<int32>(EEffectLevel::Count));
         break;
     }
+    case 10: Controller->Bars.bOthersNumbers = !Controller->Bars.bOthersNumbers; break;
     default: Options.SizePercent = Options.SizePercent == 100 ? 120 : Options.SizePercent == 120 ? 80 : 100; break;
     }
 }

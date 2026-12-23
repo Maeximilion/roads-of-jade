@@ -172,6 +172,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     Bars.HudPercent = 135;
     Bars.Arrangement = EHudArrangement::Centre;
     Bars.bAutoAttack = false;
+    Bars.bOthersNumbers = false;
     Bars.Effects = { { EEffectLevel::Ultra, EEffectLevel::Standard, EEffectLevel::SignalsOnly } };
 
     bool bDamaged = true;
@@ -180,7 +181,8 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Round trip"), Loaded.Save(), Bars.Save());
     TestEqual(TEXT("Saved page"), Loaded.GetPage(), 3);
     TestEqual(TEXT("Saved slot on the last page"), Loaded.Get(MainSlot(39)), Slash);
-    TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre && !Loaded.bAutoAttack);
+    TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre && !Loaded.bAutoAttack
+        && !Loaded.bOthersNumbers);
     TestTrue(TEXT("Saved effect levels"), Loaded.Effects[EEffectSource::Own] == EEffectLevel::Ultra
         && Loaded.Effects[EEffectSource::Group] == EEffectLevel::Standard && Loaded.Effects[EEffectSource::Others] == EEffectLevel::SignalsOnly);
     TestEqual(TEXT("Saved position"), Loaded.Options.Position, FVector2D(0.25, 0.5));
@@ -239,6 +241,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
         TestTrue(FString::Printf(TEXT("Old effect level %d"), Number), !bDamaged && FromOld.Effects[EEffectSource::Others] == Old[Number]);
     }
     TestTrue(TEXT("A save from before auto attack has it on"), LoadWith(TEXT("\"autoAttack\": false"), TEXT("\"other\": 1")).bAutoAttack);
+    TestTrue(TEXT("A save from before the switch shows the numbers of others"), LoadWith(TEXT("\"othersNumbers\": false"), TEXT("\"other\": 1")).bOthersNumbers);
     TestTrue(TEXT("Wrong type keeps the default"), LoadWith(TEXT("\"vertical\": false"), TEXT("\"vertical\": 3")).Options.bVertical);
     TestTrue(TEXT("Wrong type is damage"), bDamaged);
     return true;

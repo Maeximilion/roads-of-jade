@@ -235,6 +235,7 @@ FString FActionBars::Save() const
     Json->SetNumberField(TEXT("hud"), HudPercent);
     Json->SetStringField(TEXT("arrangement"), Arrangement == EHudArrangement::Classic ? TEXT("A") : TEXT("B"));
     Json->SetBoolField(TEXT("autoAttack"), bAutoAttack);
+    Json->SetBoolField(TEXT("othersNumbers"), bOthersNumbers);
     for (int32 Source = 0; Source < UE_ARRAY_COUNT(EffectFields); ++Source)
     {
         Json->SetNumberField(EffectFields[Source], SavedLevels[static_cast<int32>(Effects.Levels[Source])]);
@@ -302,6 +303,7 @@ FActionBars FActionBars::Load(const FString& Text, const TSet<FName>& Known, boo
     Bars.Arrangement = Letter == TEXT("B") ? EHudArrangement::Centre : EHudArrangement::Classic;
     bClean &= Letter == TEXT("A") || Letter == TEXT("B");
     bClean &= ReadBool(Json, TEXT("autoAttack"), Bars.bAutoAttack);
+    bClean &= ReadBool(Json, TEXT("othersNumbers"), Bars.bOthersNumbers);
     for (int32 Source = 0; Source < UE_ARRAY_COUNT(EffectFields); ++Source)
     {
         double Level = 0.0;

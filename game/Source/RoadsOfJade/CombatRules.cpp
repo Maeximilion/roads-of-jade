@@ -1499,6 +1499,14 @@ void FCombatEncounter::MoveCombatant(const int32 Id, const FIntPoint PositionCm,
     }
 }
 
+void FCombatEncounter::SetBystander(const int32 Id)
+{
+    if (FCombatant* Combatant = FindMutable(Id))
+    {
+        Combatant->bBystander = true;
+    }
+}
+
 void FCombatEncounter::SetHidden(const int32 Id, const bool bHidden, const int64 AtMs)
 {
     AdvanceTo(AtMs);
@@ -1808,7 +1816,7 @@ void FCombatEncounter::StrikeArea(FCombatant& Enemy)
     TArray<FCombatant*> Hit;
     for (FCombatant& Player : Combatants)
     {
-        if (Player.Kind == ECombatantKind::Player && !Player.bGone && !Player.IsDefeated() && !Player.bHidden && IsInArea(Enemy, Player.PositionCm))
+        if (Player.Kind == ECombatantKind::Player && !Player.bGone && !Player.IsDefeated() && !Player.bHidden && !Player.bBystander && IsInArea(Enemy, Player.PositionCm))
         {
             Hit.Add(&Player);
         }

@@ -35,7 +35,7 @@ Arrangement A, "classic", is the default (decision 58).
 
 The default is small, as in a classic MMO, so that the picture stays free and group frames have room (decision 59). At 100% no text is smaller than 12 pixels.
 
-- **HUD settings** open from the menu and from the gear at the own bar: a size slider from 70% to 150% in steps of 5 with its value and a reset, the arrangement A or B, the options of the own bar, auto attack on or off (on by default, decision 62), and the [effect level](../combat-signals.md#effect-levels) for the player, the group and others.
+- **HUD settings** open from the menu and from the gear at the own bar: a size slider from 70% to 150% in steps of 5 with its value and a reset, the arrangement A or B, the options of the own bar, auto attack on or off (on by default, decision 62), and the [effect level](../combat-signals.md#effect-levels) for the player, the group and others, and a switch for the damage numbers of others.
 - One size scales the HUD and the windows together. Size and arrangement are saved like the options of the own bar.
 - The range and the steps are the draft's values, not a rule.
 
@@ -70,6 +70,7 @@ Only a Unique's heavy attacks are announced (decisions 65 and 87); the HUD decid
 - **Own bar:** ten more slots. The player drags it by its grip; it always stays fully inside the screen. Options: vertical or horizontal, one or two lines, size (80, 100, 120%), transparent, lock slots, lock bar. An arrow folds it. "Lock slots" covers both bars: nothing is dragged out of a slot or dropped into one, also not from the ability window. A drag keeps the slot it started from, even when the page changes meanwhile.
 - **Content:** abilities, consumables and actions such as sitting or the return scroll come from the ability window (K) by dragging. Dropping on a used slot swaps the two, also between bars; content from the window replaces what was there. Dropping beside the bars empties the slot. A consumable on a bar counts what the bag holds.
 - **Attack:** an action like sitting, on the first slot of the first layout. A left click on the targeted enemy does the same. With auto attack the character walks up to a target out of reach. For an ability it always does; the slot meanwhile shows that it starts next. While the server repeats the attack the slot keeps a jade outline, and the dark sweep runs from swing to swing.
+- **Damage numbers** rise over whoever is hit. The player's own, dealt and taken, are large and warm; those of other players are smaller and pale blue, so colour is not the only difference. The numbers of others are shown at first and can be switched off (owner decision 131). Nothing a hidden player deals or takes shows a number to anyone else; once clients are remote, the server must not send it to them either.
 - **Use:** key or left click. Clicking and dragging are told apart by a distance of 6 pixels.
 - **Saved:** slot content per character, position and options of the own bar. The draft keeps them locally; where the game stores them is open.
 

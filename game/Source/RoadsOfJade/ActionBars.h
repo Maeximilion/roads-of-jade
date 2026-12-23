@@ -112,6 +112,8 @@ public:
     EHudArrangement Arrangement = EHudArrangement::Classic;
     // Owner decision 62: on by default. Only the wish; the server repeats the attack or not.
     bool bAutoAttack = true;
+    // Damage numbers of other players (owner decision 131).
+    bool bOthersNumbers = true;
     FEffectLevels Effects;
     // The nearest size the HUD offers.
     static int32 SnapHudPercent(double Percent);

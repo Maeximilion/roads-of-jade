@@ -575,10 +575,10 @@ void SCombatHud::PaintWorld(FCombatHudPainter& Paint) const
     {
         const FCombatant* Hurt = Fight->Find(Number.CombatantId);
         FVector2D At;
-        if (Hurt && Project(FVector(Hurt->PositionCm.X, Hurt->PositionCm.Y, 60.0), At))
+        if (Hurt && (!Number.bOthers || Controller->Bars.bOthersNumbers) && Project(FVector(Hurt->PositionCm.X, Hurt->PositionCm.Y, 60.0), At))
         {
             const float Age = static_cast<float>(Now - Number.StartMs) / 1000.0f;
-            Paint.Text(At + FVector2D(40.0 + Number.Jitter, -60.0 * Age) * W, Number.Text, 30.0f,
+            Paint.Text(At + FVector2D(40.0 + Number.Jitter, -60.0 * Age) * W, Number.Text, Number.bOthers ? 20.0f : 30.0f,
                 Number.Color.CopyWithNewOpacity(FMath::Max(0.0f, 1.0f - Age * Age)), Centred, true, true);
         }
     }
@@ -969,7 +969,7 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     const FVector2D BarAt = Bars.GetOwnBarPosition(LocalSize, U);
     const double BarWidth = Bars.GetOwnBarSize(U).X;
     const bool bLeft = BarAt.X + BarWidth * 0.5 > LocalSize.X * 0.5;
-    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 358.0),
+    const FVector2D At = PaintWindowFrame(Paint, EWindow::Settings, LOCTEXT("HudSettings", "HUD settings"), FVector2D(WidthPx, 386.0),
         FVector2D(bLeft ? BarAt.X - (WidthPx + 8.0) * U : BarAt.X + BarWidth + 8.0 * U, BarAt.Y));
     const double Width = (WidthPx - 30.0) * U;
 
@@ -1040,6 +1040,11 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
         PaintButton(Paint, Button, LevelSize, Levels[static_cast<int32>(Bars.Effects.Levels[Source])], false);
         Hits.Add({ FBox2D(Button, Button + LevelSize), EHit::Option, {}, 7 + Source });
     }
+
+    const FVector2D OthersNumbers = At + FVector2D(Width - AutoSize.X, 312.0 * U);
+    Paint.Text(At + FVector2D(0.0, 322.5 * U), LOCTEXT("OthersNumbers", "Damage numbers of others"), 13.0f, Dim, LeftMiddle);
+    PaintButton(Paint, OthersNumbers, AutoSize, OnOff(Bars.bOthersNumbers), Bars.bOthersNumbers);
+    Hits.Add({ FBox2D(OthersNumbers, OthersNumbers + AutoSize), EHit::Option, {}, 10 });
 }
 
 void SCombatHud::PaintOrbFlights(FCombatHudPainter& Paint) const
