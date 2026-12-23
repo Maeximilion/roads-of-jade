@@ -244,6 +244,9 @@ public:
     void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
         const USceneComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
     RoadsOfJade::FBladeMotion GetBladeMotion(int32 PlayerId) const;
+    // From this place on the ground to the body of who holds the weapon, level and in the world's axes: a lunge takes the
+    // body away from the feet's place. Unset without a figure that has a pelvis.
+    TOptional<FVector> GetBodyOffset(int32 PlayerId, FVector From) const;
 
     // What the set and the effect levels give for a cue; draws the takes.
     TArray<RoadsOfJade::FCombatPart> Choose(const RoadsOfJade::FCombatCue& Cue, bool bOwn, const RoadsOfJade::FEffectLevels& Levels, double DistanceCm);
