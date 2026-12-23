@@ -835,6 +835,10 @@ void ACombatArenaController::SetupInputComponent()
     InputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACombatArenaController::OnWheel);
     InputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACombatArenaController::OnWheel);
     InputComponent->BindKey(EKeys::K, IE_Pressed, this, &ACombatArenaController::OnAbilityWindow);
+    for (const FKey& Key : { EKeys::Left, EKeys::Right, EKeys::Up, EKeys::Down, EKeys::Delete })
+    {
+        InputComponent->BindKey(Key, IE_Pressed, this, &ACombatArenaController::OnPick);
+    }
 }
 
 void ACombatArenaController::PlayerTick(const float DeltaTime)
@@ -942,6 +946,11 @@ void ACombatArenaController::RunCheckStep()
         Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
         Hud->ToggleWindow(SCombatHud::EWindow::Settings);
     }
+    if (CheckSteps > 46 && CheckSteps < 54 && Hud.IsValid())
+    {
+        // Again in every step, because the clicks of the check take the choice back.
+        Hud->Pick({ 1, 0 });
+    }
     if (CheckSteps == 54 && Hud.IsValid())
     {
         Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
@@ -974,7 +983,11 @@ void ACombatArenaController::OnDigit(const FKey Key)
         KeyIndex = Digits[Candidate] == Key ? Candidate : KeyIndex;
     }
     const bool bOwn = IsInputKeyDown(EKeys::LeftAlt) || IsInputKeyDown(EKeys::RightAlt);
-    UseSlot(Bars.KeySlot(bOwn ? EActionBar::Own : EActionBar::Main, KeyIndex));
+    const FActionSlotRef Slot = Bars.KeySlot(bOwn ? EActionBar::Own : EActionBar::Main, KeyIndex);
+    if (!Hud.IsValid() || !Hud->PlacePicked(Slot))
+    {
+        UseSlot(Slot);
+    }
 }
 
 void ACombatArenaController::OnPage(const FKey Key)
@@ -995,6 +1008,18 @@ void ACombatArenaController::OnAbilityWindow()
     if (Hud.IsValid())
     {
         Hud->ToggleWindow(SCombatHud::EWindow::Abilities);
+    }
+}
+
+void ACombatArenaController::OnPick(const FKey Key)
+{
+    if (Hud.IsValid() && Key == EKeys::Delete)
+    {
+        Hud->PickEmpty();
+    }
+    else if (Hud.IsValid())
+    {
+        Hud->Pick(FIntPoint((Key == EKeys::Right) - (Key == EKeys::Left), (Key == EKeys::Down) - (Key == EKeys::Up)));
     }
 }
 

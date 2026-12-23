@@ -193,6 +193,60 @@ bool FHudSlotMouseTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudSlotKeyTest, "RoadsOfJade.CombatHud.SlotsByKeyboard", TestFlags)
+
+bool FHudSlotKeyTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    FActionBars& Bars = Rig.Controller->Bars;
+    SCombatHud& Hud = *Rig.Hud;
+    const TArray<FName> Offered = Rig.Controller->GetArena()->GetWindowContent();
+    const FActionSlotRef Main = Bars.KeySlot(EActionBar::Main, 6);
+    const FActionSlotRef Own = Bars.KeySlot(EActionBar::Own, 9);
+    const FIntPoint Right(1, 0);
+    const FIntPoint Down(0, 1);
+    Bars.Clear(Main);
+    Hud.Pick(Right);
+    Hud.PickEmpty();
+    TestFalse(TEXT("With the window closed a key uses its slot"), Hud.PlacePicked(Main));
+
+    Hud.ToggleWindow(SCombatHud::EWindow::Abilities);
+    TestFalse(TEXT("An open window alone changes no key"), Hud.PlacePicked(Main));
+    Hud.Pick(Down);
+    Rig.Paint();
+    TestTrue(TEXT("The first arrow chooses the first entry"), Hud.PlacePicked(Main) && Bars.Get(Main) == Offered[0]);
+    TestFalse(TEXT("One choice, one key"), Hud.PlacePicked(Own));
+    Hud.Pick(Right);
+    Hud.Pick(Right);
+    Hud.Pick(Down);
+    TestTrue(TEXT("Right and a row down, onto the own bar"), Hud.PlacePicked(Own) && Bars.Get(Own) == Offered[3]);
+    Hud.Pick(Right);
+    Hud.Pick(FIntPoint(-1, 0));
+    TestTrue(TEXT("Left of the first is the last; a used slot is replaced"), Hud.PlacePicked(Main) && Bars.Get(Main) == Offered.Last());
+    TestTrue(TEXT("It is saved"), FPaths::FileExists(Rig.Controller->BarsFile));
+
+    Hud.PickEmpty();
+    Rig.Paint();
+    TestTrue(TEXT("Del and a key empty the slot"), Hud.PlacePicked(Main) && Bars.Get(Main).IsNone());
+    Bars.Options.bLockSlots = true;
+    Hud.PickEmpty();
+    TestTrue(TEXT("Locked slots stay, and the key does not fight"), Hud.PlacePicked(Own) && Bars.Get(Own) == Offered[3]);
+    Bars.Options.bLockSlots = false;
+
+    // Ways out of the choice: Esc, the mouse and the window's own key.
+    Hud.Pick(Right);
+    TestTrue(TEXT("Esc takes the choice back first"), Hud.CloseTop() && !Hud.PlacePicked(Main));
+    Hud.Pick(Right);
+    TestFalse(TEXT("the window is still open"), !Hud.PlacePicked(Main));
+    Hud.Pick(Right);
+    Rig.Press(FVector2D(960.0, 500.0));
+    TestFalse(TEXT("A click takes it back"), Hud.PlacePicked(Main));
+    Hud.Pick(Right);
+    Hud.ToggleWindow(SCombatHud::EWindow::Abilities);
+    TestFalse(TEXT("So does closing the window"), Hud.PlacePicked(Main));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudSettingsMouseTest, "RoadsOfJade.CombatHud.SettingsByMouse", TestFlags)
 
 bool FHudSettingsMouseTest::RunTest(const FString& Parameters)

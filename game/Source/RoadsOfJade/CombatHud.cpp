@@ -147,10 +147,51 @@ void SCombatHud::Pressed(const FName Content)
 
 void SCombatHud::ToggleWindow(const EWindow Window)
 {
+    Picked.Reset();
     if (OpenWindows.Remove(Window) == 0)
     {
         OpenWindows.Add(Window);
     }
+}
+
+void SCombatHud::Pick(const FIntPoint Step)
+{
+    const TArray<FName> Content = Controller.IsValid() && OpenWindows.Contains(EWindow::Abilities) ? Controller->GetArena()->GetWindowContent() : TArray<FName>();
+    if (!Content.IsEmpty())
+    {
+        const int32 Old = Picked ? Content.Find(*Picked) : INDEX_NONE;
+        Picked = Content[Old == INDEX_NONE ? 0 : (Old + Step.X + AbilityColumns * Step.Y + Content.Num()) % Content.Num()];
+    }
+}
+
+void SCombatHud::PickEmpty()
+{
+    if (OpenWindows.Contains(EWindow::Abilities))
+    {
+        Picked = NAME_None;
+    }
+}
+
+bool SCombatHud::PlacePicked(const FActionSlotRef Slot)
+{
+    if (!Picked || !Controller.IsValid())
+    {
+        return false;
+    }
+    FActionBars& Bars = Controller->Bars;
+    const EActionBarResult Result = Picked->IsNone() ? Bars.Clear(Slot) : Bars.Assign(Slot, *Picked);
+    if (Result == EActionBarResult::SlotsLocked)
+    {
+        Notice(LOCTEXT("SlotsLocked", "The slots are locked"), NAME_None);
+    }
+    else
+    {
+        Notice(Picked->IsNone() ? LOCTEXT("SlotCleared", "Slot cleared") : FText::Format(LOCTEXT("SlotFilled", "Placed: {0}"), CombatHudText::NameOf(*Picked)), NAME_None);
+        Save();
+    }
+    // One choice, one key: the next one fights again.
+    Picked.Reset();
+    return true;
 }
 
 bool SCombatHud::IsAnnounced(const FCombatant& Foe)
@@ -166,10 +207,11 @@ bool SCombatHud::Threatens(const FCombatant& Foe, const FIntPoint PointCm)
 bool SCombatHud::CloseTop()
 {
     const bool bAnything = bMenuOpen || !OpenWindows.IsEmpty();
-    if (!bMenuOpen && bAnything)
+    if (!bMenuOpen && bAnything && !Picked)
     {
         OpenWindows.Pop();
     }
+    Picked.Reset();
     bMenuOpen = false;
     return bAnything;
 }
@@ -448,6 +490,7 @@ FReply SCombatHud::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEv
 {
     const FVector2D Local = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
     const FHit* Found = Event.GetEffectingButton() == EKeys::LeftMouseButton ? HitAt(Local) : nullptr;
+    Picked.Reset();
     // Any other click takes the question back.
     bSlotsResetAsked = bSlotsResetAsked && Found && Found->Kind == EHit::SlotsReset;
     if (!Controller.IsValid() || !Found)

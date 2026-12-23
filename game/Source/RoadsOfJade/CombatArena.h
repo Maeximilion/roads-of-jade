@@ -206,6 +206,8 @@ private:
     void OnDigit(FKey Key);
     void OnPage(FKey Key);
     void OnAbilityWindow();
+    // Arrow keys and Del in the ability window.
+    void OnPick(FKey Key);
     void OnEscape();
     void OnWheel(FKey Key);
     // -RojArenaReadability=<file>: counts for the readability test (docs/readability-test.md); the picture does not change.
