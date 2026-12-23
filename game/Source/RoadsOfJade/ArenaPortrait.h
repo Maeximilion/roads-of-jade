@@ -42,6 +42,10 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<UMeshComponent>> Parts;
 
+    // Actors that dress the figure (UArenaStandIns::PlayerOutfit); the double wears new ones of the same class.
+    UPROPERTY()
+    TArray<TObjectPtr<AActor>> Outfits;
+
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Backdrop;
 

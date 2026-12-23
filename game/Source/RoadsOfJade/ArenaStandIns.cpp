@@ -36,6 +36,17 @@ void Face(USceneComponent& Figure, const FVector& Direction, const float DeltaSe
 }
 }
 
+AActor* RoadsOfJade::PutOn(UClass* Outfit, USkeletalMeshComponent& Figure)
+{
+    AActor* Made = Figure.GetWorld()->SpawnActorDeferred<AActor>(Outfit, FTransform::Identity, Figure.GetOwner(), nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    if (Made)
+    {
+        Made->AttachToComponent(&Figure, FAttachmentTransformRules::KeepRelativeTransform);
+        Made->FinishSpawning(FTransform::Identity, true);
+    }
+    return Made;
+}
+
 AArenaFigures::AArenaFigures()
 {
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -99,6 +110,13 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
             Player->AddTickPrerequisiteActor(Mode);
         }
     }
+    if (Outfit)
+    {
+        Outfit->Destroy();
+        // The last outfit may have hidden the model.
+        Player->SetVisibility(true);
+    }
+    Outfit = StandIns.PlayerMesh && StandIns.PlayerOutfit ? RoadsOfJade::PutOn(StandIns.PlayerOutfit, *Player) : nullptr;
     const bool bHand = StandIns.PlayerMesh && Player->DoesSocketExist(StandIns.WeaponBone);
     UE_CLOG(StandIns.WeaponMesh && !bHand, LogTemp, Warning, TEXT("No weapon in the arena: the player's model has no bone %s"), *StandIns.WeaponBone.ToString());
     UStaticMesh* Sword = bHand ? StandIns.WeaponMesh.Get() : nullptr;

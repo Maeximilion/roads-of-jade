@@ -1,6 +1,7 @@
 #include "ArenaPortrait.h"
 
 #include "Animation/AnimSingleNodeInstance.h"
+#include "ArenaStandIns.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -152,6 +153,13 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
         Part->DestroyComponent();
     }
     Parts.Reset();
+    for (AActor* Outfit : Outfits)
+    {
+        Outfit->Destroy();
+    }
+    Outfits.Reset();
+    // The last outfit may have hidden the double.
+    Body->SetVisibility(true);
     Taken = 0;
     Retakes = 0;
     Seconds = 0.0f;
@@ -169,8 +177,29 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
     {
         Body->PlayAnimation(Moves->GetCurrentAsset(), true);
     }
+    for (const USceneComponent* Child : Figure.GetAttachChildren())
+    {
+        const AActor* Dresser = Child ? Child->GetOwner() : nullptr;
+        if (!Dresser || Dresser == Figure.GetOwner() || Child != Dresser->GetRootComponent())
+        {
+            continue;
+        }
+        if (AActor* Outfit = RoadsOfJade::PutOn(Dresser->GetClass(), *Body))
+        {
+            Outfit->ForEachComponent<UPrimitiveComponent>(false, [](UPrimitiveComponent* Piece)
+            {
+                Piece->bForceMipStreaming = true;
+                OnlyInPictures(*Piece);
+            });
+            Outfits.Add(Outfit);
+        }
+    }
     for (const UMeshComponent* Part : PartsOf(Figure))
     {
+        if (Part->GetOwner() != Figure.GetOwner())
+        {
+            continue;
+        }
         UMeshComponent* Copy = NewObject<UMeshComponent>(this, Part->GetClass());
         if (USkeletalMeshComponent* Skeletal = Cast<USkeletalMeshComponent>(Copy))
         {
@@ -225,6 +254,11 @@ void AArenaPortrait::Tick(const float DeltaSeconds)
         {
             Part->SetComponentTickEnabled(false);
         }
+        for (AActor* Outfit : Outfits)
+        {
+            Outfit->SetActorTickEnabled(false);
+            Outfit->ForEachComponent<UActorComponent>(false, [](UActorComponent* Piece) { Piece->SetComponentTickEnabled(false); });
+        }
     }
 }
 
@@ -269,6 +303,10 @@ void AArenaPortrait::Take()
     for (UMeshComponent* Part : Parts)
     {
         Camera->ShowOnlyComponent(Part);
+    }
+    for (AActor* Outfit : Outfits)
+    {
+        Camera->ShowOnlyActorComponents(Outfit);
     }
     const FVector Aside = FVector::CrossProduct(FVector::UpVector, Ahead);
     Aura[0]->SetWorldLocation(Middle - Ahead * 32.0 - Aside * 34.0 + FVector(0.0, 0.0, 12.0));

@@ -6,9 +6,14 @@
 #include "GameFramework/Actor.h"
 #include "ArenaStandIns.generated.h"
 
+class USkeletalMeshComponent;
+
 namespace RoadsOfJade
 {
 struct FCombatCue;
+
+// Hangs a new actor of this class on the figure's model, before it begins play.
+AActor* PutOn(UClass* Outfit, USkeletalMeshComponent& Figure);
 }
 
 class UAnimSequence;
@@ -17,7 +22,6 @@ class UPoseableMeshComponent;
 class UPostProcessComponent;
 class USkyLightComponent;
 class USkeletalMesh;
-class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -48,6 +52,11 @@ public:
     // it the figure holds the first moment of PlayerStrikes.
     UPROPERTY(EditAnywhere, Category = "Player")
     TObjectPtr<UAnimSequence> PlayerStance;
+
+    // An actor that dresses the player, optional: clothes, head or hair of its own. It is attached to the component that
+    // shows PlayerMesh, takes the pose from there and may hide that model. The portrait gets one of its own.
+    UPROPERTY(EditAnywhere, Category = "Player")
+    TSubclassOf<AActor> PlayerOutfit;
 
     // Puts the model on the ground at the origin, facing +X.
     UPROPERTY(EditAnywhere, Category = "Player")
@@ -118,6 +127,9 @@ private:
 
     UPROPERTY()
     TObjectPtr<USkeletalMeshComponent> Player;
+
+    UPROPERTY()
+    TObjectPtr<AActor> Outfit;
 
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Weapon;

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Animation/SkeletalMeshActor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -91,6 +92,20 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A hidden part is not shown"), Changes(TEXT("Without the feather")), 1);
     Mask->SetVisibility(false);
     TestEqual(TEXT("nor one that is taken off"), Changes(TEXT("Without the mask")), 0);
+    // An outfit is an actor of its own: the double wears another one instead of copies of its parts.
+    ASkeletalMeshActor* Outfit = World->SpawnActor<ASkeletalMeshActor>();
+    Outfit->AttachToComponent(Figure, FAttachmentTransformRules::KeepRelativeTransform);
+    const auto Worn = [Portrait]
+    {
+        TArray<AActor*> Actors;
+        Portrait->GetAttachedActors(Actors);
+        return Actors;
+    };
+    TestEqual(TEXT("An outfit is not copied"), Changes(TEXT("An outfit")), 0);
+    TestTrue(TEXT("the double wears its own"), Worn().Num() == 1 && Worn()[0] != Outfit && Worn()[0]->IsA<ASkeletalMeshActor>());
+    Outfit->Destroy();
+    TestEqual(TEXT("An outfit taken off"), Changes(TEXT("Without the outfit")), 0);
+    TestEqual(TEXT("is off the double too"), Worn().Num(), 0);
     Figure->SetWorldLocation(FVector(1000.0, 0.0, 0.0));
     Portrait->Follow(*Figure);
     TestEqual(TEXT("Walking changes nothing"), Portrait->GetTaken(), Settles);
