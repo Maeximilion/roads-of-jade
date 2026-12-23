@@ -218,6 +218,7 @@ enum class ECombatEventType : uint8
     // AreaStruck (heavy) or a CastInterrupted with the same IDs ends it.
     AttackWindUp,
     // The impact of a heavy attack, also when nobody is hit; Amount carries how many are. A Hit for each follows.
+    // Reason tells whether its target TargetId was gone, defeated or hidden at that moment.
     AreaStruck,
     // An orb flies from the enemy SourceId to the player TargetId; Amount is the player's new count.
     OrbGained,

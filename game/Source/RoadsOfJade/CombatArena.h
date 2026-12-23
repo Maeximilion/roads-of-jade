@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "ActionBars.h"
 #include "CombatRules.h"
+#include "Containers/Queue.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "ReadabilityLog.h"
 #include "CombatArena.generated.h"
 
 class AArenaFigures;
@@ -176,6 +178,11 @@ private:
     void OnAbilityWindow();
     void OnEscape();
     void OnWheel(FKey Key);
+    // -RojArenaReadability=<file>: counts for the readability test (docs/readability-test.md); the picture does not change.
+    void StartReadability();
+    void MarkPress();
+    void OnFrameEnd();
+    bool WriteReadability();
     // -RojArenaCheck=<folder>: plays a short scripted fight, saves screenshots with the HUD there and quits.
     // -RojArenaHud=<size><A or B>, for example 150B, shows it with these settings without saving them.
     void RunCheckStep();
@@ -194,4 +201,15 @@ private:
     int32 CheckShots = 0;
     int32 CheckFullSteps = 0;
     bool bCheckRuns = false;
+
+    RoadsOfJade::FReadabilityLog Readability;
+    FString ReadabilityFile;
+    bool bReadabilityHead = false;
+    // Waits for the next try while another program holds the file.
+    FString UnwrittenRows;
+    FDelegateHandle FrameEnd;
+    // When each key of this frame was read.
+    TArray<double> PressedAt;
+    // Filled by the render threads once the picture is on its way.
+    TSharedRef<TQueue<double, EQueueMode::Mpsc>, ESPMode::ThreadSafe> ResponseTimes = MakeShared<TQueue<double, EQueueMode::Mpsc>, ESPMode::ThreadSafe>();
 };

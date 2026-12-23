@@ -400,6 +400,7 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
         {
             Striker.Attack = &GetChinaEncounterContent().FindFamily(TEXT("RoadBandit"))->Attacks[1];
             Striker.AreaFromCm = { Cm, 0 };
+            Striker.WindUpTargetId = Player;
             Striker.bWindingUp = true;
             Striker.WindUpEndsMs = Fight.GetNowMs();
             Fight.AdvanceTo(Fight.GetNowMs());
