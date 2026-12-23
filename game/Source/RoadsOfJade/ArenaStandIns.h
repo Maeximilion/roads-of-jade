@@ -44,8 +44,8 @@ public:
     UPROPERTY(EditAnywhere, Category = "Player")
     TArray<FArenaStrike> Strikes;
 
-    // A loop for the time between the strikes of a fight, without root motion, optional. Without it the figure holds the
-    // first moment of PlayerStrikes.
+    // A loop for the time between the strikes of a fight, without root motion, optional; it needs PlayerMoves. Without
+    // it the figure holds the first moment of PlayerStrikes.
     UPROPERTY(EditAnywhere, Category = "Player")
     TObjectPtr<UAnimSequence> PlayerStance;
 
