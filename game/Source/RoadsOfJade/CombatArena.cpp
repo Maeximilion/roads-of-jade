@@ -555,17 +555,29 @@ void ACombatArenaController::StartTrial()
         return;
     }
     FParse::Value(FCommandLine::Get(), TEXT("RojArenaTrial="), TrialRun);
-    UE_CLOG(ReadabilityFile.IsEmpty(), LogCombatArena, Error, TEXT("The trial needs -RojArenaReadability=<file>; nothing is counted and it does not end"));
+    const bool bKnown = TArray<FString>{ TEXT("Low"), TEXT("Large"), TEXT("Grey"), TEXT("Quiet"), TEXT("Muted") }.Contains(TrialRun);
+    if (!bKnown || ReadabilityFile.IsEmpty())
+    {
+        // Nobody should play a run that leaves no result.
+        UE_LOG(LogCombatArena, Error, TEXT("No trial \"%s\": it is Low, Large, Grey, Quiet or Muted and needs -RojArenaReadability=<file that can be written>"), *TrialRun);
+        UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+        return;
+    }
     const bool bLow = TrialRun == TEXT("Low");
     Bars.HudPercent = bLow ? 100 : 130;
     for (EEffectLevel& Level : Bars.Effects.Levels)
     {
         Level = bLow ? EEffectLevel::SignalsOnly : EEffectLevel::Standard;
     }
+    OwnQuality = Scalability::GetQualityLevels();
+    Scalability::FQualityLevels Quality;
+    Quality.SetFromSingleQualityLevel(bLow ? 0 : 3);
+    Scalability::SetQualityLevels(Quality);
     Readability.StartTrial(TrialPractice, TrialCounted);
     if (float Milliseconds = 0.0f; FParse::Value(FCommandLine::Get(), TEXT("RojArenaTrialReaction="), Milliseconds))
     {
         TrialReaction = Milliseconds / 1000.0;
+        TrialRun += FString::Printf(TEXT(", scripted player %.0f ms"), Milliseconds);
     }
 }
 
@@ -634,19 +646,18 @@ bool ACombatArenaController::WriteReadability()
     }
     if (const FString Rows = Readability.TakeRows(); !Rows.IsEmpty())
     {
-        if (!bReadabilityHead)
-        {
-            // Only now: at the start neither the window nor the quality settings are final.
-            bReadabilityHead = true;
-            const auto Level = [this](const EEffectSource Source) { return static_cast<int32>(Bars.Effects[Source]); };
-            const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
-            int32 Width = 0;
-            int32 Height = 0;
-            GetViewportSize(Width, Height);
-            UnwrittenRows += FString::Printf(TEXT("# %s%dx%d;HUD %d%%;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"),
-                TrialRun.IsEmpty() ? TEXT("") : *(TEXT("trial ") + TrialRun + TEXT(";")), Width, Height, Bars.HudPercent,
-                Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality);
-        }
+        // Only now: at the start neither the window nor the quality settings are final.
+        const auto Level = [this](const EEffectSource Source) { return static_cast<int32>(Bars.Effects[Source]); };
+        const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
+        int32 Width = 0;
+        int32 Height = 0;
+        GetViewportSize(Width, Height);
+        const FString Head = FString::Printf(TEXT("# %s%dx%d;HUD %d%%, %s;auto attack %s;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"),
+            TrialRun.IsEmpty() ? TEXT("") : *(TEXT("trial ") + TrialRun + TEXT(";")), Width, Height, Bars.HudPercent,
+            Bars.Arrangement == EHudArrangement::Centre ? TEXT("B") : TEXT("A"), Bars.bAutoAttack ? TEXT("on") : TEXT("off"),
+            Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality);
+        UnwrittenRows += Head == ReadabilityHead ? FString() : Head;
+        ReadabilityHead = Head;
         UnwrittenRows += Rows;
     }
     if (!UnwrittenRows.IsEmpty()
@@ -660,6 +671,12 @@ bool ACombatArenaController::WriteReadability()
 
 void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (OwnQuality)
+    {
+        // The engine saves the current quality on its own during the run, so the old one has to be saved again too.
+        Scalability::SetQualityLevels(*OwnQuality);
+        Scalability::SaveState(GGameUserSettingsIni);
+    }
     if (!ReadabilityFile.IsEmpty())
     {
         FCoreDelegates::OnEndFrame.Remove(FrameEnd);

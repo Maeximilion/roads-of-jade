@@ -48,7 +48,7 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         const FSign Sign = Signs.FindRef(Event.SourceId, FSign{ Event.TimeMs });
         const auto Ms = [](const int64 Value) { return Value < 0 ? FString() : FString::Printf(TEXT("%lld"), Value); };
         Rows += FString::Printf(TEXT("%lld;%s;%s;%s;%lld;%s;%s\n"), Event.TimeMs, bPractice ? TEXT("practice") : TEXT("heavy"), *Event.AbilityId.ToString(),
-            bHit ? TEXT("hit") : TEXT("evaded"), Event.TimeMs - Sign.StartMs, *Ms(Sign.MovedMs), *Ms(Sign.LeftMs));
+            bHit ? TEXT("hit") : TEXT("evaded"), Event.TimeMs - Sign.StartMs, *Ms(Sign.MovedMs), *Ms(bHit ? Sign.FirstLeftMs : Sign.LeftMs));
     }
     for (TPair<int32, FSign>& Sign : Signs)
     {
@@ -63,6 +63,7 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
             Sign.Value.MovedMs = SinceMs;
         }
         Sign.Value.LeftMs = IsInArea(*Enemy, Player->PositionCm) ? -1 : Sign.Value.LeftMs < 0 ? SinceMs : Sign.Value.LeftMs;
+        Sign.Value.FirstLeftMs = Sign.Value.FirstLeftMs < 0 ? Sign.Value.LeftMs : Sign.Value.FirstLeftMs;
     }
 }
 

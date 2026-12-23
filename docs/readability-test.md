@@ -4,31 +4,30 @@ For the readability criteria of [MMO-G03-06](https://github.com/Maeximilion/road
 
 ## What the arena counts
 
-Add `'-RojArenaReadability=<folder>/<file>.csv'` with its full path and the quotes to the start command of the arena. The picture does not change and nothing tells the test person that it counts. Each row is written at once, so a closed window loses nothing; the last line is the summary. An existing file is continued; each start adds a line, with its first count, that names the run, resolution, HUD size, effect levels and quality.
+Add `'-RojArenaReadability=<folder>/<file>.csv'` with its full path and the quotes to the start command of the arena. The picture does not change and nothing tells the test person that it counts. Each row is written at once, so a closed window loses nothing; the last line is the summary. An existing file is continued; each start adds a line, with its first count, that names the run, resolution, HUD size, arrangement, auto attack, effect levels and quality; it comes again when one of them changes. A run of the scripted player is named there.
 
-- **Heavy attacks:** one row per heavy attack on the player, `practice` or `heavy`, and `evaded` when the player stood outside the area at the impact, `hit` otherwise. The count shows where the player stood, not that the signal was seen: note it when someone circles all the time. A player who is defeated, hidden or gone at the impact is not counted. Three times in milliseconds follow, all from the moment the attack begins: to the impact, to the first step of the player, and to leaving the area for good; empty means never. A step the server takes for the player counts as one too.
+- **Heavy attacks:** one row per heavy attack on the player, `practice` or `heavy`, and `evaded` when the player stood outside the area at the impact, `hit` otherwise. The count shows where the player stood, not that the signal was seen: note it when someone circles all the time. A player who is defeated, hidden or gone at the impact is not counted. Three times in milliseconds follow, all from the moment the attack begins: to the impact, to the first step of the player, and to leaving the area; empty means never. Leaving is the last time for who got away and the first time for who was hit. A step the server takes for the player counts as one too.
 - **Key to picture:** the time from the moment the game reads a key for a slot, Tab or an attack click until the picture that answers it goes to the graphics card. It leaves out the keyboard, the driver's queue and the monitor. For the whole way film the key and the screen with a phone at 240 pictures per second and count.
 
 ## The runs
 
-One command per run. It starts with the same layout and settings for every person, sets HUD size and effect levels, and leaves the saved ones of this computer alone. The first five heavy attacks are practice, the next ten count, and two seconds after the last one the arena closes itself. The summary at the end of the file says `trial passed` or `trial not passed`; a window closed too early says `trial not finished`.
+One command per run. It starts with the same layout and settings for every person, sets HUD size, effect levels and graphics quality, and leaves the saved ones of this computer as they were. The first five heavy attacks are practice, the next ten count, and two seconds after the last one the arena closes itself. The summary at the end of the file says `trial passed` or `trial not passed`; a window closed too early says `trial not finished`. If the window closes at once, the file is open in another program or cannot be written: nothing was counted, and its last line belongs to an earlier run.
 
 ```powershell
 $engine = '<engine folder>'
 $folder = '<folder outside the repository>'
 $person = 'A'
 $run = 'Low'   # Low, Large, Grey, Quiet or Muted
-$changes = @{
-    Low   = '-ResX=1920', '-ResY=1080', '-ExecCmds="Scalability 0"'
-    Large = '-ResX=2560', '-ResY=1440', '-ExecCmds="Scalability 3"'
-}
+# The sounds and effects of this computer, if there are any:
+# '-PLUGIN="<folder>/CombatEffects.uplugin"', '-RojArenaEffects=/CombatEffects/Effects.Effects'
+$local = @()
+$changes = @{ Low = '-ResX=1920', '-ResY=1080'; Large = '-ResX=2560', '-ResY=1440' }
 $changes.Grey = $changes.Quiet = $changes.Large
 $changes.Muted = $changes.Large + '-NoSound'
 $project = (Resolve-Path 'game/RoadsOfJade.uproject').Path
 Start-Process (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') -Wait -ArgumentList (@("`"$project`"",
     '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode', '-game', '-windowed', '-ForceRes', "-RojArenaTrial=$run",
-    "-RojArenaReadability=`"$folder/$person-$run.csv`"") + $changes[$run])
-Get-Content "$folder/$person-$run.csv" -Tail 1
+    "-RojArenaReadability=`"$folder/$person-$run.csv`"") + $changes[$run] + $local)
 ```
 
 | Run | What it shows | By hand |
@@ -39,13 +38,14 @@ Get-Content "$folder/$person-$run.csv" -Tail 1
 | `Quiet` | As `Large`, hardly any sound | Windows volume at 10%, afterwards back |
 | `Muted` | As `Large` without sound | |
 
-`Quiet` and `Muted` only differ from `Large` with the [sounds and effects](combat-effects.md) of this computer; add their switches to every run. The order changes from person to person, so that practice does not favour one run.
+`Quiet` and `Muted` only differ from `Large` with the [sounds and effects](combat-effects.md) of this computer; name them in `$local` for every run. The order changes from person to person, so that practice does not favour one run.
 
 ## One run
 
 1. **Explain** (1 minute): walking and the slots, and that some attacks can be left before they land. Do not say what announces them, and not that anything is counted.
 2. **Start** the command and let the person play until the window closes. The Ershu fights back only after the first hit and makes one attack in four a heavy one. A sign that ends because the Ershu dies does not count. After a defeat the fight starts again by itself and the count goes on. A run takes about four minutes.
 3. **Ask** at once, before showing any number.
+4. **Read the result** when the person no longer sees the screen: `Get-Content "$folder/$person-$run.csv" -Tail 1`
 
 The road bandit's cleave cannot be tested yet: its movement and sound are missing.
 
@@ -80,11 +80,12 @@ Computer, graphics card, monitor and its refresh rate, date and commit:
 
 For each heavy attack that hit, the file tells where it went wrong:
 
-| First step | Likely reason |
-| --- | --- |
-| Empty, or shortly before the impact | The sign was not noticed, or not understood |
-| Early, but never out | The area or the way out was not clear |
-| Out, then in again | The end of the danger was not clear |
+| First step | Leaving | Likely reason |
+| --- | --- | --- |
+| Empty, or shortly before the impact | Empty | The sign was not noticed, or not understood |
+| Early | Empty | The area or the way out was not clear |
+| Early | A time | Out, then in again: the end of the danger was not clear |
+| In the first few milliseconds | Any | The person was already walking, so the step tells nothing about the sign |
 
 ## Said
 

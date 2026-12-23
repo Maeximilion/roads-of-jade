@@ -25,7 +25,8 @@ public:
     double GetResponse(double Share) const;
 
     // Rows since the last call, "fight ms;what;attack;value" each. A heavy attack adds ";sign;moved;left": from its start
-    // to the impact, to the player's first step and to leaving the area for good, in ms and empty for never.
+    // to the impact, to the player's first step and to leaving the area, in ms and empty for never. Leaving is the last time
+    // for who got away and the first time for who was hit, so a hit with it means out and in again.
     FString TakeRows();
     FString GetSummary() const;
 
@@ -46,6 +47,7 @@ private:
         FIntPoint PlayerCm;
         int64 MovedMs = -1;
         int64 LeftMs = -1;
+        int64 FirstLeftMs = -1;
     };
     TMap<int32, FSign> Signs;
     TArray<double> Responses;

@@ -8,6 +8,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "ReadabilityLog.h"
+#include "Scalability.h"
 #include "CombatArena.generated.h"
 
 class AArenaFigures;
@@ -210,9 +211,12 @@ private:
 
     RoadsOfJade::FReadabilityLog Readability;
     FString ReadabilityFile;
-    bool bReadabilityHead = false;
+    // What the rows below it were counted with; written again when a setting changes.
+    FString ReadabilityHead;
     FString TrialRun;
     double TrialEndsAt = -1.0;
+    // The graphics quality of this computer, put back after the trial.
+    TOptional<Scalability::FQualityLevels> OwnQuality;
     // Of the scripted player; negative for a person.
     double TrialReaction = -1.0;
     double SignSeenAt = -1.0;
