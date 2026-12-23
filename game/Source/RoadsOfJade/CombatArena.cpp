@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "Algo/Transform.h"
+#include "AudioDevice.h"
 #include "ArenaPortrait.h"
 #include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
@@ -21,6 +22,7 @@
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
@@ -31,6 +33,7 @@
 #include "Scalability.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
+#include "SoundLevel.h"
 
 using namespace RoadsOfJade;
 
@@ -615,12 +618,45 @@ void ACombatArenaController::BeginPlay()
         Bars.Arrangement = Settings.EndsWith(TEXT("B")) ? EHudArrangement::Centre : EHudArrangement::Classic;
     }
     StartReadability();
+    StartLevel();
     StartTrial();
     StateAutoAttack();
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     SetInputMode(Mode);
+}
+
+void ACombatArenaController::StartLevel()
+{
+    FAudioDevice* Device = FParse::Value(FCommandLine::Get(), TEXT("RojArenaLevel="), LevelFile) ? GetWorld()->GetAudioDeviceRaw() : nullptr;
+    UE_CLOG(!LevelFile.IsEmpty() && !Device, LogCombatArena, Error, TEXT("No sound to measure: there is no audio device"));
+    if (!Device)
+    {
+        LevelFile.Reset();
+        return;
+    }
+    // A window in the background would be silent.
+    FApp::SetUnfocusedVolumeMultiplier(1.0f);
+    Device->StartRecording(nullptr, 60.0f);
+}
+
+void ACombatArenaController::WriteLevel()
+{
+    FAudioDevice* Device = LevelFile.IsEmpty() ? nullptr : GetWorld()->GetAudioDeviceRaw();
+    if (!Device)
+    {
+        return;
+    }
+    float Channels = 0.0f;
+    float Rate = 0.0f;
+    const Audio::FAlignedFloatBuffer& Samples = Device->StopRecording(nullptr, Channels, Rate);
+    const FSoundLevel Level = MeasureLevel(Samples, FMath::RoundToInt32(Channels), Rate);
+    const FString Text = FString::Printf(TEXT("peak %.1f dB, loudest 400 ms %.1f dB, %d samples at full scale or above, %.1f s, at most %d voices at once\n"),
+        Level.PeakDb, Level.LoudestDb, Level.Overloaded, Rate > 0.0f && Channels > 0.0f ? Samples.Num() / (Rate * Channels) : 0.0f, MostVoices);
+    const bool bWritten = FFileHelper::SaveStringToFile(Text, *LevelFile);
+    UE_LOG(LogCombatArena, Display, TEXT("Sound: %s"), *Text);
+    UE_CLOG(!bWritten, LogCombatArena, Error, TEXT("Cannot write %s"), *LevelFile);
 }
 
 void ACombatArenaController::StartReadability()
@@ -775,6 +811,7 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
         Scalability::SetQualityLevels(*OwnQuality);
         Scalability::SaveState(GGameUserSettingsIni);
     }
+    WriteLevel();
     if (!ReadabilityFile.IsEmpty())
     {
         FCoreDelegates::OnEndFrame.Remove(FrameEnd);
@@ -880,6 +917,11 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     {
         Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
             PlayerCameraManager->GetCameraLocation(), GroundZ);
+    }
+    // Of the mixer, after the limits: a component still says that it plays when a limit has already refused it.
+    if (const FAudioDevice* Device = LevelFile.IsEmpty() ? nullptr : GetWorld()->GetAudioDeviceRaw())
+    {
+        MostVoices = FMath::Max(MostVoices, Device->GetNumActiveSources());
     }
     Super::PlayerTick(DeltaTime);
     if (ACombatArenaPawn* Body = Cast<ACombatArenaPawn>(GetPawn()))

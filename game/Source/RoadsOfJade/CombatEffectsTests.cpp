@@ -6,6 +6,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "Sound/SoundConcurrency.h"
+#include "SoundLevel.h"
 #include "Particles/ParticleSystem.h"
 #if !UE_SERVER
 #include "NiagaraSystem.h"
@@ -511,6 +513,59 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     Set->Effects.Reset();
     Levels[EEffectSource::Others] = EEffectLevel::Ultra;
     TestEqual(TEXT("The level for others starts only theirs anew"), OtherGlows(), TEXT("Plus7 "));
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectVoicesTest, "RoadsOfJade.CombatEffects.Voices", TestFlags)
+
+bool FCombatEffectVoicesTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ACombatEffects* Effects = World->SpawnActor<ACombatEffects>();
+    UCombatEffectSet* Set = NewObject<UCombatEffectSet>();
+    Effects->SetUp(Set);
+    int32 Sum = 0;
+    TSet<USoundConcurrency*> Limits;
+    for (const FCombatSoundRoute* Route : { &Set->Danger, &Set->Own, &Set->Others, &Set->Decor })
+    {
+        for (const bool bOwn : { false, true })
+        {
+            for (const bool bLasting : { false, true })
+            {
+                USoundConcurrency* Voices = Effects->GetVoices(*Route, bOwn, bLasting);
+                const bool bFree = bOwn && bLasting && Route != &Set->Danger;
+                TestEqual(TEXT("Only what lasts on the player has no limit"), Voices == nullptr, bFree);
+                if (Voices && !Limits.Contains(Voices))
+                {
+                    Sum += Voices->Concurrency.GetMaxCount();
+                    Limits.Add(Voices);
+                }
+            }
+        }
+    }
+    TestEqual(TEXT("Warnings, own blows, those of others, decoration and what lasts of others count apart"), Limits.Num(), 5);
+    TestEqual(TEXT("and leave 7 of the engine's 32 voices to what lasts on the player"), Sum, 25);
+    const auto Voices = [&](const FCombatSoundRoute& Route, const bool bOwn, const bool bLasting) { return Effects->GetVoices(Route, bOwn, bLasting); };
+    TestTrue(TEXT("The group shares with the others"), Voices(Set->Group, false, false) == Voices(Set->Others, false, false));
+    TestTrue(TEXT("A lasting warning stays with the warnings"), Voices(Set->Danger, false, true) == Voices(Set->Danger, false, false));
+    Set->Own.Concurrency = NewObject<USoundConcurrency>();
+    TestTrue(TEXT("The set may bring its own limit"), Voices(Set->Own, true, true) == Set->Own.Concurrency);
+
+    // The level of a recording: a tone at half scale, then one sample too loud.
+    TArray<float> Samples;
+    for (int32 Index = 0; Index < 48000; ++Index)
+    {
+        Samples.Add(0.5f * FMath::Sin(UE_TWO_PI * 1000.0f * Index / 48000.0f));
+    }
+    FSoundLevel Level = MeasureLevel(Samples, 1, 48000.0f);
+    TestTrue(TEXT("Half scale"), FMath::IsNearlyEqual(Level.PeakDb, -6.0f, 0.1f) && FMath::IsNearlyEqual(Level.LoudestDb, -9.0f, 0.1f) && Level.Overloaded == 0);
+    Samples[100] = -1.2f;
+    Level = MeasureLevel(Samples, 1, 48000.0f);
+    TestTrue(TEXT("Too loud"), Level.PeakDb > 1.0f && Level.Overloaded == 1);
+    TestEqual(TEXT("Silence"), MeasureLevel({}, 2, 48000.0f).PeakDb, FSoundLevel::SilenceDb);
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
     return true;

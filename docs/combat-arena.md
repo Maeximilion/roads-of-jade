@@ -105,6 +105,8 @@ The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when th
 
 `-RojArenaScene=<seconds>` plays the same fight without screenshots, windows and menu and quits after that time, for films and frame times. `-RojArenaEffectLevels=<own><group><others>`, each 0 (signals only), 1 (Standard) or 2 (Ultra), for example `200`, sets the [effect levels](combat-signals.md#effect-levels) for the scene or the check. With `-benchmark -fps=30 -dumpmovie` the engine writes every picture without the HUD, with `-csvCaptureFrames=<many>` and without `-benchmark` its frame times; `-UserDir=<folder>` keeps both out of the checkout. Leave out the first seconds, in which the assets load.
 
+`-RojArenaLevel=<file>` records all sound of a scene and writes the peak, the loudest 400 ms and the samples at full scale or above, where a sound card would crackle, and how many voices the mixer used at once, after the limits. It needs an audio device, so leave out `-NoSound`; the sound can be heard. Measured on 2026-12-23 with draft sounds, `-RojArenaScene=20`, effects at Standard: the player alone peak about -10 dB and at most 3 voices (12.5 s recorded); ten players who unleash (`-RojArenaOthers=9`) peak -4.5 to -5.9 dB in several runs and at most 10 voices (19 s recorded); nothing reached full scale. Measure again with the final sounds.
+
 ## Tests
 
 Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) with these filters:

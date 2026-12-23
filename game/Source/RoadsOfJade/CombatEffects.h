@@ -106,6 +106,7 @@ struct FCombatSoundRoute
     UPROPERTY(EditAnywhere, Category = "Sound")
     TObjectPtr<USoundAttenuation> Attenuation;
 
+    // Unset, ACombatEffects gives the route a limit of its own.
     UPROPERTY(EditAnywhere, Category = "Sound")
     TObjectPtr<USoundConcurrency> Concurrency;
 
@@ -251,6 +252,8 @@ public:
     bool ShowsDangerArea(FName Attack) const;
     bool IsRunning(ECombatCue Cue, int32 SourceId, const TOptional<FName>& Subject = {}) const;
     int32 GetAwaited() const { return Awaited.Num(); }
+    // How many sounds of this route may play at once, and which one gives way; null for no limit.
+    USoundConcurrency* GetVoices(const FCombatSoundRoute& Route, bool bOwn, bool bLasting) const;
 
 private:
     struct FRunning
@@ -281,6 +284,12 @@ private:
 
     UPROPERTY()
     TObjectPtr<UCombatEffectSet> Set;
+
+    // Limits for the routes without one: danger, own, all others, decoration, and what lasts of all others. Each counts
+    // for itself, so a crowd never takes a voice from a warning or from the player. What lasts on the player has no limit:
+    // it is only one figure's, and a stopped aura would not start again.
+    UPROPERTY()
+    TObjectPtr<USoundConcurrency> Voices[5];
 
     RoadsOfJade::FCombatCueReader Cues;
     TArray<FRunning> Running;
