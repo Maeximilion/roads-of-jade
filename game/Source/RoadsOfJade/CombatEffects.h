@@ -254,7 +254,6 @@ public:
     int32 GetAwaited() const { return Awaited.Num(); }
     // How many sounds of this route may play at once, and which one gives way; null for no limit.
     USoundConcurrency* GetVoices(const FCombatSoundRoute& Route, bool bOwn, bool bLasting) const;
-    int32 CountPlaying() const;
 
 private:
     struct FRunning
