@@ -2,6 +2,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Animation/SkeletalMeshActor.h"
+#include "Camera/CameraActor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,12 +29,13 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     Actor->SetRootComponent(Figure);
     Figure->RegisterComponent();
     AArenaPortrait* Portrait = World->SpawnActor<AArenaPortrait>();
+    AActor* Outfit = nullptr;
     // The HUD asks in every frame; ten seconds are far more than the picture needs.
     const auto Look = [&]
     {
         for (int32 Frame = 0; Frame < 100; ++Frame)
         {
-            Portrait->Follow(*Figure);
+            Portrait->Follow(*Figure, Outfit);
             if (Portrait->IsActorTickEnabled())
             {
                 Portrait->Tick(0.1f);
@@ -44,7 +47,7 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     TestNull(TEXT("and nothing to show"), Portrait->GetPicture());
 
     Figure->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/EditorMeshes/SkeletalMesh/DefaultSkeletalMesh.DefaultSkeletalMesh")));
-    Portrait->Follow(*Figure);
+    Portrait->Follow(*Figure, Outfit);
     TestNull(TEXT("Not before the first picture"), Portrait->GetPicture());
     constexpr int32 Settles = 3;
     TestEqual(TEXT("It is taken until everything has loaded, and then no more"), Look(), Settles);
@@ -58,7 +61,7 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     // Whatever changes about the figure is seen, and only the change takes new pictures.
     const auto Changes = [&](const TCHAR* What)
     {
-        Portrait->Follow(*Figure);
+        Portrait->Follow(*Figure, Outfit);
         TestEqual(FString::Printf(TEXT("%s: a new picture is due"), What), Portrait->GetTaken(), 0);
         TestNotNull(FString::Printf(TEXT("%s: the old one stays until then"), What), Portrait->GetPicture());
         TestEqual(What, Look(), Settles);
@@ -91,12 +94,35 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A hidden part is not shown"), Changes(TEXT("Without the feather")), 1);
     Mask->SetVisibility(false);
     TestEqual(TEXT("nor one that is taken off"), Changes(TEXT("Without the mask")), 0);
+    // An outfit is an actor of its own: the double wears another one instead of copies of its parts.
+    Outfit = World->SpawnActor<ASkeletalMeshActor>();
+    Outfit->AttachToComponent(Figure, FAttachmentTransformRules::KeepRelativeTransform);
+    // Another actor on the figure, such as an effect, is none of its clothes.
+    AActor* Effect = World->SpawnActor<ACameraActor>();
+    Effect->AttachToComponent(Figure, FAttachmentTransformRules::KeepRelativeTransform);
+    const auto Worn = [Portrait]
+    {
+        TArray<AActor*> Actors;
+        Portrait->GetAttachedActors(Actors);
+        return Actors;
+    };
+    TestEqual(TEXT("An outfit is not copied"), Changes(TEXT("An outfit")), 0);
+    TestTrue(TEXT("the double wears its own"), Worn().Num() == 1 && Worn()[0] != Outfit && Worn()[0]->IsA<ASkeletalMeshActor>());
+    Outfit->Destroy();
+    Outfit = nullptr;
+    TestEqual(TEXT("An outfit taken off"), Changes(TEXT("Without the outfit")), 0);
+    TestEqual(TEXT("is off the double too"), Worn().Num(), 0);
+    Outfit = Effect;
+    TestEqual(TEXT("Another outfit with the same meshes is seen"), Changes(TEXT("The same meshes")), 0);
+    TestTrue(TEXT("and worn"), Worn().Num() == 1 && Worn()[0]->IsA<ACameraActor>());
+    Outfit = nullptr;
+    Changes(TEXT("Without it"));
     Figure->SetWorldLocation(FVector(1000.0, 0.0, 0.0));
-    Portrait->Follow(*Figure);
+    Portrait->Follow(*Figure, Outfit);
     TestEqual(TEXT("Walking changes nothing"), Portrait->GetTaken(), Settles);
     TestFalse(TEXT("and wakes nobody"), Portrait->IsActorTickEnabled());
     Figure->SetSkeletalMesh(nullptr);
-    Portrait->Follow(*Figure);
+    Portrait->Follow(*Figure, Outfit);
     TestTrue(TEXT("The faces go with the figure"), !Portrait->GetPicture() && !Portrait->GetPicture(true));
 
     GEngine->DestroyWorldContext(World);

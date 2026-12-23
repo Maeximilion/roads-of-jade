@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Animation/AnimSequence.h"
+#include "Camera/CameraActor.h"
 #include "CombatArena.h"
 #include "CombatEffects.h"
 #include "Engine/Engine.h"
@@ -79,6 +80,25 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     StandIns->WeaponBone = Hand->SocketName;
     Figures->Show(*StandIns);
     TestEqual(TEXT("A scaled socket"), Figures->GetBladeCm(), 96.0f, 0.1f);
+
+    // An outfit hangs on the model and goes with it; another one takes its place.
+    const auto Outfits = [Figures]
+    {
+        TArray<AActor*> Actors;
+        Figures->GetAttachedActors(Actors);
+        return Actors;
+    };
+    StandIns->PlayerOutfit = ACameraActor::StaticClass();
+    Figures->Show(*StandIns);
+    Figures->Show(*StandIns);
+    TestTrue(TEXT("One outfit on the model"), Outfits().Num() == 1 && Outfits()[0]->GetRootComponent()->GetAttachParent() == Figures->GetPlayerMesh());
+    // Like a Blueprint, a plain actor has no root of its own while it is put on.
+    StandIns->PlayerOutfit = AActor::StaticClass();
+    Figures->Show(*StandIns);
+    TestTrue(TEXT("An outfit without a root hangs there too"), Outfits().Num() == 1 && Outfits()[0] == Figures->GetOutfit());
+    StandIns->PlayerOutfit = nullptr;
+    Figures->Show(*StandIns);
+    TestTrue(TEXT("Without one the model is seen"), Outfits().IsEmpty() && Figures->GetPlayerMesh()->GetVisibleFlag());
 
     // Standing, the player faces the opponent; running, the way ahead.
     const FVector Foe(0.0, 500.0, -90.0);

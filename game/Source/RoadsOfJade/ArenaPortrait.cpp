@@ -1,6 +1,7 @@
 #include "ArenaPortrait.h"
 
 #include "Animation/AnimSingleNodeInstance.h"
+#include "ArenaStandIns.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -122,7 +123,7 @@ AArenaPortrait::AArenaPortrait()
     OnlyInPictures(*Backdrop);
 }
 
-void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure)
+void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure, const AActor* FigureOutfit)
 {
     TArray<TWeakObjectPtr<const UObject>> Now;
     const auto Note = [&Now](const UMeshComponent& Part)
@@ -133,6 +134,8 @@ void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure)
             Now.Add(Part.GetMaterial(Index));
         }
     };
+    // Two outfits can share their meshes and still show or hide the figure differently.
+    Now.Add(FigureOutfit ? FigureOutfit->GetClass() : nullptr);
     Note(Figure);
     for (const UMeshComponent* Part : PartsOf(Figure))
     {
@@ -141,17 +144,24 @@ void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure)
     if (Now != Worn)
     {
         Worn = MoveTemp(Now);
-        Dress(Figure);
+        Dress(Figure, FigureOutfit);
     }
 }
 
-void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
+void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure, const AActor* FigureOutfit)
 {
     for (UMeshComponent* Part : Parts)
     {
         Part->DestroyComponent();
     }
     Parts.Reset();
+    if (Outfit)
+    {
+        Outfit->Destroy();
+        Outfit = nullptr;
+    }
+    // The last outfit may have hidden the double.
+    Body->SetVisibility(true);
     Taken = 0;
     Retakes = 0;
     Seconds = 0.0f;
@@ -169,8 +179,21 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
     {
         Body->PlayAnimation(Moves->GetCurrentAsset(), true);
     }
+    Outfit = FigureOutfit ? RoadsOfJade::PutOn(FigureOutfit->GetClass(), *Body) : nullptr;
+    if (Outfit)
+    {
+        Outfit->ForEachComponent<UPrimitiveComponent>(false, [](UPrimitiveComponent* Piece)
+        {
+            Piece->bForceMipStreaming = true;
+            OnlyInPictures(*Piece);
+        });
+    }
     for (const UMeshComponent* Part : PartsOf(Figure))
     {
+        if (FigureOutfit && Part->GetOwner() == FigureOutfit)
+        {
+            continue;
+        }
         UMeshComponent* Copy = NewObject<UMeshComponent>(this, Part->GetClass());
         if (USkeletalMeshComponent* Skeletal = Cast<USkeletalMeshComponent>(Copy))
         {
@@ -225,6 +248,11 @@ void AArenaPortrait::Tick(const float DeltaSeconds)
         {
             Part->SetComponentTickEnabled(false);
         }
+        if (Outfit)
+        {
+            Outfit->SetActorTickEnabled(false);
+            Outfit->ForEachComponent<UActorComponent>(false, [](UActorComponent* Piece) { Piece->SetComponentTickEnabled(false); });
+        }
     }
 }
 
@@ -255,6 +283,13 @@ void AArenaPortrait::Take()
     {
         Top = Part->GetAttachSocketName() == Head ? FMath::Max(Top, Part->Bounds.GetBox().Max.Z) : Top;
     }
+    if (Outfit)
+    {
+        Outfit->ForEachComponent<UMeshComponent>(false, [&Top](const UMeshComponent* Piece)
+        {
+            Top = Piece->IsVisible() ? FMath::Max(Top, Piece->Bounds.GetBox().Max.Z) : Top;
+        });
+    }
     const double Tall = FMath::Clamp(Top - Joint.Z, 5.0, 60.0);
     const FVector Middle = Joint + FVector(0.0, 0.0, 0.26 * Tall);
     const FVector Ahead = FRotator(0.0, SideDegrees, 0.0).Vector();
@@ -269,6 +304,10 @@ void AArenaPortrait::Take()
     for (UMeshComponent* Part : Parts)
     {
         Camera->ShowOnlyComponent(Part);
+    }
+    if (Outfit)
+    {
+        Camera->ShowOnlyActorComponents(Outfit);
     }
     const FVector Aside = FVector::CrossProduct(FVector::UpVector, Ahead);
     Aura[0]->SetWorldLocation(Middle - Ahead * 32.0 - Aside * 34.0 + FVector(0.0, 0.0, 12.0));
