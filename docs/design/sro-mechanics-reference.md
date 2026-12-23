@@ -1,22 +1,40 @@
 # Silkroad Online mechanics reference
 
-Status: research for the owner's decisions 12 to 22 and 103 to 112 in [content research](../content-research.md), checked on 2026-12-14, the section on skills on 2026-12-23. Silkroad Online (2005) is a mechanic reference only: we adopt formulas and ratios, never its names, art, text, areas or data tables (CLAUDE.md hard rule 4). Nothing here is a value for our game until a decision or a balance pass says so. Decision 138 does so for the Chinese lines: they start from its values, rounded and on our own ranks.
+Status: research for the owner's decisions 12 to 22 and 103 to 112 in [content research](../content-research.md), checked on 2026-12-14, the section on skills on 2026-12-23. Silkroad Online (2005) is a mechanic reference only: we adopt formulas and ratios, never its names, art, text, areas or data tables (CLAUDE.md hard rule 4). Nothing here is a value for our game until a decision or a balance pass says so. Decision 138 took these values as the start for the Chinese lines; decision 139 replaces them with values of our own balancing before the lines are built in G07.
 
 ## Sources and confidence
 
-All binary-derived figures are for vSRO 1.188. No official documentation exists; retail values of other versions may differ.
+All binary-derived figures are for vSRO 1.188. No official documentation was found; retail values of other versions may differ.
+
+**None of the sources below except FOR shows the official game.** The emulators read server and client files, and CDX states on its [about page](https://srocodex.com/about) (read on 2026-12-23) that all its data comes from the IronSro v3.2 files, a server package with content of its own. Values from CDX alone are therefore not evidence of the original game. See "Check against the official game".
 
 | Key | Source |
 | --- | --- |
 | OSR | OpenSRO emulator, commit `b459b3d12dc248b7ff8e455120563b965bb215da` ([repository](https://github.com/TheOpenSRO/OpenSRO)); its docs cite addresses in the original server and client executables |
 | AEG | AegisCore-SRO emulator, commit `076c63663a100e19053b86a72f1ea9c8a3b55bfe` ([repository](https://github.com/kahme247/AegisCore-SRO)) |
-| CDX | [srocodex.com](https://srocodex.com) mechanics pages (no version stated; may share research with OSR) |
+| CDX | [srocodex.com](https://srocodex.com) mechanics pages; data from the IronSro v3.2 server package, not from the official game; may share research with OSR |
 | FOR | silkroadforums.com threads from 2006 to 2012 (player measurements) |
 | OPR | openroad client for client version 1.188, commit `62a7e5ed0d64d191f9ef8c14d48e92dde0cd5639` ([repository](https://github.com/ferdoran/openroad)); used only for the colours of the minimap signs |
 | OVS | OpenVSRO, a C++ reconstruction of the original modules, commit `e404152d5f92dd56a484e9e60d871ac6d084afd6` ([repository](https://github.com/OpenVSRO/OpenVSRO)); its code cites addresses in the original client |
 | OSW | OpenSRO browser client and server for client version 1.150, commit `77bf2e0e1da31727d0b71d18d788280baa67d746` ([repository](https://github.com/opensro-dev/opensro)); its code cites addresses in the original client. A different project from OSR |
 
-Confidence: **C** two independent sources agree, **S** one source, **X** sources conflict. A second agent re-opened every cited source; corrections are applied below.
+Confidence: **C** two sources agree (for OSR, AEG and CDX that means server files agree with each other, not that the official game is confirmed), **S** one source, **X** sources conflict. A second agent re-opened every cited source; corrections are applied below.
+
+## Check against the official game
+
+Checked on 2026-12-23 against posts of players on the official servers (silkroadforums.com, about 2006 to 2011). Except for the shared experience, only search excerpts could be read, because the forum refused several pages.
+
+| Value here | Players on the official servers | Result |
+| --- | --- | --- |
+| Potion lock 1.1 s, European side 15.1 s | [about 1 s and 15 s](http://www.silkroadforums.com/viewtopic.php?f=4&t=54668) | agrees |
+| Berserk 60 s | [1 minute](http://www.silkroadforums.com/viewtopic.php?f=3&t=112523), higher titles add about 3 s each | agrees; the bonus of the titles is missing here |
+| Champion x2, Party x10 health | [the same](http://www.silkroadforums.com/viewtopic.php?f=5&t=23381&start=30) | agrees |
+| Giant x20 health | x20 in [one thread](http://www.silkroadforums.com/viewtopic.php?f=2&t=65897), x15 in another | open |
+| Maximum health, Strength x 10 x 1.02^(level - 1) | [the same factors](http://i2.silkroadforums.com/viewtopic.php?f=4&t=7285) | agrees |
+| Groups of 8 and 4 | [the same](http://www.silkroadforums.com/viewtopic.php?f=7&t=19130) | agrees |
+| Shared experience +10% per member | [about 20% for a full group of eight](http://www.silkroadforums.com/viewtopic.php?f=2&t=34502) in 2007 | conflicts |
+| Shared cooldown, first with fourth and second with fifth | [bow guide](http://www.silkroadforums.com/viewtopic.php?f=5&t=88484): the second and third share one since a patch | conflicts for the bow |
+| Length of the states, 14 steps of a passive, one sealed piece in 1,000 | nothing found | unconfirmed |
 
 ## Monster ranks
 
