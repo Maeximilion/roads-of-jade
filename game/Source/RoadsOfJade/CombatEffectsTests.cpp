@@ -195,6 +195,17 @@ bool FCombatEffectChoiceTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("One ability on any surface"), Index(ECombatCue::Hit, Cut, Hengdao, RoadBandit, false), 2);
     TestEqual(TEXT("Everything else"), Index(ECombatCue::Hit, FireBolt, NAME_None, NAME_None, true), 3);
     TestEqual(TEXT("Another cue"), Index(ECombatCue::Swing, Basic, Hengdao, Ershu, true), 4);
+    // Fire flies only from a burning weapon: not from a plain one, an upgrade or an enemy.
+    FCombatEffect Burning = Entry(ECombatCue::Hit);
+    Burning.Reason = TEXT("Fire");
+    Set->Effects.Insert(Burning, 0);
+    FCombatCue Blow;
+    Blow.Weapon = Hengdao;
+    const auto Burns = [&](const TArray<FName>& Reasons) { return FindCombatEffect(*Set, Blow, Reasons) == Set->Effects.GetData(); };
+    TestTrue(TEXT("A burning weapon"), Burns({ TEXT("Plus7"), TEXT("Fire") }));
+    TestFalse(TEXT("An upgraded one"), Burns({ TEXT("Plus7") }));
+    TestFalse(TEXT("A plain one"), Burns({}));
+    Set->Effects.RemoveAt(0);
     TestEqual(TEXT("Nothing for it: silence"), Index(ECombatCue::HeavyImpact, NAME_None, NAME_None, NAME_None, false), static_cast<int32>(INDEX_NONE));
 
     // Takes: every one comes, none twice in a row.
@@ -612,6 +623,14 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("There is no stage above 4"), Stage(ECombatCue::Hit, Other, true), 4.0f);
     Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
     TestEqual(TEXT("Unknown stays 0"), Stage(ECombatCue::Hit, Own, true), 0.0f);
+    // Its reasons choose the entry: only a burning weapon finds this one.
+    Set->Effects[1].Reason = TEXT("Fire");
+    Effects->SetWeapon(Own, Blade, 60.0f, { TEXT("Fire") }, 3, Figure);
+    TestEqual(TEXT("A hit with fire"), Stage(ECombatCue::Hit, Own, true), 3.0f);
+    TestEqual(TEXT("A plain weapon strikes none"), Stage(ECombatCue::Hit, Other, true), -1.0f);
+    TestEqual(TEXT("nor does a spell of who wears it"), Stage(ECombatCue::Hit, Own, false), -1.0f);
+    Set->Effects[1].Reason = NAME_None;
+    Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
 
     // How it moves, at 60 pictures a second.
     constexpr float Frame = 1.0f / 60.0f;

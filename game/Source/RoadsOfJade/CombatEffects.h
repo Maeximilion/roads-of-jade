@@ -77,6 +77,10 @@ struct FCombatEffect
     UPROPERTY(EditAnywhere, Category = "Effect")
     bool bUnleashed = false;
 
+    // For Hit: only with a weapon that glows for this reason, for example Fire; none for all.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    FName Reason;
+
     UPROPERTY(EditAnywhere, Category = "Effect")
     FCombatEffectLayer Signal;
 
@@ -174,8 +178,8 @@ private:
     TSet<int32> Unleashed;
 };
 
-// The first entry that fits the cue, or null.
-const FCombatEffect* FindCombatEffect(const UCombatEffectSet& Set, const FCombatCue& Cue);
+// The first entry that fits the cue, or null. Reasons are those of the weapon that struck.
+const FCombatEffect* FindCombatEffect(const UCombatEffectSet& Set, const FCombatCue& Cue, TConstArrayView<FName> Reasons = {});
 
 // A take other than the last one, if there is another.
 int32 PickTake(int32 Takes, int32 Last, FRandomStream& Random);
