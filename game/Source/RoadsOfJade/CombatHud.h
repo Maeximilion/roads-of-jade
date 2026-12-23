@@ -84,6 +84,7 @@ public:
         int32 Count = INDEX_NONE;
     };
     FSlotView ViewOf(FName Content) const;
+    double GetMapMetres() const { return MapMetres; }
     // The cast whose interruption is on screen, none if there is none.
     FName GetInterruptedCast() const;
 
@@ -112,6 +113,10 @@ private:
         Arrangement,
         // Value is the row of ToggleOption.
         Option,
+        // The minimap; a click on it does nothing and does not reach the world.
+        Map,
+        // Value is the step, -1 or 1.
+        MapZoom,
         // The targeted enemy in the world, beneath everything else.
         Target,
     };
@@ -203,6 +208,7 @@ private:
     void PaintOwnFrame(FCombatHudPainter& Paint) const;
     void PaintCord(FCombatHudPainter& Paint) const;
     void PaintTarget(FCombatHudPainter& Paint) const;
+    void PaintMinimap(FCombatHudPainter& Paint) const;
     void PaintWorld(FCombatHudPainter& Paint) const;
     void PaintAttackSign(FCombatHudPainter& Paint, const RoadsOfJade::FCombatant& Foe, FVector2D Head) const;
     void PaintMainBar(FCombatHudPainter& Paint) const;
@@ -220,6 +226,12 @@ private:
     // The system setting for reduced motion: no flash and no pulsing.
     bool bReducedMotion = false;
     bool bMenuOpen = false;
+    // Metres from the middle of the minimap to its edge: the reference's eleven steps, the middle one at first. The
+    // shown value glides there.
+    static double MapRadius(const int32 Step) { return 10080.0 / (64.0 + 19.2 * Step); }
+    static constexpr int32 MapSteps = 11;
+    int32 MapStep = MapSteps / 2;
+    double MapMetres = MapRadius(MapSteps / 2);
     // Open windows, the top-most last.
     TArray<EWindow> OpenWindows;
     // The entry of the ability window chosen by keyboard, None to clear a slot.

@@ -760,6 +760,65 @@ bool FArenaKillTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudMapTest, "RoadsOfJade.CombatHud.Minimap", TestFlags)
+
+bool FHudMapTest::RunTest(const FString& Parameters)
+{
+    // What the server gives away: kind and place of whoever may be seen, and nothing about anybody else.
+    FCharacterProfile Character = FCharacterProfile::Create(FName(TEXT("China"))).GetValue();
+    verify(Character.TryEquipWeapon(FName(TEXT("Hengdao"))));
+    FCombatEncounter Fight;
+    const int32 Self = Fight.AddPlayer(Character, { 100, 200 });
+    const int32 Other = Fight.AddPlayer(Character, { 0, 1000 });
+    const int32 Foe = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 2000, 0 }, 1000 });
+    Fight.AddNonPlayer({ ECombatantKind::Trader, { -3000, 0 }, 1000 });
+    Fight.AddNonPlayer({ ECombatantKind::Object, { 0, -500 }, 1000 });
+    const auto Signs = [&Fight](const int32 Viewer)
+    {
+        FString Text;
+        for (const FMapSign& Sign : Fight.GetMapSigns(Viewer))
+        {
+            Text += FString::Printf(TEXT("%c%d,%d "), TEXT("PNEU")[static_cast<int32>(Sign.Sign)], Sign.PositionCm.X, Sign.PositionCm.Y);
+        }
+        return Text;
+    };
+    TestEqual(TEXT("Everybody else, one sign per kind, no objects"), Signs(Self), TEXT("P0,1000 E2000,0 N-3000,0 "));
+    const_cast<FCombatant*>(Fight.Find(Foe))->Tier = EEncounterTier::Unique;
+    Fight.SetHidden(Other, true, 0);
+    TestEqual(TEXT("A hidden player is not there, a Unique has its own sign"), Signs(Self), TEXT("U2000,0 N-3000,0 "));
+    TestEqual(TEXT("Who hides still sees"), Signs(Other), TEXT("P100,200 U2000,0 N-3000,0 "));
+    Fight.MoveCombatant(Foe, { 100 + FCombatEncounter::MapReachCm, 200 }, 0);
+    TestTrue(TEXT("Just within reach"), Signs(Self).StartsWith(TEXT("U")));
+    Fight.MoveCombatant(Foe, { 101 + FCombatEncounter::MapReachCm, 200 }, 0);
+    TestFalse(TEXT("Beyond it nothing is sent"), Signs(Self).Contains(TEXT("U")));
+    TestTrue(TEXT("Nobody sees nothing"), Fight.GetMapSigns(999).IsEmpty());
+
+    // The zoom: eleven steps like the reference, with an end on both sides.
+    FHudRig Rig;
+    const FVector2D In(1920.0 - 98.0 + 77.0 * FMath::Cos(FMath::DegreesToRadians(28.0)), 112.0 + 77.0 * FMath::Sin(FMath::DegreesToRadians(28.0)));
+    const FVector2D Out(1920.0 - 98.0 + 77.0 * FMath::Cos(FMath::DegreesToRadians(54.0)), 112.0 + 77.0 * FMath::Sin(FMath::DegreesToRadians(54.0)));
+    const auto After = [&Rig](const FVector2D Button, const int32 Clicks)
+    {
+        for (int32 Click = 0; Click < Clicks; ++Click)
+        {
+            Rig.Click(Button);
+        }
+        for (int32 Frame = 0; Frame < 200; ++Frame)
+        {
+            Rig.Hud->Tick(Rig.Geometry, 0.0, 0.016f);
+        }
+        return Rig.Hud->GetMapMetres();
+    };
+    TestEqual(TEXT("63 m at first"), After(In, 0), 63.0, 0.1);
+    TestEqual(TEXT("One step closer"), After(In, 1), 56.25, 0.1);
+    TestEqual(TEXT("The closest"), After(In, 20), 39.4, 0.1);
+    TestEqual(TEXT("One step back from there"), After(Out, 1), 42.6, 0.1);
+    TestEqual(TEXT("The farthest"), After(Out, 20), 157.5, 0.1);
+    TestTrue(TEXT("which the server's reach covers"), Rig.Hud->GetMapMetres() * 100.0 <= FCombatEncounter::MapReachCm);
+    TestTrue(TEXT("A click on the map does not reach the world"), Rig.Press(FVector2D(1920.0 - 98.0, 112.0)));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudNumbersTest, "RoadsOfJade.CombatHud.NumbersOfOthers", TestFlags)
 
 bool FHudNumbersTest::RunTest(const FString& Parameters)

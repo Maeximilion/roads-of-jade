@@ -253,6 +253,7 @@ int32 SCombatHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry, con
     PaintScreenEdge(Paint);
     PaintOwnFrame(Paint);
     PaintTarget(Paint);
+    PaintMinimap(Paint);
     PaintMainBar(Paint);
     PaintCord(Paint);
     PaintAboveMainBar(Paint);
@@ -755,6 +756,97 @@ void SCombatHud::PaintSlot(FCombatHudPainter& Paint, FVector2D Position, float S
         const FVector2D Mark = Position + FVector2D(11.0 * U, Size - 11.0 * U);
         Paint.Disc(Mark, 8.5 * U, Ink);
         Paint.Fan(Mark, Paper, { Mark + FVector2D(-3.5, -5.0) * U, Mark + FVector2D(5.5, 0.0) * U, Mark + FVector2D(-3.5, 5.0) * U }, Paper);
+    }
+}
+
+// Owner's choice of 2026-12-23: a fine round frame, north always up, one dot per kind in the colours of the reference.
+void SCombatHud::PaintMinimap(FCombatHudPainter& Paint) const
+{
+    const float U = Paint.U;
+    const FCombatant* Self = Player();
+    const double R = 74.0 * U;
+    const FVector2D Centre(LocalSize.X - 98.0 * U, 112.0 * U);
+    const double PerCm = R / (MapMetres * 100.0);
+    // North is +X of the world and east +Y.
+    const auto Place = [&](const FVector2D WorldCm) { return Centre + FVector2D(WorldCm.Y - Self->PositionCm.Y, Self->PositionCm.X - WorldCm.X) * PerCm; };
+    Hits.Add({ FBox2D(Centre - FVector2D(R), Centre + FVector2D(R)), EHit::Map });
+
+    // shortcut: bare ground with a line every 10 m and the floor of the arena, 60 m wide, a little lighter; the terrain
+    // comes with the map of #26.
+    constexpr double HalfFloorCm = 3000.0;
+    Paint.Ball(Centre, R, Rgb(0x3b463a), Rgb(0x262f27), FVector2D::ZeroVector);
+    const FBox2D Floor(Place(FVector2D(HalfFloorCm, -HalfFloorCm)), Place(FVector2D(-HalfFloorCm, HalfFloorCm)));
+    if (Floor.IsInside(Centre))
+    {
+        TArray<FVector2D> Ground;
+        for (const FVector2D& Edge : FCombatHudPainter::Ellipse(Centre, R - U, R - U, 96))
+        {
+            Ground.Add(Floor.GetClosestPointTo(Edge));
+        }
+        Paint.Fan(Centre, Rgb(0x6b785e), Ground, Rgb(0x566349));
+    }
+    const double LineCm = MapMetres > 90.0 ? 5000.0 : 1000.0;
+    const int32 Lines = FMath::CeilToInt32(MapMetres * 100.0 / LineCm);
+    const FVector2D Nearest(FMath::GridSnap(static_cast<double>(Self->PositionCm.X), LineCm), FMath::GridSnap(static_cast<double>(Self->PositionCm.Y), LineCm));
+    for (int32 Line = -Lines; Line <= Lines; ++Line)
+    {
+        const FVector2D Off = Place(Nearest + FVector2D(Line * LineCm)) - Centre;
+        const FVector2D Half(FMath::Sqrt(FMath::Max(0.0, FMath::Square(R) - FMath::Square(Off.Y))), FMath::Sqrt(FMath::Max(0.0, FMath::Square(R) - FMath::Square(Off.X))));
+        if (Half.Y > 0.0)
+        {
+            Paint.Lines({ Centre + FVector2D(Off.X, -Half.Y), Centre + FVector2D(Off.X, Half.Y) }, Paper.CopyWithNewOpacity(0.1f), 1.0f * U);
+        }
+        if (Half.X > 0.0)
+        {
+            Paint.Lines({ Centre + FVector2D(-Half.X, Off.Y), Centre + FVector2D(Half.X, Off.Y) }, Paper.CopyWithNewOpacity(0.1f), 1.0f * U);
+        }
+    }
+    Paint.Stops(Centre, { { R * 0.75, Ink.CopyWithNewOpacity(0.0f) }, { R, Ink.CopyWithNewOpacity(0.55f) } });
+
+    // Only what the server gives this player; near the edge a sign vanishes and is not held there.
+    for (const FMapSign& Sign : Encounter()->GetMapSigns(Self->Id))
+    {
+        const FVector2D At = Place(FVector2D(Sign.PositionCm));
+        if (FVector2D::Distance(At, Centre) < R * 0.85)
+        {
+            const FLinearColor Color = Rgb(Sign.Sign == EMapSign::Enemy ? 0xe8372c : Sign.Sign == EMapSign::Unique ? 0xb04df5 : Sign.Sign == EMapSign::Npc ? 0x4b93ff : 0xcbe83a);
+            Paint.Ball(At, 4.6 * U, Ink, Ink, FVector2D::ZeroVector);
+            Paint.Ball(At, 3.4 * U, FMath::Lerp(Color, FLinearColor::White, 0.35f), Color, FVector2D(-0.8, -0.8) * U);
+        }
+    }
+    // The own arrow turns with the figure and lies above everything.
+    const double Yaw = FMath::DegreesToRadians(Controller->GetFacing());
+    const FVector2D Ahead(FMath::Sin(Yaw), -FMath::Cos(Yaw));
+    const FVector2D Aside(-Ahead.Y, Ahead.X);
+    for (const double Size : { 11.5, 9.0 })
+    {
+        const FLinearColor Color = Size > 10.0 ? Ink : Paper;
+        const FVector2D Notch = Centre - Ahead * 0.35 * Size * U;
+        for (const double Side : { -1.0, 1.0 })
+        {
+            Paint.Mesh({ Centre + Ahead * Size * U, Centre + (Aside * Side * 0.72 - Ahead * 0.8) * Size * U, Notch }, { Color, Color, Color }, { 0, 1, 2 });
+        }
+    }
+
+    Paint.Ring(Centre, R + 1.0 * U, 3.0 * U, Ink.CopyWithNewOpacity(0.6f));
+    Paint.Ring(Centre, R + 1.0 * U, 0.6 * U, Gold.CopyWithNewOpacity(0.85f));
+    Paint.Text(Centre - FVector2D(0.0, R + 12.0 * U), LOCTEXT("ArenaRegion", "Combat arena"), 15.0f, Paper, Centred);
+    // Metres to the east and to the north.
+    Paint.Text(Centre + FVector2D(0.0, R + 13.0 * U), FText::Format(LOCTEXT("MapPlace", "X: {0}  Y: {1}"), Self->PositionCm.Y / 100, Self->PositionCm.X / 100), 12.0f, Dim, Centred);
+    for (const int32 Step : { 1, -1 })
+    {
+        const double Angle = FMath::DegreesToRadians(Step > 0 ? 28.0 : 54.0);
+        const FVector2D At = Centre + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (R + 3.0 * U);
+        const bool bLast = MapStep == (Step > 0 ? MapSteps - 1 : 0);
+        const FLinearColor Mark = bLast ? Dim.CopyWithNewOpacity(0.5f) : Paper;
+        Paint.Ball(At, 9.5 * U, Rgb(0x26332e), Rgb(0x050706), FVector2D(-2.0, -3.0) * U);
+        Paint.Ring(At, 9.5 * U, 0.6 * U, Gold.CopyWithNewOpacity(bLast ? 0.4f : 0.85f));
+        Paint.Box(At - FVector2D(4.0, 0.8) * U, FVector2D(8.0, 1.6) * U, Mark);
+        if (Step > 0)
+        {
+            Paint.Box(At - FVector2D(0.8, 4.0) * U, FVector2D(1.6, 8.0) * U, Mark);
+        }
+        Hits.Add({ FBox2D(At - FVector2D(11.0 * U), At + FVector2D(11.0 * U)), EHit::MapZoom, {}, Step });
     }
 }
 
