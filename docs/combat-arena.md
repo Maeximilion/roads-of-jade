@@ -24,6 +24,8 @@ The arena can show models of your own computer instead of the cylinder and the b
 | `PlayerMesh` | A skeletal mesh |
 | `PlayerMoves` | A blend space over the ground speed in cm/s: standing, walking, running. The arena walks at 500 and doubles that while unleashed. The feet stay on the ground when each clip runs at the pace of its speed; the arena already allows for the larger unleashed figure. |
 | `OpponentMesh` | A static mesh |
+| `WeaponMesh` | A static mesh in the player's hand, optional. Origin in the middle of the grip, blade along +Z, edge to +X. The sockets `BladeBase` and `BladeTip` name the blade's ends; without them it runs from the origin to the top |
+| `WeaponBone`, `WeaponPlacement` | The bone or socket that holds it, `hand_r` unless changed, and offset, turn and scale there |
 | `PlayerPlacement`, `OpponentPlacement` | Offset, turn and scale that put the model on the ground at the origin, facing +X |
 
 3. Add both switches to the start command above:
