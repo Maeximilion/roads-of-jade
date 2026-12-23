@@ -64,6 +64,8 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         Signs.Reset();
         // The question goes with its fight and comes again in the next one.
         AskedMs = -1;
+        // Each fight has its own clock from zero.
+        LastAskedMs = 0;
         LastOwnHitMs = -10000;
     }
     NowMs = Fight.GetNowMs();

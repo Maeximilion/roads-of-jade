@@ -201,6 +201,14 @@ bool FOwnHitQuestionTest::RunTest(const FString& Parameters)
     Silent.StartOwnHits(4, 7);
     Play([](bool) { return TOptional<bool>(); }, Silent);
     TestTrue(TEXT("Silence"), Silent.GetToldApart() == 0 && Silent.TakeRows().Contains(TEXT(";none;4000")) && !Silent.IsAsking());
+    // The clock of the next fight starts at zero, so a question late in the one before must not hold back the next.
+    FReadabilityLog Again;
+    Again.StartOwnHits(200, 7);
+    const int32 First = Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Again);
+    const FCombatEncounter Between;
+    Again.Read(Between, 1);
+    const int32 Second = Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Again);
+    TestTrue(TEXT("Asked in the next fight as in the first"), First >= 10 && Second >= First / 2);
     // A trial with practice left asks nothing.
     FReadabilityLog Practice;
     Practice.StartTrial(1, 1);
