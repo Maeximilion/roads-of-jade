@@ -701,9 +701,9 @@ bool ACombatArenaController::WriteReadability()
         int32 Height = 0;
         GetViewportSize(Width, Height);
         const ACombatArenaMode* Arena = GetArena();
-        const FString Head = FString::Printf(TEXT("# %s%dx%d;HUD %d%%, %s;auto attack %s;effects own %d, group %d, others %d;effects quality %d, shadows %d;other players %d\n"),
+        const FString Head = FString::Printf(TEXT("# %s%dx%d;HUD %d%%, %s;auto attack %s;numbers of others %s;effects own %d, group %d, others %d;effects quality %d, shadows %d;other players %d\n"),
             TrialRun.IsEmpty() ? TEXT("") : *(TEXT("trial ") + TrialRun + TEXT(";")), Width, Height, Bars.HudPercent,
-            Bars.Arrangement == EHudArrangement::Centre ? TEXT("B") : TEXT("A"), Bars.bAutoAttack ? TEXT("on") : TEXT("off"),
+            Bars.Arrangement == EHudArrangement::Centre ? TEXT("B") : TEXT("A"), Bars.bAutoAttack ? TEXT("on") : TEXT("off"), Bars.bOthersNumbers ? TEXT("on") : TEXT("off"),
             Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality, Arena ? Arena->GetOthers().Num() : 0);
         UnwrittenRows += Head == ReadabilityHead ? FString() : Head;
         ReadabilityHead = Head;

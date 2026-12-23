@@ -9,6 +9,19 @@
 class ACombatArenaController;
 struct FCombatHudPainter;
 
+namespace RoadsOfJade
+{
+// Whose number rises over the figure hit or healed by this event.
+enum class ECombatNumber : uint8
+{
+    // Not to be shown: a hidden player is part of it.
+    None,
+    Own,
+    Others,
+};
+ECombatNumber NumberOf(const FCombatEvent& Event, const FCombatEncounter& Fight, int32 OwnId);
+}
+
 // The combat HUD of docs/design/combat-hud.md in one painted Slate widget. It reads the server's encounter and sends
 // IDs through the controller; it predicts nothing the server has not decided. Placeholder art: shapes, lines and text.
 class SCombatHud : public SLeafWidget
@@ -91,6 +104,7 @@ private:
         FLinearColor Color;
         int64 StartMs;
         float Jitter;
+        bool bOthers;
     };
 
     static constexpr int64 FlightMs = 750;

@@ -10,7 +10,7 @@ Build the editor once as in [target combat](target-combat.md#reproduce-the-check
 & (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') (Resolve-Path 'game/RoadsOfJade.uproject').Path '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode' -game -windowed -ResX=1920 -ResY=1080
 ```
 
-Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD, the auto attack option and the effect levels are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
+Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD, the auto attack option, the effect levels and the switch for the numbers of others are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
 
 ## Local stand-ins (optional)
 
@@ -40,7 +40,7 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 
 `-RojArenaOthers=<1 to 9>` puts stand-in players beside the player, in two rows left and right of the way to the opponent, for judging the player's own signals among competing effects. Each fights a target of its own that never dies and never strikes, uses the attack and three abilities and unleashes again and again; one of them acts every 0.4 s. The player starts with a full cord, so with nine of them ten can be unleashed side by side.
 
-They are strangers and exist only in the arena: no group, no healing, no loot. They change nothing about the player's own fight, and heavy attacks pass them by. In the scripted check only the first opponent draws the same attacks as without them, because the draw depends on the enemy's number. They are blue cylinders with a box each, or the [local stand-ins](#local-stand-ins-optional) with their weapon. For the [effect levels](combat-signals.md#effect-levels) they count as others. The HUD shows the damage they deal as well.
+They are strangers and exist only in the arena: no group, no healing, no loot. They change nothing about the player's own fight, and heavy attacks pass them by. In the scripted check only the first opponent draws the same attacks as without them, because the draw depends on the enemy's number. They are blue cylinders with a box each, or the [local stand-ins](#local-stand-ins-optional) with their weapon. For the [effect levels](combat-signals.md#effect-levels) they count as others. The HUD shows [the damage they deal](design/combat-hud.md) as well, until its switch hides it.
 
 ## Controls
 
@@ -62,7 +62,7 @@ They are strangers and exist only in the arena: no group, no healing, no loot. T
 | Grip of the own bar | Drag the bar; the arrow folds it |
 | Title of a window | Drag the window; it stays inside the screen and clear of the main bar |
 
-The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when the slider is released), arrangement A or B, and the own bar's options: orientation, lines, transparent, lock slots, lock bar and its size (80, 100, 120%), auto attack on or off, and the [effect level](combat-signals.md#effect-levels) for the player, the group and others (a click goes to the next). Lock slots covers both bars and the ability window.
+The HUD settings hold the size from 70 to 150% in steps of 5 (it applies when the slider is released), arrangement A or B, and the own bar's options: orientation, lines, transparent, lock slots, lock bar and its size (80, 100, 120%), auto attack on or off, and the [effect level](combat-signals.md#effect-levels) for the player, the group and others (a click goes to the next), and whether the damage numbers of others are shown. Lock slots covers both bars and the ability window.
 
 ## What the arena does for you
 
@@ -87,7 +87,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | --- | ---: | --- |
 | `RoadsOfJade.ActionBars` | 7 | Filling, swapping and clearing slots, locks, pages, the place of the own bar at every HUD size, the steps of the HUD size, the saved file with damaged, mistyped and out-of-range fields, and the route from slot content to a command with refusals |
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
-| `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, and that its lane lies where the server hits |
+| `RoadsOfJade.CombatHud` | 5 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, that its lane lies where the server hits, and whose damage numbers are shown |
 | `RoadsOfJade.Readability` | 1 | Which heavy attacks count as walked out of or as a hit, in several fights and beside another player, and the median and 95% of the response times, and a trial with practice, its end and its result |
 | `RoadsOfJade.CombatArena` | 6 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight and a weapon hangs in the hand with the ends and direction of its blade, shown with engine meshes, so the test needs no local model; nine other players strike and unleash without changing the own fight |
 
