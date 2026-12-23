@@ -17,13 +17,14 @@ One command per run. It starts with the same layout and settings for every perso
 $engine = '<engine folder>'
 $folder = '<folder outside the repository>'
 $person = 'A'
-$run = 'Low'   # Low, Large, Grey, Quiet or Muted
+$run = 'Low'   # Low, Large, Grey, Quiet, Muted or Crowd
 # The sounds and effects of this computer, if there are any:
 # '-PLUGIN="<folder>/CombatEffects.uplugin"', '-RojArenaEffects=/CombatEffects/Effects.Effects'
 $local = @()
 $changes = @{ Low = '-ResX=1920', '-ResY=1080'; Large = '-ResX=2560', '-ResY=1440' }
 $changes.Grey = $changes.Quiet = $changes.Large
 $changes.Muted = $changes.Large + '-NoSound'
+$changes.Crowd = $changes.Large + '-RojArenaOthers=9'
 $project = (Resolve-Path 'game/RoadsOfJade.uproject').Path
 Start-Process (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') -Wait -ArgumentList (@("`"$project`"",
     '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode', '-game', '-windowed', '-ForceRes', "-RojArenaTrial=$run",
@@ -37,6 +38,7 @@ Start-Process (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') -Wait
 | `Grey` | As `Large` without colour | Grey filter of Windows on (Settings, Accessibility, Colour filters), afterwards off |
 | `Quiet` | As `Large`, hardly any sound | Windows volume at 10%, afterwards back |
 | `Muted` | As `Large` without sound | |
+| `Crowd` | As `Large` among nine other players who strike and unleash; own effects at Ultra, those of others at Signals only | |
 
 `Quiet` and `Muted` only differ from `Large` with the [sounds and effects](combat-effects.md) of this computer; name them in `$local` for every run. The order changes from person to person, so that practice does not favour one run.
 
@@ -73,6 +75,7 @@ The attack takes 1500 ms and the way out about 220 ms, so a person has a little 
 | Grey | | | | | | |
 | Quiet | | | | | | |
 | Muted | | | | | | |
+| Crowd | | | | | | |
 
 **Passed** when at least eight of ten heavy attacks were evaded in every run, also muted and on Low (start value of #27).
 
@@ -91,15 +94,17 @@ For each heavy attack that hit, the file tells where it went wrong:
 
 Write the person's own words, without helping. One line per run and question.
 
-| Question | Low | Large | Grey | Quiet | Muted |
-| --- | --- | --- | --- | --- | --- |
-| What told you that a heavy attack was coming? | | | | | |
-| How did you know where it would hit? | | | | | |
-| How did you notice that you hit something, and that you were hit? | | | | | |
-| Did you ever press something and nothing happened? What did the game say? | | | | | |
-| Was the answer to a key at once, slightly late or late? | | | | | |
-| What was too much, too small or hard to see? | | | | | |
+| Question | Low | Large | Grey | Quiet | Muted | Crowd |
+| --- | --- | --- | --- | --- | --- | --- |
+| What told you that a heavy attack was coming? | | | | | | |
+| How did you know where it would hit? | | | | | | |
+| How did you notice that you hit something, and that you were hit? | | | | | | |
+| Did you ever press something and nothing happened? What did the game say? | | | | | | |
+| Was the answer to a key at once, slightly late or late? | | | | | | |
+| What was too much, too small or hard to see? | | | | | | |
 
 ## Not covered
 
-Competing effects, the raid sample and ten unleashed players side by side can be played with [other players](combat-arena.md#other-players-optional) in the arena, `-RojArenaOthers=9`. They wait for the real effects, and effects of a group for [#142](https://github.com/Maeximilion/roads-of-jade/issues/142).
+- **Whether the own hit is recognised:** the count covers the heavy attacks only. In `Crowd` the question about hits stands for it.
+- **Final signs:** the runs show what the effects of this computer show. A run counts for #27 only with the signs that stay.
+- **A group:** its effects come with [#142](https://github.com/Maeximilion/roads-of-jade/issues/142); until then the others in `Crowd` are strangers.

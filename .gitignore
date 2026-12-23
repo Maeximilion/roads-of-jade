@@ -26,3 +26,7 @@ __pycache__/
 
 # Claude Code personal settings stay local
 .claude/settings.local.json
+
+# Copies that Codex's import from Claude Code writes into a checkout (AGENTS.md)
+/.codex/
+/.agents/skills/source-command-*/

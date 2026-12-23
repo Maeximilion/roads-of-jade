@@ -14,6 +14,7 @@
 #include "Input/Events.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Rendering/DrawElements.h"
 #include "Widgets/SWindow.h"
@@ -261,6 +262,38 @@ bool FHudSettingsMouseTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Then Esc is free to cancel the attack"), Rig.Hud->CloseTop());
     Rig.Click(Rig.Settings(260.0, 88.0));
     TestTrue(TEXT("Esc closed the window"), Bars.Arrangement == EHudArrangement::Classic);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudUnleashKeyTest, "RoadsOfJade.CombatHud.UnleashByTab", TestFlags)
+
+bool FHudUnleashKeyTest::RunTest(const FString& Parameters)
+{
+    FHudRig Rig;
+    Rig.Controller->InitInputSystem();
+    const auto Tab = [&Rig]
+    {
+        for (const EInputEvent Event : { IE_Pressed, IE_Released })
+        {
+            Rig.Controller->PlayerInput->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Tab, Event, Event == IE_Pressed ? 1.0f : 0.0f));
+            Rig.Controller->PlayerInput->ProcessInputStack({ Rig.Controller->InputComponent }, 0.016f, false);
+        }
+    };
+    const ACombatArenaMode* Arena = Rig.Controller->GetArena();
+    FCombatEncounter& Fight = *const_cast<FCombatEncounter*>(Arena->GetEncounter());
+    const auto Count = [&Fight](const ECombatEventType Type) { return Fight.GetEvents().FilterByPredicate([Type](const FCombatEvent& Event) { return Event.Type == Type; }).Num(); };
+    Tab();
+    TestTrue(TEXT("Nothing without a full cord"), Rig.Player().UnleashState == EUnleashState::None);
+    Fight.SetOrbs(Arena->GetPlayerId(), GetBaseCombatRules().Unleash.MaxOrbs);
+    Tab();
+    TestTrue(TEXT("Tab starts the channel"), Rig.Player().UnleashState == EUnleashState::Channel);
+    Tab();
+    TestEqual(TEXT("A second press starts no second one"), Count(ECombatEventType::UnleashChannel), 1);
+    Fight.AdvanceTo(Rig.Player().UnleashEndsMs);
+    TestTrue(TEXT("Unleashed"), Rig.Player().UnleashState == EUnleashState::Active);
+    Tab();
+    TestTrue(TEXT("nor while unleashed"), Count(ECombatEventType::UnleashChannel) == 1 && Count(ECombatEventType::Unleashed) == 1);
+    TestTrue(TEXT("It uses no slot"), Rig.Player().AttackTargetId == 0 && !Rig.Player().bCasting && Rig.Player().QueuedAbility.IsNone() && Count(ECombatEventType::Hit) == 0);
     return true;
 }
 
