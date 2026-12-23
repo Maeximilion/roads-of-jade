@@ -38,11 +38,14 @@ class SourceCheckTests(unittest.TestCase):
     def test_path_rules_and_template_exception(self):
         for path in ("private/checks/run.txt", "private/.env.example", "Logs/a.txt",
                      "game/LOGS/a.json", "Saved/.env.example", "Client/Saved/Crash/a.txt",
-                     "output/session.LOG", "output/frame.dmp", ".secrets/.env.example"):
+                     "output/session.LOG", "output/frame.dmp", ".secrets/.env.example",
+                     ".codex/hooks.json", ".Codex/hooks/session_start.py",
+                     ".agents/skills/source-command-done/SKILL.md"):
             with self.subTest(path=path):
                 self.assertTrue(prohibited(path, b""))
         for path in (".env.example", "docs/.env.example", "docs/private/design.md",
-                     "docs/unsaved/example.md", "logs-guide.md"):
+                     "docs/unsaved/example.md", "logs-guide.md",
+                     ".agents/hooks.json", "docs/codex/design.md"):
             with self.subTest(path=path):
                 self.assertFalse(prohibited(path, b"safe example"))
 
@@ -75,7 +78,8 @@ class SourceCheckTests(unittest.TestCase):
         self.write(".gitignore", (ROOT / ".gitignore").read_bytes())
         self.git("add", "--", ".gitignore")
         for name in ("sessions/playtest.log", "Logs/traces.txt", "Client/Saved/.env.example",
-                     "crashes/engine.dmp"):
+                     "crashes/engine.dmp", ".codex/hooks.json",
+                     ".agents/skills/source-command-done/SKILL.md"):
             with self.subTest(path=name):
                 self.write(name)
                 self.git("check-ignore", "--", name)
