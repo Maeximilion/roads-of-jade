@@ -11,6 +11,7 @@
 class UFXSystemAsset;
 class UFXSystemComponent;
 class UAudioComponent;
+class USkeletalMeshComponent;
 class USoundAttenuation;
 class USoundBase;
 class USoundClass;
@@ -239,10 +240,10 @@ public:
         FVector CameraAt, double GroundZ);
 
     // The blade of a player's weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away. Stage is that
-    // of its element, 1 to 4 or 0 for unknown; Figure is who holds it and
+    // of its element, 1 to 4 or 0 for unknown; Figure is the model of who holds it and
     // Strike tells what the blade does, both optional.
     void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
-        const USceneComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
+        const USkeletalMeshComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
     RoadsOfJade::FBladeMotion GetBladeMotion(int32 PlayerId) const;
     // From this place on the ground to the body of who holds the weapon, level and in the world's axes: a lunge takes the
     // body away from the feet's place. Unset without a figure that has a pelvis.
@@ -309,7 +310,7 @@ private:
         float BladeCm = 0.0f;
         TArray<FName> Reasons;
         int32 Stage = 0;
-        TWeakObjectPtr<const USceneComponent> Figure;
+        TWeakObjectPtr<const USkeletalMeshComponent> Figure;
         TFunction<RoadsOfJade::FBladeStrike()> Strike;
         // What glows now.
         FGlow Glow;

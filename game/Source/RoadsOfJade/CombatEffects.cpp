@@ -1,6 +1,7 @@
 #include "CombatEffects.h"
 
 #include "Components/AudioComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Sound/SoundConcurrency.h"
 #include "Engine/World.h"
 #include "Particles/ParticleSystem.h"
@@ -386,7 +387,7 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
 }
 
 void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons, const int32 Stage,
-    const USceneComponent* Figure, TFunction<FBladeStrike()> Strike)
+    const USkeletalMeshComponent* Figure, TFunction<FBladeStrike()> Strike)
 {
     FWorn& Worn = Weapons.FindOrAdd(PlayerId);
     Worn.Blade = Blade;
