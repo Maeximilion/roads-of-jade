@@ -52,7 +52,7 @@ struct FEffectLimits
     int32 ExtraRangeCm = 1500;
     // Effects of the group and others that already play, at Standard and at Ultra (measured, docs/combat-signals.md).
     int32 StandardBudget = 24;
-    int32 UltraBudget = 24;
+    int32 UltraBudget = 120;
 };
 
 // Whether a layer is drawn. DistanceCm is from the camera to the effect; PlayingForeign counts the running effects of the group and others.

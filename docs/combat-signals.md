@@ -66,21 +66,22 @@ The server refuses the command without a full bar, while seated or changing post
 
 ## Effect levels
 
-A client draws the effects of the player, of the group and of all others at one of four levels each. The rule is `ShowEffectLayer` in `EffectLevels.h`; it runs without a world and changes only what is drawn. Every effect is built from layers of four classes:
+A client draws the effects of the player, of the group and of all others at one of three levels each (owner decision 130). The rule is `ShowEffectLayer` in `EffectLevels.h`; it runs without a world and changes only what is drawn. Every effect is built from layers of four classes:
 
-| Class | Meaning | Signals only | Reduced | Standard | Ultra |
-| --- | --- | --- | --- | --- | --- |
-| `Signal` | Danger, direction, start, area, hit | full | full | full | full |
-| `Body` | The effect itself | hidden | small and short | full | full |
-| `Decor` | Sparks, dust, afterglow | hidden | hidden | full | full |
-| `Extra` | Extra fullness for Ultra | hidden | hidden | hidden | full |
+| Class | Meaning | Signals only | Standard | Ultra |
+| --- | --- | --- | --- | --- |
+| `Signal` | Danger, direction, start, area, hit | shown | shown | shown |
+| `Body` | The effect itself | hidden | shown | shown |
+| `Decor` | Sparks, dust, afterglow | hidden | shown | shown |
+| `Extra` | Extra fullness for Ultra | hidden | hidden | shown |
 
 - **`Signal` is never suppressed,** at no level, distance or number.
-- **Distance and number take only decoration,** and only that of the group and others: `Decor` ends at 30 m or once 24 of their effects play, `Extra` at 15 m or 8. The player's own effects keep theirs. These four numbers are start values for the measurements of #27, not decided.
+- **Distance and number take only decoration,** and only that of the group and others: `Decor` ends at 30 m, `Extra` at 15 m, and both once a number of their effects play: 24 at Standard, 120 at Ultra. The player's own effects keep theirs. The ranges and the 24 are start values; 120 is measured, see below.
+- **The 120** come from the [arena scene](combat-arena.md#other-players-optional) with ten burning blades at Ultra on 2026-12-23. Of 161 hits, 13 had their sparks at a limit of 24, 21 at 60, and about 158 at 120, 240 and without a limit. Nine blades of four layers hold 36 places all the time. A larger crowd will reach the limit again; then decoration goes first, never a signal.
 - Enemies, and a group member who has become hostile, count as others.
-- An effect asks once per layer when it starts: the result is hidden, small (smaller and shorter than authored) or full.
+- An effect asks once per layer when it starts, and each layer that plays counts as one effect.
 
-The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard until the owner has compared the levels; their number and names are open too. The [sounds and effects](combat-effects.md) of a fight ask this rule. Without them the only decoration is the short flash over the screen at the start of the unleashing: it plays from Standard on.
+The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard. There was a fourth level, Reduced, between Signals only and Standard until the owner had compared them on 2026-12-23; a save that still holds it gives Standard. The [sounds and effects](combat-effects.md) of a fight ask this rule. Without them the only decoration is the short flash over the screen at the start of the unleashing: it plays from Standard on.
 
 ## Not yet
 
