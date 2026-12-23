@@ -85,6 +85,11 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         {
             const bool bOwn = Event.SourceId == PlayerId;
             LastOwnHitMs = bOwn ? Event.TimeMs : LastOwnHitMs;
+            if (bOwn && AskedMs == NowMs && !Told[0])
+            {
+                // Asked about somebody else's hit in this same picture, which now shows an own one too: ask another time.
+                AskedMs = -1;
+            }
             const bool bThreatened = Algo::AnyOf(Signs, [&Fight](const TPair<int32, FSign>& Sign) { const FCombatant* Enemy = Fight.Find(Sign.Key); return Enemy && Enemy->IsWindingUpHeavy(); });
             // An event from before this read is no longer on the screen.
             if (!IsAsking() && Told.Num() > 0 && Practice == 0 && !bThreatened && Told[0] == bOwn && NowMs - Event.TimeMs < 100

@@ -209,6 +209,24 @@ bool FOwnHitQuestionTest::RunTest(const FString& Parameters)
     Again.Read(Between, 1);
     const int32 Second = Play([](const bool bOwn) { return TOptional<bool>(bOwn); }, Again);
     TestTrue(TEXT("Asked in the next fight as in the first"), First >= 10 && Second >= First / 2);
+    // Two hits in one picture, that of the other one first: a question about it would have two right answers.
+    FReadabilityLog Both;
+    Both.StartOwnHits(10, 7);
+    FCombatEncounter Close;
+    const int32 Self = Close.AddPlayer(Character, { 0, 0 });
+    const int32 Other = Close.AddPlayer(Character, { 500, 0 });
+    Close.SelectTarget(Self, Close.AddNonPlayer({ ECombatantKind::Enemy, { 0, 100 }, 1000000 }), 0);
+    Close.SelectTarget(Other, Close.AddNonPlayer({ ECombatantKind::Enemy, { 500, 100 }, 1000000 }), 0);
+    bool bAskedOther = false;
+    for (int64 Now = 10000; Now < 200000; Now += 10000)
+    {
+        Close.AdvanceTo(Now);
+        TestTrue(TEXT("Both strike"), Close.StartAbility(Other, Cut, Now) == ECombatResult::Accepted && Close.StartAbility(Self, Cut, Now) == ECombatResult::Accepted);
+        Both.Read(Close, Self);
+        bAskedOther |= Both.IsAsking() && !Both.IsAskedOwn();
+        Both.AnswerOwnHit(true);
+    }
+    TestFalse(TEXT("Not asked about the other one's hit beside an own one"), bAskedOther);
     // A trial with practice left asks nothing.
     FReadabilityLog Practice;
     Practice.StartTrial(1, 1);
