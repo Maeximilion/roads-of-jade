@@ -81,6 +81,12 @@ bool FReadabilityLogTest::RunTest(const FString& Parameters)
     Heavy([&Log](FCombatEncounter& Fight, const int32 Player)
     {
         Log.Read(Fight, Player);
+        Fight.MoveCombatant(Player, { -1000, 0 }, 2999);
+    });
+    TestEqual(TEXT("Out between the last read and the impact"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;evaded;1500;1500;1500\n"));
+    Heavy([&Log](FCombatEncounter& Fight, const int32 Player)
+    {
+        Log.Read(Fight, Player);
         Fight.MoveCombatant(Player, { -500, 0 }, 2000);
         Log.Read(Fight, Player);
         Fight.MoveCombatant(Player, { 0, 0 }, 2500);

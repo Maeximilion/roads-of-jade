@@ -45,7 +45,14 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
         }
         const bool bPractice = Practice > 0;
         bPractice ? --Practice : ++(bHit ? Hit : Evaded);
-        const FSign Sign = Signs.FindRef(Event.SourceId, FSign{ Event.TimeMs });
+        FSign Sign = Signs.FindRef(Event.SourceId, FSign{ Event.TimeMs });
+        if (Sign.bSeen && !bHit)
+        {
+            // Out since the last read, so at the latest now.
+            const int64 AtImpactMs = Event.TimeMs - Sign.StartMs;
+            Sign.LeftMs = Sign.LeftMs < 0 ? AtImpactMs : Sign.LeftMs;
+            Sign.MovedMs = Sign.MovedMs < 0 ? AtImpactMs : Sign.MovedMs;
+        }
         const auto Ms = [](const int64 Value) { return Value < 0 ? FString() : FString::Printf(TEXT("%lld"), Value); };
         Rows += FString::Printf(TEXT("%lld;%s;%s;%s;%lld;%s;%s\n"), Event.TimeMs, bPractice ? TEXT("practice") : TEXT("heavy"), *Event.AbilityId.ToString(),
             bHit ? TEXT("hit") : TEXT("evaded"), Event.TimeMs - Sign.StartMs, *Ms(Sign.MovedMs), *Ms(bHit ? Sign.FirstLeftMs : Sign.LeftMs));
@@ -58,6 +65,7 @@ void FReadabilityLog::Read(const FCombatEncounter& Fight, const int32 PlayerId)
             continue;
         }
         const int64 SinceMs = NowMs - Sign.Value.StartMs;
+        Sign.Value.bSeen = true;
         if (Sign.Value.MovedMs < 0 && Player->PositionCm != Sign.Value.PlayerCm)
         {
             Sign.Value.MovedMs = SinceMs;
