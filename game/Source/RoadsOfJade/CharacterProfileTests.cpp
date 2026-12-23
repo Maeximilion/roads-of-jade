@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "ShownName.h"
 
 namespace RoadsOfJade
 {
@@ -156,6 +157,30 @@ bool FCharacterCityTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("The new character is below the Chang'an recommendation"),
             Profile->Progress.Level < Changan->RecommendedLevel);
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FShownNameTest, "RoadsOfJade.Character.ShownName",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FShownNameTest::RunTest(const FString& Parameters)
+{
+    FCharacterIdentity Who{ TEXT("FixtureName"), TEXT("FixtureGuild"), ECharacterJob::None, TEXT("FixtureAlias"), 4 };
+    const auto Told = [&Who](const bool bToOwner)
+    {
+        const FShownName Shown = GetShownName(Who, bToOwner);
+        return FString::Printf(TEXT("%s|%s|%d|%d"), *Shown.Name, *Shown.Guild, static_cast<int32>(Shown.Job), Shown.JobLevel.Get(-1));
+    };
+    TestEqual(TEXT("Without a suit everybody reads name and guild, and nothing of the alias"), Told(false), TEXT("FixtureName|FixtureGuild|0|-1"));
+    TestEqual(TEXT("so does the owner"), Told(true), Told(false));
+    for (const ECharacterJob Job : { ECharacterJob::Trader, ECharacterJob::Hunter, ECharacterJob::Thief })
+    {
+        Who.Job = Job;
+        TestEqual(TEXT("In a suit others learn alias and job, never name, guild or level"), Told(false), FString::Printf(TEXT("FixtureAlias||%d|-1"), static_cast<int32>(Job)));
+        TestEqual(TEXT("The owner also sees the level"), Told(true), FString::Printf(TEXT("FixtureAlias||%d|4"), static_cast<int32>(Job)));
+    }
+    Who.Alias.Reset();
+    TestEqual(TEXT("A missing alias does not give the name away"), Told(false), TEXT("||3|-1"));
     return true;
 }
 }
