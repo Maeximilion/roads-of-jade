@@ -26,7 +26,7 @@ $changes.Grey = $changes.Quiet = $changes.Large
 $changes.Muted = $changes.Large + '-NoSound'
 $project = (Resolve-Path 'game/RoadsOfJade.uproject').Path
 Start-Process (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') -Wait -ArgumentList (@("`"$project`"",
-    '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode', '-game', '-windowed', "-RojArenaTrial=$run",
+    '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode', '-game', '-windowed', '-ForceRes', "-RojArenaTrial=$run",
     "-RojArenaReadability=`"$folder/$person-$run.csv`"") + $changes[$run])
 Get-Content "$folder/$person-$run.csv" -Tail 1
 ```
