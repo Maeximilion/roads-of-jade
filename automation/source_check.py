@@ -9,6 +9,8 @@ import sys
 
 BLOCKED_NAMES = (".env", ".env.*", "*.pem", "*.key", "*.pfx", "*.p12", "credentials*.json",
                  "*.log", "*.dmp", "*.sqlite*", "*.db", "*.db-*")
+# Codex's import from Claude Code writes these copies into every checkout, with absolute paths and hooks that run.
+CODEX_COPIES = (".codex/*", ".agents/skills/source-command-*")
 KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|sk-ant-[a-zA-Z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}")
 
 
@@ -17,6 +19,7 @@ def prohibited_path(path):
     directories = p.parts[:-1]
     return (directories[:1] == ("private",) or ".secrets" in p.parts
             or "logs" in directories or "saved" in directories
+            or any(fnmatch(str(p), pattern) for pattern in CODEX_COPIES)
             or (p.name != ".env.example" and any(fnmatch(p.name, pattern) for pattern in BLOCKED_NAMES)))
 
 
