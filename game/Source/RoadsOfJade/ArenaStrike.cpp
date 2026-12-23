@@ -77,8 +77,8 @@ TOptional<float> GetSecondsToSwing(const FCombatEncounter& Fight, const int32 Pl
     const FCombatant* Player = Fight.Find(PlayerId);
     const FCombatant* Target = Player ? Fight.Find(Player->AttackTargetId) : nullptr;
     const FBasicAttack* Attack = Player ? GetBaseCombatRules().FindBasicAttack(Player->Weapon) : nullptr;
-    if (!Target || !Attack || Target->IsDefeated() || Target->bGone || Player->IsDefeated() || Player->UnleashState == EUnleashState::Channel
-        || FVector2D::Distance(FVector2D(Player->PositionCm), FVector2D(Target->PositionCm)) > Attack->RangeCm)
+    if (!Target || !Attack || Target->IsDefeated() || Target->bGone || Target->bHidden || Player->IsDefeated()
+        || Player->UnleashState == EUnleashState::Channel || FVector2D::Distance(FVector2D(Player->PositionCm), FVector2D(Target->PositionCm)) > Attack->RangeCm)
     {
         return {};
     }

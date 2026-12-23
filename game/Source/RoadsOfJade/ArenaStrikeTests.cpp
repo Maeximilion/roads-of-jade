@@ -122,6 +122,10 @@ bool FArenaNextSwingTest::RunTest(const FString& Parameters)
     Fight.AdvanceTo(Attack.IntervalMs);
     TestTrue(TEXT("The server hits when it was foreseen"), Fight.Find(Target)->Health < Health);
 
+    Fight.SetHidden(Target, true, Attack.IntervalMs);
+    TestFalse(TEXT("nor against a hidden target"), GetSecondsToSwing(Fight, Player, Attack.IntervalMs).IsSet());
+    Fight.SetHidden(Target, false, Attack.IntervalMs);
+    TestTrue(TEXT("Seen again"), GetSecondsToSwing(Fight, Player, Attack.IntervalMs).IsSet());
     Fight.MoveCombatant(Target, FIntPoint(Attack.RangeCm + 1, 0), Attack.IntervalMs);
     TestFalse(TEXT("Out of reach nothing is foreseen"), GetSecondsToSwing(Fight, Player, Attack.IntervalMs).IsSet());
     return true;
