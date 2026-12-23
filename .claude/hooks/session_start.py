@@ -147,11 +147,13 @@ def agent_limit(root, day):
     return ""
 
 
-def notice_reminder():
+def notice_reminder(root):
     """Only outside the cloud: a cloud session appends the notice again whenever it saves a text."""
-    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+    path = "automation/clean_attribution.py"
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true" or committed(root, path) is None:
         return ""
-    return ("Local session: run `python automation/clean_attribution.py --apply` once now, without asking; it removes the "
+    # As committed on origin/main and isolated, like the sync helper: never the copy of a checked-out branch.
+    return (f"Local session: run `git show refs/remotes/origin/main:{path} | python -I - --apply` once now, without asking; it removes the "
             "Claude Code notice that cloud sessions leave in issues, PRs and comments (CLAUDE.md, section 7).")
 
 
@@ -159,7 +161,7 @@ def main():
     root = project_root()
     try:
         sync = sync_main(root)
-        lines = [gate_summary(root), sync, agent_limit(root, berlin_day()), notice_reminder()]
+        lines = [gate_summary(root), sync, agent_limit(root, berlin_day()), notice_reminder(root)]
     except Exception as error:  # a hook must report, never crash
         lines = [f"Session start hook failed ({error.__class__.__name__}); read governance/gates.json yourself."]
     message = " ".join(line for line in lines if line)

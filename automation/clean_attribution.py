@@ -25,13 +25,17 @@ SOURCES = (("issues?state=all&", "issues/{number}"), ("issues/comments?", "issue
 
 
 def without_notice(text):
-    return FOOTER.sub("", text or "")
+    """The text without the notices at its end; there can be several in a row."""
+    text, count = text or "", 1
+    while count:
+        text, count = FOOTER.subn("", text)
+    return text
 
 
 def github(path, payload=None):
     command = ["gh", "api", path] + (["-X", "PATCH", "--input", "-"] if payload is not None else [])
-    # Bytes both ways: the Windows console code page would damage umlauts.
-    result = subprocess.run(command, input=None if payload is None else json.dumps(payload).encode("utf-8"),
+    # Bytes both ways: the Windows console code page would damage umlauts. Never the inherited input: it can be this script.
+    result = subprocess.run(command, input=b"" if payload is None else json.dumps(payload).encode("utf-8"),
                             capture_output=True, timeout=60)
     if result.returncode:
         raise RuntimeError(result.stderr.decode("utf-8", "replace").strip() or f"gh api {path} failed")

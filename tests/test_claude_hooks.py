@@ -175,8 +175,19 @@ class SessionStartOutputTests(unittest.TestCase):
 
     def test_only_a_local_session_is_told_to_remove_the_claude_notice(self):
         for remote, expected in (("true", False), ("false", True), ("", True)):
-            with self.subTest(remote=remote), mock.patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": remote}):
-                self.assertEqual("clean_attribution.py --apply" in session_start.notice_reminder(), expected)
+            with self.subTest(remote=remote), mock.patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": remote}), \
+                    mock.patch.object(session_start, "committed", return_value="print('x')"):
+                self.assertEqual("clean_attribution.py" in session_start.notice_reminder(ROOT), expected)
+
+    def test_the_notice_cleanup_runs_only_as_committed_on_main(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": "false"}):
+            with mock.patch.object(session_start, "committed", return_value="print('x')"):
+                reminder = session_start.notice_reminder(ROOT)
+            with mock.patch.object(session_start, "committed", return_value=None):
+                self.assertEqual(session_start.notice_reminder(ROOT), "")
+        # A checked-out contributor branch must not get its own copy executed.
+        self.assertIn("`git show refs/remotes/origin/main:automation/clean_attribution.py | python -I - --apply`", reminder)
+        self.assertNotIn("python automation/", reminder)
 
     def test_failed_sync_reports_stderr_over_progress_output(self):
         helper = "import sys\nprint('fetching origin')\nsys.exit('Local changes in x. Fetch completed.')\n"
