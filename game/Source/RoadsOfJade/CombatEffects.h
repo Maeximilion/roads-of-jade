@@ -50,7 +50,7 @@ struct FCombatEffectLayer
     UPROPERTY(EditAnywhere, Category = "Effect")
     TArray<TObjectPtr<USoundBase>> Sounds;
 
-    // A Niagara system. It gets the numbers User.Seconds, User.Length, User.Width and User.Small.
+    // A Niagara system. It gets the numbers User.Seconds, User.Length and User.Width.
     UPROPERTY(EditAnywhere, Category = "Effect")
     TObjectPtr<UFXSystemAsset> Effect;
 };
@@ -196,7 +196,6 @@ struct FCombatPart
     const FCombatSoundRoute* Route = nullptr;
     float Volume = 1.0f;
     UFXSystemAsset* Effect = nullptr;
-    bool bSmall = false;
 };
 }
 

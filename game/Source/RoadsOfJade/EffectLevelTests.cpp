@@ -11,18 +11,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FEffectLevelTest, "RoadsOfJade.EffectLevels.Lay
 
 bool FEffectLevelTest::RunTest(const FString& Parameters)
 {
-    constexpr EEffectShow Off = EEffectShow::Hidden;
-    constexpr EEffectShow Small = EEffectShow::Small;
-    constexpr EEffectShow Full = EEffectShow::Full;
+    constexpr bool Off = false;
+    constexpr bool Full = true;
     const EEffectLayer Layers[] = { EEffectLayer::Signal, EEffectLayer::Body, EEffectLayer::Decor, EEffectLayer::Extra };
-    // Rows: signals only, reduced, standard, ultra. Columns: signal, body, decor, extra.
-    const EEffectShow Expected[][4] = { { Full, Off, Off, Off }, { Full, Small, Off, Off }, { Full, Full, Full, Off }, { Full, Full, Full, Full } };
-    constexpr int32 Sources = static_cast<int32>(EEffectSource::Count);
     constexpr int32 LevelCount = static_cast<int32>(EEffectLevel::Count);
-    const auto Same = [this](const FString& What, const EEffectShow Actual, const EEffectShow Wanted)
-    {
-        TestEqual(What, static_cast<int32>(Actual), static_cast<int32>(Wanted));
-    };
+    // Rows: signals only, standard, ultra. Columns: signal, body, decor, extra.
+    const bool Expected[][4] = { { Full, Off, Off, Off }, { Full, Full, Full, Off }, { Full, Full, Full, Full } };
+    constexpr int32 Sources = static_cast<int32>(EEffectSource::Count);
+    static_assert(UE_ARRAY_COUNT(Expected) == LevelCount);
+    const auto Same = [this](const FString& What, const bool bActual, const bool bWanted) { TestEqual(What, bActual, bWanted); };
 
     // Each source follows its own level, whatever the other two are set to.
     for (int32 Source = 0; Source < Sources; ++Source)
@@ -51,10 +48,15 @@ bool FEffectLevelTest::RunTest(const FString& Parameters)
         Same(TEXT("Decor beyond its range"), ShowEffectLayer(EEffectLayer::Decor, Source, Ultra, Limits.DecorRangeCm + 1.0, 0), Off);
         Same(TEXT("Extra at its range"), ShowEffectLayer(EEffectLayer::Extra, Source, Ultra, Limits.ExtraRangeCm, 0), Full);
         Same(TEXT("Extra beyond its range"), ShowEffectLayer(EEffectLayer::Extra, Source, Ultra, Limits.ExtraRangeCm + 1.0, 0), Off);
-        Same(TEXT("The last decor of the budget"), ShowEffectLayer(EEffectLayer::Decor, Source, Ultra, 0.0, Limits.DecorBudget - 1), Full);
-        Same(TEXT("Decor over the budget"), ShowEffectLayer(EEffectLayer::Decor, Source, Ultra, 0.0, Limits.DecorBudget), Off);
-        Same(TEXT("The last extra of the budget"), ShowEffectLayer(EEffectLayer::Extra, Source, Ultra, 0.0, Limits.ExtraBudget - 1), Full);
-        Same(TEXT("Extra over the budget"), ShowEffectLayer(EEffectLayer::Extra, Source, Ultra, 0.0, Limits.ExtraBudget), Off);
+        for (const EEffectLayer Layer : { EEffectLayer::Decor, EEffectLayer::Extra })
+        {
+            Same(TEXT("The last of the budget"), ShowEffectLayer(Layer, Source, Ultra, 0.0, Limits.UltraBudget - 1), Full);
+            Same(TEXT("Over the budget"), ShowEffectLayer(Layer, Source, Ultra, 0.0, Limits.UltraBudget), Off);
+        }
+        const FEffectLevels Standard;
+        Same(TEXT("The last decor at Standard"), ShowEffectLayer(EEffectLayer::Decor, Source, Standard, 0.0, Limits.StandardBudget - 1), Full);
+        Same(TEXT("Standard ends before Ultra"), ShowEffectLayer(EEffectLayer::Decor, Source, Standard, 0.0, Limits.StandardBudget), Off);
+        Same(TEXT("where Ultra goes on"), ShowEffectLayer(EEffectLayer::Decor, Source, Ultra, 0.0, Limits.StandardBudget), Full);
         Same(TEXT("The body stays in a distant crowd"), ShowEffectLayer(EEffectLayer::Body, Source, Ultra, 1.0e7, 10000), Full);
         Same(TEXT("Danger stays in a distant crowd at the lowest level"),
             ShowEffectLayer(EEffectLayer::Signal, Source, FEffectLevels{ { EEffectLevel::SignalsOnly, EEffectLevel::SignalsOnly, EEffectLevel::SignalsOnly } },
