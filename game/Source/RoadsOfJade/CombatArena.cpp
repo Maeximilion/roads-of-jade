@@ -73,7 +73,7 @@ const TCHAR* const ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMater
 
 bool IsCheckRun()
 {
-    return FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaCheck=")) != nullptr;
+    return FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaCheck=")) || FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaScene="));
 }
 
 // Every person starts with the same layout and settings, and leaves the saved ones alone.
@@ -556,8 +556,16 @@ void ACombatArenaController::BeginPlay()
             }
         }
     }
-    if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder))
+    FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder);
+    FParse::Value(FCommandLine::Get(), TEXT("RojArenaScene="), SceneSeconds);
+    if (IsCheckRun())
     {
+        FString Levels;
+        FParse::Value(FCommandLine::Get(), TEXT("RojArenaEffectLevels="), Levels);
+        for (int32 Index = 0; Index < FMath::Min(Levels.Len(), static_cast<int32>(EEffectSource::Count)); ++Index)
+        {
+            Bars.Effects.Levels[Index] = static_cast<EEffectLevel>(FMath::Clamp(Levels[Index] - TEXT('0'), 0, static_cast<int32>(EEffectLevel::Count) - 1));
+        }
         FString Settings;
         FParse::Value(FCommandLine::Get(), TEXT("RojArenaHud="), Settings);
         Bars.HudPercent = Settings.IsEmpty() ? 100 : FActionBars::SnapHudPercent(FCString::Atoi(*Settings));
@@ -692,10 +700,11 @@ bool ACombatArenaController::WriteReadability()
         int32 Width = 0;
         int32 Height = 0;
         GetViewportSize(Width, Height);
+        const ACombatArenaMode* Arena = GetArena();
         const FString Head = FString::Printf(TEXT("# %s%dx%d;HUD %d%%, %s;auto attack %s;effects own %d, group %d, others %d;effects quality %d, shadows %d;other players %d\n"),
             TrialRun.IsEmpty() ? TEXT("") : *(TEXT("trial ") + TrialRun + TEXT(";")), Width, Height, Bars.HudPercent,
             Bars.Arrangement == EHudArrangement::Centre ? TEXT("B") : TEXT("A"), Bars.bAutoAttack ? TEXT("on") : TEXT("off"),
-            Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality, GetArena()->GetOthers().Num());
+            Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality, Arena ? Arena->GetOthers().Num() : 0);
         UnwrittenRows += Head == ReadabilityHead ? FString() : Head;
         ReadabilityHead = Head;
         UnwrittenRows += Rows;
@@ -789,9 +798,10 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
             RunTrial(GetWorld()->GetTimeSeconds());
         }
     }
-    if (!CheckFolder.IsEmpty() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
+    if (IsCheckRun() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {
-        NextCheckStep = GetWorld()->GetTimeSeconds() + CheckStepSeconds;
+        // On a fixed grid: slow pictures must not stretch the fight, or two effect levels would show different ones.
+        NextCheckStep = (FMath::FloorToDouble(GetWorld()->GetTimeSeconds() / CheckStepSeconds) + 1.0) * CheckStepSeconds;
         RunCheckStep();
     }
 }
@@ -846,6 +856,15 @@ void ACombatArenaController::RunCheckStep()
     }
     // A few steps to the side; the camera follows and a running attack ends.
     bCheckRuns = CheckSteps >= 41 && CheckSteps < 45;
+    if (CheckFolder.IsEmpty())
+    {
+        ++CheckSteps;
+        if (GetWorld()->GetTimeSeconds() >= SceneSeconds)
+        {
+            UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+        }
+        return;
+    }
     // Late in the check both windows open, then the menu with a horizontal own bar and page F2; not saved.
     if (++CheckSteps == 46 && Hud.IsValid())
     {

@@ -89,6 +89,13 @@ bool FArenaOthersTest::RunTest(const FString& Parameters)
             && Crowd.Find(Other.PlayerId)->Health == Crowd.Find(Other.PlayerId)->MaxHealth);
     }
 
+    // A single one gets its next command while it still channels; that must not cost it the unleashing.
+    FArenaOthers Single;
+    FCombatEncounter Duo(GetBaseCombatRules(), GetChinaEncounterContent(), 1);
+    Run(1, Single, Duo);
+    TestEqual(TEXT("One alone unleashes twice as well"), Duo.GetEvents().FilterByPredicate([&](const FCombatEvent& Event)
+        { return Event.Type == ECombatEventType::Unleashed && Event.SourceId == Single.Get()[0].PlayerId; }).Num(), 2);
+
     // A heavy attack that crosses their row passes them by.
     FEncounterContent Heavy = GetChinaEncounterContent();
     Heavy.Families.FindByPredicate([](const FEnemyFamily& Family) { return Family.Id == TEXT("Ershu"); })->Attacks[0].Weight = 0;
