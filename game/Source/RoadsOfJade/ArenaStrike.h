@@ -47,9 +47,15 @@ struct FArenaStrikePose
 
 namespace RoadsOfJade
 {
-// The time to the next swing of a running attack if the server will let it hit from here; it is what a client knows from
-// AttackStarted and the interval. Unset when the next swing cannot be foreseen.
-TOptional<float> GetSecondsToSwing(const FCombatEncounter& Fight, int32 PlayerId, int64 NowMs);
+struct FComingBlow
+{
+    float Seconds = 0.0f;
+    bool bAbility = false;
+};
+
+// The next blow with the weapon if the server will let it hit from here: the end of a cast, a queued ability or the next
+// swing of a running attack. A client knows all three in advance. Unset when nothing can be foreseen.
+TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, int32 PlayerId, int64 NowMs);
 
 // Places the strikes so that the blade lands when the server reports the hit. Show only: the server never waits for it.
 class FArenaStrikes
@@ -58,7 +64,7 @@ public:
     // The server reports a blow with the weapon. The attack takes the strikes in turn, an ability always the last one, the
     // big strike. True for it.
     bool Land(const TArray<FArenaStrike>& Strikes, bool bAbility);
-    void Advance(const TArray<FArenaStrike>& Strikes, const TOptional<float>& SecondsToSwing, float DeltaSeconds);
+    void Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, float DeltaSeconds);
     const FArenaStrikePose& GetPose() const { return Pose; }
 
 private:
@@ -90,8 +96,8 @@ private:
 };
 
 // The pose of a four-legged opponent, relative to each parent bone: at rest it breathes, a blow pushes it back while its
-// paws stay. A bone it does not know keeps its place.
-TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, double Seconds, double Blow, double After);
+// paws stay. A bone it does not know keeps its place on its parent. Placement turns and scales the mesh to face +X.
+TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const FTransform& Placement, double Seconds, double Blow, double After);
 }
 
 // The moves of the player's stand-in with a strike over them.

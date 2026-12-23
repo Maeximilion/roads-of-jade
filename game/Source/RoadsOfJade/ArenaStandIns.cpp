@@ -2,6 +2,7 @@
 
 #include "Animation/AnimSequence.h"
 #include "Animation/BlendSpace.h"
+#include "CombatEffects.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -132,6 +133,25 @@ bool AArenaFigures::HasOpponent() const
     return Opponent->GetStaticMesh() || OpponentBones->GetSkinnedAsset();
 }
 
+void AArenaFigures::React(const TArray<RoadsOfJade::FCombatCue>& Cues, const int32 PlayerId, const int32 OpponentId)
+{
+    // One blow can hit several; another subject is another blow, also in the same frame.
+    TOptional<FName> Blow;
+    bool bBig = false;
+    for (const RoadsOfJade::FCombatCue& Cue : Cues)
+    {
+        if (Cue.Cue == ECombatCue::Swing && Cue.SourceId == PlayerId && Blow != Cue.Subject)
+        {
+            Blow = Cue.Subject;
+            bBig = Strikes.Land(StrikeTimes, RoadsOfJade::GetBaseCombatRules().FindAbility(Cue.Subject) != nullptr);
+        }
+        else if (Cue.Cue == ECombatCue::Hit && Cue.TargetId == OpponentId)
+        {
+            Flinches.Hit(bBig && Cue.SourceId == PlayerId && !Cue.Weapon.IsNone());
+        }
+    }
+}
+
 void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>& LookAt, const float Scale, const float DeltaSeconds)
 {
     const FVector Step = Ground - PlayerRoot->GetComponentLocation();
@@ -148,7 +168,7 @@ void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>&
     {
         Face(*PlayerRoot, *LookAt - Ground, bJump ? 0.0f : DeltaSeconds);
     }
-    Strikes.Advance(StrikeTimes, SecondsToSwing, DeltaSeconds);
+    Strikes.Advance(StrikeTimes, ComingBlow, DeltaSeconds);
     LegWeight = FMath::FInterpConstantTo(LegWeight, Speed > WalkingCmPerSecond ? 0.0f : 1.0f, DeltaSeconds, LegRate);
     if (UArenaMoves* Moves = Cast<UArenaMoves>(Player->GetAnimInstance()))
     {
@@ -175,7 +195,7 @@ void AArenaFigures::FollowOpponent(const TOptional<FVector>& Ground, const FVect
         OpponentSeconds += DeltaSeconds;
         if (const USkinnedAsset* Bones = OpponentBones->GetSkinnedAsset())
         {
-            OpponentBones->BoneSpaceTransforms = RoadsOfJade::GetFlinchPose(Bones->GetRefSkeleton(), OpponentSeconds, Flinches.GetBlow(), Flinches.GetAfter());
+            OpponentBones->BoneSpaceTransforms = RoadsOfJade::GetFlinchPose(Bones->GetRefSkeleton(), OpponentPlacement, OpponentSeconds, Flinches.GetBlow(), Flinches.GetAfter());
             OpponentBones->MarkRefreshTransformDirty();
         }
         else

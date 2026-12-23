@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "CombatArena.h"
+#include "CombatEffects.h"
 #include "Engine/Engine.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -108,16 +109,39 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
         Figures->FollowOpponent(Near, FVector(0.0, 0.0, -90.0), 0.016f);
     }
     TestTrue(TEXT("Arrives"), Figures->GetOpponent()->GetComponentLocation().Equals(Near, 1.0));
-    // A heavy hit pushes the mesh back from the player and it returns; without a clip the player does not strike.
+    // Without a clip nothing strikes, but the opponent reacts: 1 is the player, 2 the opponent, 3 somebody else.
     const USceneComponent* Model = Figures->GetOpponent()->GetChildComponent(0);
-    Figures->Flinch(Figures->Strike(true));
-    double Pushed = 0.0;
-    for (int32 Step = 0; Step < 120; ++Step)
+    const auto Cue = [](const ECombatCue Kind, const TCHAR* Subject, const int32 Source, const int32 Target, const bool bWeapon = true)
     {
-        Figures->FollowOpponent(Near, FVector(0.0, 0.0, -90.0), 0.016f);
-        Pushed = FMath::Min(Pushed, Model->GetRelativeLocation().X);
-    }
-    TestTrue(TEXT("Thrown back and up again"), Pushed < -20.0 && Model->GetRelativeLocation().Equals(FVector::ZeroVector, 0.5));
+        FCombatCue Made;
+        Made.Cue = Kind;
+        Made.Subject = Subject;
+        Made.SourceId = Source;
+        Made.TargetId = Target;
+        Made.Weapon = bWeapon ? FName(TEXT("Hengdao")) : NAME_None;
+        return Made;
+    };
+    const auto Farthest = [&](const TArray<FCombatCue>& Cues)
+    {
+        Figures->React(Cues, 1, 2);
+        double Pushed = 0.0;
+        for (int32 Step = 0; Step < 120; ++Step)
+        {
+            Figures->FollowOpponent(Near, FVector(0.0, 0.0, -90.0), 0.016f);
+            Pushed = FMath::Min(Pushed, Model->GetRelativeLocation().X);
+        }
+        TestTrue(TEXT("It stands again"), Model->GetRelativeLocation().Equals(FVector::ZeroVector, 0.5));
+        return Pushed;
+    };
+    const TCHAR* Attack = TEXT("HengdaoBasic");
+    const TCHAR* Cut = TEXT("HengdaoCut");
+    const double Light = Farthest({ Cue(ECombatCue::Swing, Attack, 1, 2), Cue(ECombatCue::Hit, Attack, 1, 2) });
+    TestTrue(TEXT("The attack moves it a little"), Light < -5.0 && Light > -15.0);
+    TestTrue(TEXT("An ability with the weapon throws it back"), Farthest({ Cue(ECombatCue::Swing, Cut, 1, 2), Cue(ECombatCue::Hit, Cut, 1, 2) }) < -20.0);
+    TestTrue(TEXT("Also right after the attack, in the same frame"), Farthest({ Cue(ECombatCue::Swing, Attack, 1, 2), Cue(ECombatCue::Hit, Attack, 1, 2),
+        Cue(ECombatCue::Swing, Cut, 1, 2), Cue(ECombatCue::Hit, Cut, 1, 2) }) < -20.0);
+    TestTrue(TEXT("A spell only moves it"), Farthest({ Cue(ECombatCue::Hit, TEXT("FireBolt"), 1, 2, false) }) > -15.0);
+    TestEqual(TEXT("A hit on somebody else does nothing"), Farthest({ Cue(ECombatCue::Swing, Cut, 1, 3), Cue(ECombatCue::Hit, Cut, 1, 3) }), 0.0, 0.01);
     Figures->FollowOpponent({}, FVector::ZeroVector, 0.016f);
     TestFalse(TEXT("A defeated opponent is gone"), Figures->GetOpponent()->IsVisible());
 

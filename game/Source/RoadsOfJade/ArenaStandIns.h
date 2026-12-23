@@ -6,6 +6,11 @@
 #include "GameFramework/Actor.h"
 #include "ArenaStandIns.generated.h"
 
+namespace RoadsOfJade
+{
+struct FCombatCue;
+}
+
 class UAnimSequence;
 class UBlendSpace;
 class UPoseableMeshComponent;
@@ -82,12 +87,10 @@ public:
 
     // Follows the player's point on the ground and turns to where the player runs, at rest towards LookAt.
     void FollowPlayer(FVector Ground, const TOptional<FVector>& LookAt, float Scale, float DeltaSeconds);
-    // The server reports a blow with the weapon. True for the big strike.
-    bool Strike(bool bAbility) { return Strikes.Land(StrikeTimes, bAbility); }
-    // Call it before FollowPlayer; unset when no swing of the attack is to be expected.
-    void ExpectSwing(const TOptional<float>& Seconds) { SecondsToSwing = Seconds; }
-    // The opponent takes a hit; a heavy one throws it back.
-    void Flinch(bool bHeavy) { Flinches.Hit(bHeavy); }
+    // The blows of the player and the hits on the opponent among the cues of one frame.
+    void React(const TArray<RoadsOfJade::FCombatCue>& Cues, int32 PlayerId, int32 OpponentId);
+    // Call it before FollowPlayer.
+    void ExpectBlow(const TOptional<RoadsOfJade::FComingBlow>& Blow) { ComingBlow = Blow; }
 
     // An unset Ground hides the opponent; it always faces LookAt.
     void FollowOpponent(const TOptional<FVector>& Ground, FVector LookAt, float DeltaSeconds);
@@ -129,7 +132,7 @@ private:
 
     RoadsOfJade::FArenaStrikes Strikes;
     TArray<FArenaStrike> StrikeTimes;
-    TOptional<float> SecondsToSwing;
+    TOptional<RoadsOfJade::FComingBlow> ComingBlow;
     float LegWeight = 1.0f;
 
     // Soft light from all sides; the arena's single lamp leaves a model's shaded side black.

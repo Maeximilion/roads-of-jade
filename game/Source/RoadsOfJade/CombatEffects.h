@@ -271,9 +271,11 @@ private:
         TArray<FName> Reasons;
         // What glows now.
         FGlow Glow;
-        // Its middle and base in the last frame, and the smoothed speed of the middle in cm/s.
+        // Its middle and base in the last frame, and the smoothed speed of the middle in cm/s, in the world and against
+        // the base.
         TOptional<TPair<FVector, FVector>> Last;
         FVector Speed = FVector::ZeroVector;
+        FVector Tempo = FVector::ZeroVector;
     };
     TMap<int32, FWorn> Weapons;
 };

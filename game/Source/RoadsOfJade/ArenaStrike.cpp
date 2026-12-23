@@ -72,24 +72,46 @@ FAnimInstanceProxy* UArenaMoves::CreateAnimInstanceProxy()
 
 namespace RoadsOfJade
 {
-TOptional<float> GetSecondsToSwing(const FCombatEncounter& Fight, const int32 PlayerId, const int64 NowMs)
+TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, const int32 PlayerId, const int64 NowMs)
 {
     const FCombatant* Player = Fight.Find(PlayerId);
-    const FCombatant* Target = Player ? Fight.Find(Player->AttackTargetId) : nullptr;
-    const FBasicAttack* Attack = Player ? GetBaseCombatRules().FindBasicAttack(Player->Weapon) : nullptr;
-    if (!Target || !Attack || Target->IsDefeated() || Target->bGone || Target->bHidden || Player->IsDefeated()
-        || Player->UnleashState == EUnleashState::Channel || FVector2D::Distance(FVector2D(Player->PositionCm), FVector2D(Target->PositionCm)) > Attack->RangeCm)
+    if (!Player || Player->IsDefeated() || Player->UnleashState == EUnleashState::Channel)
     {
         return {};
     }
-    const int64 AtMs = FMath::Max3(Player->NextSwingMs, Player->SwingReadyMs, Player->GlobalReadyMs);
-    return static_cast<float>(FMath::Max<int64>(0, AtMs - NowMs)) / 1000.0f;
+    const FBasicAttack* Attack = GetBaseCombatRules().FindBasicAttack(Player->Weapon);
+    int32 TargetId = Player->AttackTargetId;
+    int32 RangeCm = Attack ? Attack->RangeCm : 0;
+    int64 AtMs = FMath::Max3(Player->NextSwingMs, Player->SwingReadyMs, Player->GlobalReadyMs);
+    const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(Player->bCasting ? Player->CastAbility : Player->QueuedAbility);
+    if (Ability)
+    {
+        // A queued ability goes before the swing. One that casts first or still walks up strikes later.
+        if (!Ability->Element.IsNone() || Ability->IsSelfBuff() || (!Player->bCasting && (Ability->CastMs > 0 || Player->QueueTargetId != 0)))
+        {
+            return {};
+        }
+        TargetId = Player->bCasting ? Player->CastTargetId : Player->TargetId.Get(0);
+        RangeCm = Ability->RangeCm;
+        AtMs = Player->bCasting ? Player->CastEndsMs : Player->GlobalReadyMs;
+    }
+    const FCombatant* Target = Fight.Find(TargetId);
+    if (!Target || Target->IsDefeated() || Target->bGone || Target->bHidden
+        || FVector2D::Distance(FVector2D(Player->PositionCm), FVector2D(Target->PositionCm)) > RangeCm)
+    {
+        return {};
+    }
+    return FComingBlow{ static_cast<float>(FMath::Max<int64>(0, AtMs - NowMs)) / 1000.0f, Ability != nullptr };
 }
 
 void FArenaStrikes::Begin(const int32 Strike, const float Time, const float InBlendSeconds)
 {
-    Pose.OldTime = Pose.Time;
-    Pose.OldWeight = Pose.Weight;
+    // What covers more of the figure stays below; a strike that has just begun shows little yet.
+    if (Pose.Weight >= Pose.OldWeight * (1.0f - Pose.Weight))
+    {
+        Pose.OldTime = Pose.Time;
+        Pose.OldWeight = Pose.Weight;
+    }
     Pose.Time = Time;
     Pose.Weight = 0.0f;
     Current = Strike;
@@ -103,10 +125,9 @@ bool FArenaStrikes::Land(const TArray<FArenaStrike>& Strikes, const bool bAbilit
     {
         return bAbility;
     }
-    // An ability takes a wind-up along if the blade is about to land anyway.
-    if (!bWaiting || Strikes[Current].Hit - Pose.Time > LateSeconds)
+    const int32 Strike = bAbility ? Strikes.Num() - 1 : Next % Strikes.Num();
+    if (!bWaiting || Current != Strike || Strikes[Strike].Hit - Pose.Time > LateSeconds)
     {
-        const int32 Strike = bAbility ? Strikes.Num() - 1 : Next % Strikes.Num();
         Begin(Strike, FMath::Max(Strikes[Strike].Start, Strikes[Strike].Hit - LateSeconds), LateBlendSeconds);
     }
     bWaiting = false;
@@ -114,22 +135,23 @@ bool FArenaStrikes::Land(const TArray<FArenaStrike>& Strikes, const bool bAbilit
     return Current == Strikes.Num() - 1;
 }
 
-void FArenaStrikes::Advance(const TArray<FArenaStrike>& Strikes, const TOptional<float>& SecondsToSwing, const float DeltaSeconds)
+void FArenaStrikes::Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, const float DeltaSeconds)
 {
     if (Strikes.IsEmpty())
     {
         return;
     }
-    if (bWaiting && (!SecondsToSwing || *SecondsToSwing > Strikes[Current].Hit - Strikes[Current].Start))
+    const int32 Coming = !Blow ? INDEX_NONE : Blow->bAbility ? Strikes.Num() - 1 : Next % Strikes.Num();
+    const bool bDue = Blow && Blow->Seconds <= Strikes[Coming].Hit - Strikes[Coming].Start;
+    if (bWaiting && (!bDue || Current != Coming))
     {
         // The target is gone or out of reach, or another action goes first: no blow follows now.
         Current = INDEX_NONE;
         bWaiting = false;
     }
-    const FArenaStrike& Coming = Strikes[Next % Strikes.Num()];
-    if (!bWaiting && SecondsToSwing && *SecondsToSwing <= Coming.Hit - Coming.Start && (Current == INDEX_NONE || Pose.Time > Strikes[Current].Hit))
+    if (!bWaiting && bDue && (Current == INDEX_NONE || Pose.Time > Strikes[Current].Hit))
     {
-        Begin(Next % Strikes.Num(), Coming.Hit - *SecondsToSwing, BlendInSeconds);
+        Begin(Coming, Strikes[Coming].Hit - Blow->Seconds, BlendInSeconds);
         bWaiting = true;
     }
     if (Current == INDEX_NONE)
@@ -143,7 +165,7 @@ void FArenaStrikes::Advance(const TArray<FArenaStrike>& Strikes, const TOptional
     Pose.OldWeight = Pose.Weight >= 1.0f ? 0.0f : Pose.OldWeight;
     if (bWaiting)
     {
-        Pose.Time = FMath::Clamp(Strike.Hit - *SecondsToSwing, Strike.Start, Strike.Hit);
+        Pose.Time = FMath::Clamp(Strike.Hit - Blow->Seconds, Strike.Start, Strike.Hit);
         return;
     }
     float Step = DeltaSeconds;
@@ -193,13 +215,14 @@ double FArenaFlinch::GetAfter() const
     return Swing(HeavyAge - HeavyHoldSeconds) + 0.4 * Swing(LightAge);
 }
 
-TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const double Seconds, const double Blow, const double After)
+TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const FTransform& Placement, const double Seconds, const double Blow, const double After)
 {
-    // In the space of the mesh: +X ahead, +Z up. Angles in degrees around X, Y and Z.
-    const auto Turn = [](const double X, const double Y, const double Z)
+    // Degrees around the figure's X (ahead), Y and Z, brought into the space of the mesh.
+    const FQuat Facing = Placement.GetRotation();
+    const auto Turn = [&Facing](const double X, const double Y, const double Z)
     {
-        return FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Z)) * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(Y))
-            * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(X));
+        return Facing.Inverse() * FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Z)) * FQuat(FVector::YAxisVector, FMath::DegreesToRadians(Y))
+            * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(X)) * Facing;
     };
     const double Breath = FMath::Sin(Seconds * 2.6);
     const double Twitch = 2.0 * FMath::Max(0.0, FMath::Sin(Seconds * 1.7)) * FMath::Sin(Seconds * 21.0);
@@ -229,7 +252,7 @@ TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const doubl
         FTransform& Now = Moved.Add_GetRef(Parent == INDEX_NONE ? Rest[Bone] : Rest[Bone] * Moved[Parent]);
         if (Skeleton.GetBoneName(Bone) == TEXT("pelvis"))
         {
-            Now.AddToTranslation(FVector(-9.0 * Blow, 5.0 * Blow, 0.25 * Breath - 8.5 * Blow));
+            Now.AddToTranslation(Placement.InverseTransformVector(FVector(-9.0 * Blow, 5.0 * Blow, 0.25 * Breath - 8.5 * Blow)));
         }
         if (const FQuat* Quat = Turns.Find(Skeleton.GetBoneName(Bone)))
         {
@@ -237,15 +260,15 @@ TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const doubl
         }
     }
     // The paws stay on the ground and the legs bend between them and the body.
-    static const FName Legs[][4] = { { TEXT("thigh_l"), TEXT("shin_l"), TEXT("foot_l"), TEXT("toe_h_l") }, { TEXT("thigh_r"), TEXT("shin_r"), TEXT("foot_r"), TEXT("toe_h_r") },
-        { TEXT("upperarm_l"), TEXT("forearm_l"), TEXT("hand_l"), TEXT("toe_v_l") }, { TEXT("upperarm_r"), TEXT("forearm_r"), TEXT("hand_r"), TEXT("toe_v_r") } };
+    static const FName Legs[][3] = { { TEXT("thigh_l"), TEXT("shin_l"), TEXT("foot_l") }, { TEXT("thigh_r"), TEXT("shin_r"), TEXT("foot_r") },
+        { TEXT("upperarm_l"), TEXT("forearm_l"), TEXT("hand_l") }, { TEXT("upperarm_r"), TEXT("forearm_r"), TEXT("hand_r") } };
+    TSet<int32> Bent;
     for (const auto& Leg : Legs)
     {
         const int32 Upper = Skeleton.FindBoneIndex(Leg[0]);
         const int32 Lower = Skeleton.FindBoneIndex(Leg[1]);
         const int32 Paw = Skeleton.FindBoneIndex(Leg[2]);
-        const int32 Toe = Skeleton.FindBoneIndex(Leg[3]);
-        if (FMath::Min(FMath::Min3(Upper, Lower, Paw), Toe) < 0)
+        if (FMath::Min3(Upper, Lower, Paw) < 0)
         {
             continue;
         }
@@ -255,7 +278,7 @@ TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const doubl
         const FVector Wanted = Still[Paw].GetLocation();
         const double Thigh = (Knee - From).Size();
         const double Shin = (End - Knee).Size();
-        const double Reach = FMath::Clamp((Wanted - From).Size(), FMath::Abs(Thigh - Shin) + 0.1, Thigh + Shin - 0.1);
+        const double Reach = FMath::Clamp((Wanted - From).Size(), FMath::Abs(Thigh - Shin) * 1.001, (Thigh + Shin) * 0.999);
         const FVector Along = (Wanted - From).GetSafeNormal();
         const FVector Side = FVector::VectorPlaneProject(Knee - From, Along).GetSafeNormal();
         const double Ahead = (Thigh * Thigh - Shin * Shin + Reach * Reach) / (2.0 * Reach);
@@ -266,7 +289,16 @@ TArray<FTransform> GetFlinchPose(const FReferenceSkeleton& Skeleton, const doubl
         Moved[Lower].SetLocation(NewKnee);
         Moved[Paw].SetRotation(Still[Paw].GetRotation());
         Moved[Paw].SetLocation(NewEnd);
-        Moved[Toe] = Rest[Toe] * Moved[Paw];
+        Bent.Append({ Upper, Lower, Paw });
+    }
+    // Toes, claws and whatever else hangs on a leg go with it.
+    for (int32 Bone = 0; Bone < Rest.Num(); ++Bone)
+    {
+        if (!Bent.Contains(Bone) && Bent.Contains(Skeleton.GetParentIndex(Bone)))
+        {
+            Moved[Bone] = Rest[Bone] * Moved[Skeleton.GetParentIndex(Bone)];
+            Bent.Add(Bone);
+        }
     }
     TArray<FTransform> Pose;
     for (int32 Bone = 0; Bone < Rest.Num(); ++Bone)

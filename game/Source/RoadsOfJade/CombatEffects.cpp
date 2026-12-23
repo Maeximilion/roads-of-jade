@@ -24,6 +24,8 @@ constexpr float FadeSeconds = 0.03f;
 constexpr double BladeMiddle = 0.6;
 constexpr float SpeedRate = 40.0f;
 constexpr double FullSwing = 1100.0;
+// A longer step in one frame is a restart, not a swing.
+constexpr double JumpCm = 200.0;
 
 bool IsDanger(const ECombatCue Cue)
 {
@@ -207,10 +209,16 @@ void ACombatEffects::Tick(const float DeltaSeconds)
         const FTransform& Blade = Worn.Blade->GetComponentTransform();
         const FVector Base = Blade.GetLocation();
         const FVector Middle = Blade.TransformPosition(FVector(BladeMiddle * Worn.BladeCm, 0.0, 0.0));
+        if (Worn.Last && FVector::Dist(Base, Worn.Last->Value) > JumpCm)
+        {
+            Worn.Last.Reset();
+            Worn.Speed = Worn.Tempo = FVector::ZeroVector;
+        }
         const FVector MiddleSpeed = Worn.Last ? (Middle - Worn.Last->Key) / DeltaSeconds : FVector::ZeroVector;
         const FVector BaseSpeed = Worn.Last ? (Base - Worn.Last->Value) / DeltaSeconds : FVector::ZeroVector;
         Worn.Last = TPair<FVector, FVector>(Middle, Base);
         Worn.Speed = FMath::VInterpTo(Worn.Speed, MiddleSpeed, DeltaSeconds, SpeedRate);
+        Worn.Tempo = FMath::VInterpTo(Worn.Tempo, MiddleSpeed - BaseSpeed, DeltaSeconds, SpeedRate);
 #if !UE_SERVER
         for (const FRunning& Glow : Running)
         {
@@ -222,7 +230,7 @@ void ACombatEffects::Tick(const float DeltaSeconds)
             {
                 if (UNiagaraComponent* Flames = Cast<UNiagaraComponent>(Effect.Get()))
                 {
-                    Flames->SetVariableVec3(TEXT("User.Tempo"), Worn.Speed - BaseSpeed);
+                    Flames->SetVariableVec3(TEXT("User.Tempo"), Worn.Tempo);
                     Flames->SetVariableFloat(TEXT("User.Schwung"), static_cast<float>(FMath::Min(Worn.Speed.Size() / FullSwing, 1.0)));
                 }
             }

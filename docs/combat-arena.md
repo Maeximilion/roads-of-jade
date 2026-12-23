@@ -42,8 +42,9 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 
 Decision 132 approved the strike with the fire blade and the reaction of the hit enemy. Both are show only: the server decides when a blow lands and never waits for the picture.
 
-- **Foreseen blows:** the client knows the interval of a running attack, so the strike winds up early and the blade lands in the frame of the server's hit. The attack takes the strikes in turn. If the target leaves, dies or another action goes first, the strike breaks off.
-- **Sudden blows:** the first blow of an attack and every ability with the weapon hit at once. Their strike starts 0.06 s before its hit, so the blade lands that much later than number, sound and effect. An ability takes the last strike, the big one.
+- **Foreseen blows:** the client knows the interval of a running attack, a queued ability and the end of a cast, so the strike winds up early and the blade lands in the frame of the server's hit. If the target leaves, hides or dies, or another action goes first, the strike breaks off.
+- **Sudden blows:** the first blow of an attack and an ability without a cast that did not have to wait hit at once. Their strike starts 0.06 s before its hit, so the blade lands that much later than number, sound and effect.
+- **Which strike:** the attack takes them in turn, an ability with the weapon always the last one, the big strike. Spells have none.
 - **Stop:** at the hit the movement runs at 6% of its speed for `HoldSeconds`.
 - **Running:** the legs run on, everything from `spine_01` up strikes.
 - **Flinch:** the big strike throws the opponent back, any other hit moves it to about a third of that. A mesh without bones is pushed and tilted; a figure with bones gives way in body and head, its paws stay on the ground, and ears and tail swing on.
