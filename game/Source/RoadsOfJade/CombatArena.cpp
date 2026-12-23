@@ -776,9 +776,9 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
     Super::EndPlay(Reason);
 }
 
-UTextureRenderTarget2D* ACombatArenaController::GetPortrait() const
+UTextureRenderTarget2D* ACombatArenaController::GetPortrait(const bool bUnleashed) const
 {
-    return Portrait ? Portrait->GetPicture() : nullptr;
+    return Portrait ? Portrait->GetPicture(bUnleashed) : nullptr;
 }
 
 void ACombatArenaController::FirstLayout()

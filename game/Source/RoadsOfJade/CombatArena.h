@@ -176,7 +176,7 @@ public:
     void StateAutoAttack();
     void SaveBars() const;
     // The face of the own figure, null while it has none or the picture is not taken yet.
-    UTextureRenderTarget2D* GetPortrait() const;
+    UTextureRenderTarget2D* GetPortrait(bool bUnleashed) const;
     // The attack and the abilities on page F1, potions and guards on the own bar, as in the approved draft; all other
     // slots are empty.
     void FirstLayout();

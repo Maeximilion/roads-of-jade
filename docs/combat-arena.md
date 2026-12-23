@@ -53,7 +53,7 @@ Decision 132 approved the strike with the fire blade and the reaction of the hit
 
 ### Portrait
 
-With a model for the player, the ring at the top left of the HUD shows its face, with everything it wears. A double of the figure stands far above the arena, at rest, in the light of the arena and a lamp of its own. Its picture, as in the reference a still one, is taken when the figure appears and when its mesh, a material or an attached part changes, three times within 4 s because textures still load, and never otherwise. Until the first new one, the old one stays. A morph or a new value in the same material does not count as a change yet. Without a model the ring keeps its drawn head and shoulders.
+With a model for the player, the ring at the top left of the HUD shows its face, with everything it wears. A double of the figure stands far above the arena, at rest, in the light of the arena and a lamp of its own. Its pictures, as in the reference still ones, are taken when the figure appears and when its mesh, a material or an attached part changes, three times within 4 s because textures still load, and never otherwise. Until the first new one, the old one stays. Each time there are two: at rest on black, and unleashed, with jade light on hair and shoulders and an aura behind the figure. The HUD blends from one to the other over 3 s, lets vapour rise beside the face and a soft light breathe around the ring, and leads back within the last second; a defeat ends it at once. With signals only, vapour and glow stay away. A morph or a new value in the same material does not count as a change yet. Without a model the ring keeps its drawn head and shoulders.
 
 ## Other players (optional)
 
@@ -117,7 +117,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 - **No blur** behind the windows; they are darker instead.
 - **Typeface:** the engine's own sans serif everywhere. The serif for names and titles needs a font with a provenance record.
 - **Icons** are words, the **portrait** without a model for the player is a simple head and shoulders, the dividers have a small knot instead of the cloud scroll.
-- **Flames** are drawn shapes with a few sparks, not particles. The unleashed figure is 12% larger, over one second and back at the end; the shockwave, the aura, the stronger posture and the glowing weapon are missing.
+- **Flames, vapour and glow** of the HUD are drawn shapes with soft edges, not particles. The unleashed figure is 12% larger, over one second and back at the end; the shockwave, the aura, the stronger posture and the glowing weapon are missing.
 - **Experience:** the ten segments stay empty and the text shows the sum the server granted. How much experience a level needs is not decided yet. Skill points are not shown for the same reason.
 - **Not shown:** minimap, chat, group frames, and the buttons for character, inventory and shop. Their places stay free.
 

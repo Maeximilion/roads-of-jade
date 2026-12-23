@@ -141,46 +141,51 @@ void PaintFlame(FCombatHudPainter& Paint, const FVector2D Foot, const FVector2D 
     const FVector2D Side(-Direction.Y, Direction.X);
     const double Flicker = 0.88 + 0.12 * FMath::Sin(Seconds * 12.0 + Seed * 2.1) * FMath::Sin(Seconds * 21.0 + Seed);
     const double Tall = Height * Flicker * (0.4 + 0.6 * Level);
-    const auto Body = [&](const double Scale, const double Thick, const FLinearColor& Base, const FLinearColor& Tip)
+    const auto Body = [&](const double Scale, const double Thick, const FLinearColor& Base, const FLinearColor& Tip, const bool bLight)
     {
-        constexpr int32 Steps = 10;
-        TArray<FVector2D> Points;
-        TArray<FLinearColor> Colors;
-        TArray<SlateIndex> Indices;
-        for (int32 Step = 0; Step <= Steps; ++Step)
+        Paint.Ribbon(16, [&](const double Along)
         {
-            const double Along = static_cast<double>(Step) / Steps;
             const double High = Along * Scale;
             const double Sway = Width * 0.45 * High * High * FMath::Sin(Seconds * 7.0 - High * 3.5 + Seed * 1.7);
             const double Half = Width * Thick * FMath::Pow(1.0 - Along, 0.8) * (0.65 + 1.3 * Along);
-            const FVector2D Middle = Foot + Direction * Tall * High + Side * Sway;
-            const FLinearColor Color = FCombatHudPainter::Fade(FMath::Lerp(Base, Tip, static_cast<float>(Along)), Level);
-            Points.Append({ Middle - Side * Half, Middle, Middle + Side * Half });
-            Colors.Append({ Color.CopyWithNewOpacity(0.0f), Color, Color.CopyWithNewOpacity(0.0f) });
-            if (Step > 0)
-            {
-                for (int32 Column = 0; Column < 2; ++Column)
-                {
-                    const int32 At = 3 * Step + Column;
-                    for (const int32 Index : { At - 3, At - 2, At + 1, At - 3, At + 1, At })
-                    {
-                        Indices.Add(static_cast<SlateIndex>(Index));
-                    }
-                }
-            }
-        }
-        Paint.Mesh(Points, Colors, Indices);
+            // It grows out of the bead and dies away at the tip.
+            const float Ends = FMath::SmoothStep(0.0f, 0.12f, static_cast<float>(Along)) * (1.0f - FMath::Square(static_cast<float>(Along)));
+            return FCombatHudPainter::FRibbonPoint{ Foot + Direction * Tall * High + Side * Sway, Side * Half,
+                FCombatHudPainter::Fade(FMath::Lerp(Base, Tip, static_cast<float>(Along)), Level * Ends) };
+        }, bLight);
     };
-    // Shade behind the fire keeps it jade on a bright ground.
-    Paint.Glow(Foot + Direction * Tall * 0.45, Width * 1.7, Tall * 0.75, Rgb(0x020907, 0.5f * Level));
-    Body(1.0, 1.35, Rgb(0x1fa878), Rgb(0x0f8a64, 0.25f));
-    Body(0.8, 0.85, Rgb(0x55e0ad), Rgb(0x1fa878, 0.4f));
-    Body(0.45, 0.45, Rgb(0xf2fff9), Rgb(0x8df0cb, 0.5f));
+    // Shade behind the fire keeps it jade on a bright ground, light around it lets it glow on a dark one.
+    Paint.Glow(Foot + Direction * Tall * 0.45, Width * 1.9, Tall * 0.8, Rgb(0x020907, 0.4f * Level));
+    Paint.SoftGlow(Foot + Direction * Tall * 0.35, Width * 2.6, Rgb(0x1fa878, 0.16f * Level));
+    Body(1.0, 1.5, Rgb(0x1fa878, 0.8f), Rgb(0x0f8a64, 0.3f), false);
+    Body(0.85, 0.95, Rgb(0x2fc291, 0.4f), Rgb(0x1fa878, 0.3f), true);
+    Body(0.5, 0.5, Rgb(0xd8ffef, 0.55f), Rgb(0x8df0cb, 0.35f), true);
     for (int32 Spark = 0; Spark < 4; ++Spark)
     {
         const double Age = FMath::Frac(Seconds * 0.9 + Spark * 0.27 + Seed * 0.37);
         const FVector2D At = Foot + Direction * Tall * (0.4 + 0.95 * Age) + Side * Width * 0.8 * FMath::Sin(Age * 9.0 + Spark * 2.4 + Seed);
-        Paint.Disc(At, (1.5 - Age) * Paint.U, Rgb(0xc8ffe8, (1.0f - static_cast<float>(Age)) * Level));
+        Paint.SoftGlow(At, (3.4 - 1.6 * Age) * Paint.U, Rgb(0xc8ffe8, FMath::Square(1.0f - static_cast<float>(Age)) * Level));
+    }
+}
+
+// Vapour of the unleashing inside the ring of the portrait: it rises along both sides and leaves the face free.
+void PaintVapour(FCombatHudPainter& Paint, const FVector2D Portrait, const double R, const float Level, const double Seconds)
+{
+    constexpr int32 Wisps = 8;
+    for (int32 Wisp = 0; Wisp < Wisps; ++Wisp)
+    {
+        const double Life = FMath::Frac(Seconds * (0.16 + 0.03 * (Wisp % 3)) + Wisp * 0.37);
+        const double Lean = (Wisp % 2 == 0 ? -1.0 : 1.0) * (0.5 + 0.09 * (Wisp % 4));
+        const float Strength = Level * 0.2f * FMath::Sin(static_cast<float>(UE_DOUBLE_PI * Life));
+        Paint.Ribbon(14, [&](const double Along)
+        {
+            const double Y = 0.95 - 1.5 * Life - 0.75 * Along;
+            const double X = Lean + 0.1 * FMath::Sin(Seconds * 1.7 + Along * 4.0 + Wisp * 1.9);
+            const double Out = FMath::Sqrt(X * X + Y * Y);
+            const float Inside = 1.0f - FMath::SmoothStep(0.72f, 0.97f, static_cast<float>(Out));
+            return FCombatHudPainter::FRibbonPoint{ Portrait + FVector2D(X, Y) * R, FVector2D(0.13 * R * (0.5 + Along), 0.0),
+                Rgb(0x7fe8c2, Strength * Inside * FMath::Sin(static_cast<float>(UE_DOUBLE_PI * Along))) };
+        }, true);
     }
 }
 
@@ -318,31 +323,42 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
     Paint.Glow(Portrait + FVector2D(bCentre ? 40.0 : 100.0, 0.0) * U, (bCentre ? 170.0 : 240.0) * U, 105.0 * U, Rgb(0x030504, 0.6f));
 
     const double R = PortraitPx * U;
-    Paint.Disc(Portrait, R + 3.5 * U, Ink.CopyWithNewOpacity(0.8f));
-    if (UTextureRenderTarget2D* Face = Controller->GetPortrait())
+    Paint.Ball(Portrait, R, Ink, Ink, FVector2D::ZeroVector);
+    // A defeat ends the unleashing at once, and its light with it.
+    const float Lit = Self->UnleashState == EUnleashState::Active
+        ? GetUnleashLight(Self->UnleashEndsMs - Now, Rules.Unleash.DurationMs) : 0.0f;
+    const double Seconds = bReducedMotion ? 0.0 : Now / 1000.0;
+    const float Breath = bReducedMotion ? 1.0f : 0.8f + 0.2f * static_cast<float>(FMath::Sin(Seconds * UE_DOUBLE_TWO_PI / 3.6));
+    const auto Face = [&](const bool bUnleashed, const float Opacity)
     {
-        FSlateBrush Brush;
-        Brush.SetResourceObject(Face);
-        Brush.ImageSize = FVector2D(Face->SizeX, Face->SizeY);
-        Paint.Picture(Portrait, R, Brush);
-    }
-    else
+        UTextureRenderTarget2D* Picture = Controller->GetPortrait(bUnleashed);
+        if (Picture && Opacity > 0.0f)
+        {
+            FSlateBrush Brush;
+            Brush.SetResourceObject(Picture);
+            Brush.ImageSize = FVector2D(Picture->SizeX, Picture->SizeY);
+            Paint.Picture(Portrait, R + 1.4 * U, Brush, Opacity);
+        }
+        return Picture != nullptr;
+    };
+    if (!Face(false, 1.0f))
     {
         PaintNoFace(Paint, Portrait, R);
     }
-
-    // The ring lights up over three seconds while the unleashing lasts.
-    const float Lit = Self->UnleashState == EUnleashState::Active
-        ? FMath::Clamp((Now - (Self->UnleashEndsMs - Rules.Unleash.DurationMs)) / 3000.0f, 0.0f, 1.0f) : 0.0f;
-    Paint.Circle(Portrait, R, FMath::Lerp(Gold.CopyWithNewOpacity(0.8f), JadeLight, Lit), (1.2f + 1.3f * Lit) * U);
-    Paint.Circle(Portrait, R + 3.5 * U, FMath::Lerp(Gold.CopyWithNewOpacity(0.35f), Jade, Lit), (1.0f + 2.0f * Lit) * U);
-    for (int32 Ring = 1; Ring <= 4 && Lit > 0.0f; ++Ring)
+    Face(true, Lit);
+    // Vapour and glow are decoration; the picture and the bright ring show the unleashing at every level.
+    if (Lit > 0.0f && ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0))
     {
-        Paint.Circle(Portrait, R + (4.0 + 3.0 * Ring) * U, Jade.CopyWithNewOpacity(Lit * 0.35f / Ring), 3.5f * U);
+        PaintVapour(Paint, Portrait, R, Lit, Seconds);
+        Paint.Halo(Portrait, R + 1.0 * U, 13.0 * U, 26.0 * U, Rgb(0x3fd6a2, 0.3f * Lit * Breath));
+        Paint.Halo(Portrait, R + 1.0 * U, 4.0 * U, 6.0 * U, Rgb(0xbdf2da, 0.28f * Lit * Breath));
     }
+    // One fine ring; the dark edge beneath it lifts it from a bright ground.
+    Paint.Ring(Portrait, R + 1.0 * U, 3.0 * U, Ink.CopyWithNewOpacity(0.55f - 0.3f * Lit));
+    Paint.Ring(Portrait, R + 1.0 * U, 0.6 * U, FMath::Lerp(Gold.CopyWithNewOpacity(0.85f), Rgb(0xe6fff5), Lit));
     const FVector2D Badge = Portrait + FVector2D(0.0, 44.0) * U;
-    Paint.Fan(Badge - FVector2D(3.0, 4.0) * U, Rgb(0x26332e), FCombatHudPainter::Ellipse(Badge, 12.5 * U, 12.5 * U), Rgb(0x050706));
-    Paint.Circle(Badge, 12.5 * U, Gold.CopyWithNewOpacity(0.85f), 1.2f * U);
+    Paint.Ball(Badge, 12.5 * U, Rgb(0x26332e), Rgb(0x050706), FVector2D(-3.0, -4.0) * U);
+    Paint.Ring(Badge, 12.5 * U, 0.6 * U, FMath::Lerp(Gold.CopyWithNewOpacity(0.85f), JadeLight, Lit));
     Paint.Text(Badge, FText::AsNumber(Self->Level), 14.0f, Paper, Centred, true);
 
     // Name and, in arrangement A, the two bars beside the portrait; B has them above the main bar.
@@ -418,8 +434,7 @@ void SCombatHud::PaintCord(FCombatHudPainter& Paint) const
     Paint.Lines(Silk, CinnabarLight.CopyWithNewOpacity(0.7f), 1.0f * U);
     for (const FVector2D& Knot : { Silk[0], Silk.Last() })
     {
-        Paint.Disc(Knot, 3.6 * U, Cinnabar);
-        Paint.Circle(Knot, 3.6 * U, Rgb(0x5c140b), 1.0f * U);
+        Paint.Ball(Knot, 3.8 * U, CinnabarLight, Rgb(0x7a2013), FVector2D(-1.0, -1.2) * U);
     }
 
     for (int32 Bead = 0; Bead < Unleash.MaxOrbs; ++Bead)
@@ -437,22 +452,26 @@ void SCombatHud::PaintCord(FCombatHudPainter& Paint) const
             PaintFlame(Paint, Centre - FVector2D(0.0, 3.0 * U), Up, (bCentre ? 62.0 : 40.0) * U, 10.0 * U, Flame, Seconds, Bead);
         }
         // An empty socket is dark with a dashed ring.
-        Paint.Fan(Centre + FVector2D(0.0, R * 0.25), Rgb(0x030504), FCombatHudPainter::Ellipse(Centre, R, R), Rgb(0x2d1d17));
+        Paint.Ball(Centre, R, Rgb(0x030504), Rgb(0x2d1d17), FVector2D(0.0, R * 0.25));
         Paint.Circle(Centre, R * 0.45, Gold.CopyWithNewOpacity(0.5f * (1.0f - Filled)), 1.0f * U, true);
         if (Filled > 0.0f)
         {
-            Paint.Fan(Centre - FVector2D(0.2, 0.25) * R, Rgb(0xa8ecd0, Filled), FCombatHudPainter::Ellipse(Centre, R, R), Rgb(0x1d7c5d, Filled));
-            Paint.Glow(Centre + FVector2D(0.2, 0.45) * R, R * 0.6, R * 0.45, Rgb(0xbdf2da, 0.6f * Filled));
+            Paint.Ball(Centre, R, Rgb(0xa8ecd0, Filled), Rgb(0x1d7c5d, Filled), FVector2D(-0.2, -0.25) * R);
+            Paint.SoftGlow(Centre + FVector2D(0.15, 0.4) * R, R * 0.75, Rgb(0x9fe9cb, 0.25f * Filled));
         }
         if (bReady || bChannel)
         {
             // A small ember in every bead of a full cord.
-            const float Breath = bReducedMotion ? 0.8f : 0.7f + 0.3f * static_cast<float>(FMath::Sin(Seconds * 5.0 + Bead * 0.8));
-            Paint.Glow(Centre, R * (1.5 + 0.5 * Breath), R * (1.5 + 0.5 * Breath), Rgb(0x55e0ad, 0.45f * Breath));
-            Paint.Glow(Centre + FVector2D(0.0, 0.1) * R, R * 0.75 * Breath, R * 0.85 * Breath, Rgb(0xfff3c4, 0.95f));
+            const float Breath = bReducedMotion ? 0.8f : 0.7f + 0.3f * static_cast<float>(FMath::Sin(Seconds * 2.6 + Bead * 0.8));
+            Paint.SoftGlow(Centre, R * (2.2 + 0.5 * Breath), Rgb(0x55e0ad, 0.2f * Breath));
+            Paint.SoftGlow(Centre + FVector2D(0.0, 0.1) * R, R * 1.1 * Breath, Rgb(0xfff3c4, 0.22f));
         }
-        Paint.Disc(Centre + FVector2D(-0.35, -0.42) * R, R * 0.16, FLinearColor(1.0f, 1.0f, 1.0f, 0.9f * Filled));
-        Paint.Circle(Centre, R, FMath::Lerp(Gold.CopyWithNewOpacity(0.55f), Paper, Filled), 1.2f * U);
+        Paint.SoftGlow(Centre + FVector2D(-0.35, -0.42) * R, R * 0.36, FLinearColor(1.0f, 1.0f, 1.0f, 0.9f * Filled));
+        if (Burn > 0.0f && ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0))
+        {
+            Paint.Halo(Centre, R, R * 0.5, R * 1.1, Rgb(0x3fd6a2, 0.25f * Burn));
+        }
+        Paint.Ring(Centre, R, 0.5 * U, FMath::Lerp(Gold.CopyWithNewOpacity(0.55f), JadeLight, Filled));
     }
 
     if (bReady)
@@ -461,10 +480,9 @@ void SCombatHud::PaintCord(FCombatHudPainter& Paint) const
         const FVector2D Centre = UnleashButtonCentre();
         const double R = 18.5 * U;
         const double Wave = bReducedMotion ? 0.0 : FMath::Frac(Seconds / 1.6);
-        Paint.Circle(Centre, R * (1.0 + 0.45 * Wave), Jade.CopyWithNewOpacity(0.9f * static_cast<float>(1.0 - Wave)), 1.8f * U);
-        Paint.Fan(Centre - FVector2D(0.2, 0.3) * R, Rgb(0x2f6f59), FCombatHudPainter::Ellipse(Centre, R, R), Rgb(0x050807));
-        Paint.Circle(Centre, R, Paper, 1.4f * U);
-        Paint.Circle(Centre, R + 3.0 * U, Jade, 1.4f * U);
+        Paint.Halo(Centre, R * (1.0 + 0.45 * Wave), 5.0 * U, 7.0 * U, Jade.CopyWithNewOpacity(0.45f * static_cast<float>(1.0 - Wave)));
+        Paint.Ball(Centre, R, Rgb(0x2f6f59), Rgb(0x050807), FVector2D(-0.2, -0.3) * R);
+        Paint.Ring(Centre, R, 0.6 * U, JadeLight);
         PaintFlame(Paint, Centre + FVector2D(0.0, 9.0 * U), FVector2D(0.0, -1.0), 24.0 * U, 6.5 * U, 1.0f, Seconds, 7);
         const FVector2D Key = Centre + FVector2D(24.0, 13.0) * U;
         Paint.Box(Key - FVector2D(14.0, 8.0) * U, FVector2D(28.0, 16.0) * U, Ink);
@@ -1115,8 +1133,8 @@ void SCombatHud::PaintOrbFlights(FCombatHudPainter& Paint) const
         }
         const double Eased = Share * Share * (3.0 - 2.0 * Share);
         const FVector2D At = FMath::Lerp(From, BeadCentre(Flight.Bead), Eased) - FVector2D(0.0, FMath::Sin(Share * UE_DOUBLE_PI) * 170.0 * W);
-        Paint.Glow(At, 26.0 * W, 26.0 * W, Jade.CopyWithNewOpacity(0.7f));
-        Paint.Fan(At - FVector2D(3.0, 4.0) * W, FLinearColor::White, FCombatHudPainter::Ellipse(At, 11.0 * W, 11.0 * W), Rgb(0x2f9a77));
+        Paint.SoftGlow(At, 34.0 * W, Jade.CopyWithNewOpacity(0.9f));
+        Paint.Ball(At, 11.0 * W, FLinearColor::White, Rgb(0x2f9a77), FVector2D(-3.0, -4.0) * W);
     }
 }
 

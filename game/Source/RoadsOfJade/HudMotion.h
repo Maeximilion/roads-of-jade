@@ -41,4 +41,10 @@ inline float GetBeadBurn(const int32 Bead, const int32 Beads, const int64 LeftMs
 {
     return static_cast<float>(FMath::Clamp((LeftMs - static_cast<double>(DurationMs) * Bead / Beads) / 1000.0, 0.0, 1.0));
 }
+
+// How far the unleashing has come over the portrait, 0 to 1: in over three seconds, out within the last one.
+inline float GetUnleashLight(const int64 LeftMs, const int64 DurationMs)
+{
+    return static_cast<float>(FMath::SmoothStep(0.0, 3000.0, static_cast<double>(DurationMs - LeftMs)) * FMath::SmoothStep(0.0, 1000.0, static_cast<double>(LeftMs)));
+}
 }
