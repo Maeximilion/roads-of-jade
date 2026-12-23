@@ -11,6 +11,7 @@
 #include "CombatHud.h"
 #include "CombatHudText.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/GameViewportClient.h"
@@ -595,11 +596,11 @@ void ACombatArenaController::BeginPlay()
             {
                 return [Weak = TWeakObjectPtr<const AArenaFigures>(&Shown)] { return Weak.IsValid() ? Weak->GetBladeStrike() : FBladeStrike(); };
             };
-            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names, Stage, Figures->GetPlayer(), StrikeOf(*Figures));
+            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names, Stage, Figures->GetPlayerMesh(), StrikeOf(*Figures));
             for (int32 Index = 0; Index < Place->GetOthers().Num(); ++Index)
             {
                 const AArenaFigures& Other = *Place->GetOtherFigures()[Index];
-                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names, Stage, Other.GetPlayer(), StrikeOf(Other));
+                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names, Stage, Other.GetPlayerMesh(), StrikeOf(Other));
             }
         }
     }

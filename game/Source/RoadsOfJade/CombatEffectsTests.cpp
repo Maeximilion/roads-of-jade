@@ -3,7 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Components/AudioComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "Sound/SoundConcurrency.h"
@@ -648,7 +650,7 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     Set->Effects = { Entry(ECombatCue::WeaponGlow), Entry(ECombatCue::Hit), Entry(ECombatCue::Swing) };
     Effects->SetUp(Set);
     AActor* Actor = World->SpawnActor<AActor>();
-    USceneComponent* Figure = NewObject<USceneComponent>(Actor);
+    USkeletalMeshComponent* Figure = NewObject<USkeletalMeshComponent>(Actor);
     Actor->SetRootComponent(Figure);
     Figure->RegisterComponent();
     USceneComponent* Blade = NewObject<USceneComponent>(Actor);
@@ -686,6 +688,23 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("nor does a spell of who wears it"), Stage(ECombatCue::Hit, Own, false), -1.0f);
     Set->Effects[1].Reason = NAME_None;
     Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
+
+    // The aura follows the body, also in a lunge of a turned and grown figure, but stays on the ground.
+    TestFalse(TEXT("A figure without a pelvis has no body"), Effects->GetBodyOffset(Own, FVector::ZeroVector).IsSet());
+    USkeletalMeshComponent* Body = NewObject<USkeletalMeshComponent>(Actor);
+    Body->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP")));
+    Body->SetWorldLocation(FVector(100.0, 200.0, 5.0));
+    Body->RegisterComponent();
+    // This world does not tick, so the bones take their place by hand.
+    Body->RefreshBoneTransforms();
+    Effects->SetWeapon(Other, Blade, 60.0f, {}, 0, Body);
+    const auto Offset = [&] { return Effects->GetBodyOffset(Other, FVector(90.0, 140.0, 0.0)).Get(FVector::OneVector * 1.0e6); };
+    TestTrue(TEXT("Upright the body is above the feet"), Offset().Equals(FVector(10.0, 60.0, 0.0), 10.0) && Offset().Z == 0.0);
+    // The whole figure leans over: its pelvis comes to lie beside the feet, as far as it was up.
+    const double Up = Body->GetSocketLocation(TEXT("pelvis")).Z - 5.0;
+    Body->SetWorldRotation(FRotator(-90.0, 0.0, 0.0));
+    TestTrue(TEXT("Leaning it is beside them"), Up > 50.0 && Offset().Equals(FVector(10.0 + Up, 60.0, 0.0), 10.0) && Offset().Z == 0.0);
+    TestFalse(TEXT("Nobody without a weapon"), Effects->GetBodyOffset(3, FVector::ZeroVector).IsSet());
 
     // How it moves, at 60 pictures a second.
     constexpr float Frame = 1.0f / 60.0f;

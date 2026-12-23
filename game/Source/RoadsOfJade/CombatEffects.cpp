@@ -1,6 +1,7 @@
 #include "CombatEffects.h"
 
 #include "Components/AudioComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Sound/SoundConcurrency.h"
 #include "Engine/World.h"
 #include "Particles/ParticleSystem.h"
@@ -219,6 +220,23 @@ USoundConcurrency* ACombatEffects::GetVoices(const FCombatSoundRoute& Route, con
 void ACombatEffects::Tick(const float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+#if !UE_SERVER
+    for (const FRunning& Aura : Running)
+    {
+        if (Aura.Cue != ECombatCue::UnleashAura)
+        {
+            continue;
+        }
+        for (const TWeakObjectPtr<UFXSystemComponent>& Effect : Aura.Effects)
+        {
+            UNiagaraComponent* Light = Cast<UNiagaraComponent>(Effect.Get());
+            if (const TOptional<FVector> Body = Light ? GetBodyOffset(Aura.SourceId, Light->GetComponentLocation()) : TOptional<FVector>())
+            {
+                Light->SetVariableVec3(TEXT("User.Leib"), *Body);
+            }
+        }
+    }
+#endif
     for (TPair<int32, FWorn>& Weapon : Weapons)
     {
         FWorn& Worn = Weapon.Value;
@@ -369,7 +387,7 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
 }
 
 void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons, const int32 Stage,
-    const USceneComponent* Figure, TFunction<FBladeStrike()> Strike)
+    const USkeletalMeshComponent* Figure, TFunction<FBladeStrike()> Strike)
 {
     FWorn& Worn = Weapons.FindOrAdd(PlayerId);
     Worn.Blade = Blade;
@@ -384,6 +402,18 @@ FBladeMotion ACombatEffects::GetBladeMotion(const int32 PlayerId) const
 {
     const FWorn* Worn = Weapons.Find(PlayerId);
     return Worn ? FBladeMotion{ Worn->Tempo, static_cast<float>(FMath::Min(Worn->Speed.Size() / FullSwing, 1.0)), Worn->Shown, Worn->Force } : FBladeMotion();
+}
+
+TOptional<FVector> ACombatEffects::GetBodyOffset(const int32 PlayerId, const FVector From) const
+{
+    static const FName Pelvis(TEXT("pelvis"));
+    const FWorn* Worn = Weapons.Find(PlayerId);
+    if (!Worn || !Worn->Figure.IsValid() || !Worn->Figure->DoesSocketExist(Pelvis))
+    {
+        return {};
+    }
+    const FVector Offset = Worn->Figure->GetSocketLocation(Pelvis) - From;
+    return FVector(Offset.X, Offset.Y, 0.0);
 }
 
 void ACombatEffects::FollowWeapons(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt, const double GroundZ)
@@ -545,7 +575,11 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             {
                 // It grows and shrinks with the figure, also when it starts while the figure is large.
                 Effect->SetRelativeScale3D(FVector::OneVector);
-                // After the pose of the figure and Tick; before them the flames would trail the blade by a frame.
+            }
+            if (Effect && (bGlow || Cue.Cue == ECombatCue::UnleashAura))
+            {
+                // After the pose of the figure and Tick; before them the flames would trail the blade by a frame, and the
+                // aura the body.
                 Effect->SetTickBehavior(ENiagaraTickBehavior::UseComponentTickGroup);
                 Effect->SetTickGroup(TG_PostUpdateWork);
             }

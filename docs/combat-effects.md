@@ -52,6 +52,10 @@ Three more describe the strike of a [figure](combat-arena.md#strikes-and-flinche
 | `User.Kraft` | While `User.Hieb` is above 0: 0 to 1, smoothly from 3 to 11 m/s of the tip against the figure, in the time of the clip; it keeps its value while the movement almost stands at the hit, so the trail does not tear. Otherwise 0 |
 | `User.Gross` | 1 while `User.Hieb` is above 0 and the strike is the big one, else 0 |
 
+## The aura
+
+Every system of `UnleashAura` gets `User.Leib` in every frame, optional: the way from its origin on the ground to the bone `pelvis` of the figure in centimetres, in the world's axes and always level. In a lunge the body leaves the place of the feet, and the aura can follow it. A figure without that bone or without a weapon sets nothing.
+
 ## The set
 
 - **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing, `Reason` a `Hit` with a weapon that glows for it, for example `Fire`, so that an enemy or a plain weapon strikes no fire; left empty they fit everything. Nothing that fits means silence.
@@ -85,7 +89,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
-| `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm; the strength of the trail in the time of the clip, and that a blade far away keeps its layers |
+| `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm; the way from the feet to the body for the aura; the strength of the trail in the time of the clip, and that a blade far away keeps its layers |
 | `HitWaitsForBlade` | A sudden hit plays when the blade has landed and only once, a foreseen one at once; an ability that takes the blade releases the hit before it; another fight forgets what waited |
 | `Voices` | The five limits count apart, what lasts on the player has none and fit into the engine's voices, the set may bring its own, and how the level of a recording is measured |
 | `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |
