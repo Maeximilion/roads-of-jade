@@ -26,7 +26,8 @@ public:
     void Follow(const USkeletalMeshComponent& Figure);
 
     // Null without a figure and until its first picture is taken; after a change the old one stays until the new one.
-    UTextureRenderTarget2D* GetPicture() const { return bHasPicture ? Picture.Get() : nullptr; }
+    // Of every dress there are two, at rest and in the light of the unleashing, so the HUD can blend them.
+    UTextureRenderTarget2D* GetPicture(bool bUnleashed = false) const { return bHasPicture ? Pictures[bUnleashed].Get() : nullptr; }
     // Pictures of the present dress.
     int32 GetTaken() const { return Taken; }
 
@@ -50,8 +51,12 @@ private:
     UPROPERTY()
     TObjectPtr<USceneCaptureComponent2D> Camera;
 
+    // Behind the figure while unleashed: a light on each shoulder and hair, and one on the wall that makes the aura.
     UPROPERTY()
-    TObjectPtr<UTextureRenderTarget2D> Picture;
+    TArray<TObjectPtr<UPointLightComponent>> Aura;
+
+    UPROPERTY()
+    TObjectPtr<UTextureRenderTarget2D> Pictures[2];
 
     // The meshes and materials of the figure when the double was dressed.
     // shortcut: a morph, a new value in the same material or a part moved elsewhere goes unseen, until characters can be

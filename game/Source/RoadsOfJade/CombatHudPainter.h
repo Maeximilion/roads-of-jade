@@ -24,16 +24,122 @@ struct FCombatHudPainter
         return Color.CopyWithNewOpacity(Color.A * Share);
     }
 
-    void Mesh(const TArray<FVector2D>& Points, const TArray<FLinearColor>& Colors, const TArray<SlateIndex>& Indices)
+    // Light adds to what is beneath it instead of covering it.
+    void Mesh(const TArray<FVector2D>& Points, const TArray<FLinearColor>& Colors, const TArray<SlateIndex>& Indices, const bool bLight = false)
     {
         TArray<FSlateVertex> Vertices;
         Vertices.Reserve(Points.Num());
         for (int32 Index = 0; Index < Points.Num(); ++Index)
         {
             Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Geometry.GetAccumulatedRenderTransform(),
-                FVector2f(Points[Index]), FVector2f::ZeroVector, Colors[Index].ToFColorSRGB()));
+                FVector2f(Points[Index]), FVector2f::ZeroVector, (bLight ? Fade(Colors[Index] * Colors[Index].A, 0.0f) : Colors[Index]).ToFColorSRGB()));
         }
-        FSlateDrawElement::MakeCustomVerts(Out, ++Layer, Resource, Vertices, Indices, nullptr, 0, 0);
+        FSlateDrawElement::MakeCustomVerts(Out, ++Layer, Resource, Vertices, Indices, nullptr, 0, 0, bLight ? ESlateDrawEffect::PreMultipliedAlpha : ESlateDrawEffect::None);
+    }
+
+    // Colours from the inside out, blended from one radius to the next.
+    struct FStop
+    {
+        double Radius;
+        FLinearColor Color;
+    };
+    // Core moves the innermost stop, for the highlight of a ball.
+    void Stops(const FVector2D Centre, const TArray<FStop>& Of, const FVector2D Core = FVector2D::ZeroVector, const bool bLight = false)
+    {
+        constexpr int32 Steps = 64;
+        TArray<FVector2D> Points;
+        TArray<FLinearColor> Colors;
+        TArray<SlateIndex> Indices;
+        for (int32 Stop = 0; Stop < Of.Num(); ++Stop)
+        {
+            Points.Append(Ellipse(Stop == 0 ? Centre + Core : Centre, Of[Stop].Radius, Of[Stop].Radius, Steps));
+            for (int32 Step = 0; Step < Steps; ++Step)
+            {
+                Colors.Add(Of[Stop].Color);
+                if (Stop > 0)
+                {
+                    const int32 Next = (Step + 1) % Steps;
+                    for (const int32 Index : { Step - Steps, Next - Steps, Next, Step - Steps, Next, Step })
+                    {
+                        Indices.Add(static_cast<SlateIndex>(Stop * Steps + Index));
+                    }
+                }
+            }
+        }
+        Mesh(Points, Colors, Indices, bLight);
+    }
+
+    // How far an edge fades so that it looks smooth and not cut.
+    double Feather() const { return 0.8 * U; }
+
+    void Ring(const FVector2D Centre, const double Radius, const double Width, const FLinearColor& Color)
+    {
+        const double Half = 0.5 * Width;
+        Stops(Centre, { { Radius - Half - Feather(), Fade(Color, 0.0f) }, { Radius - Half, Color }, { Radius + Half, Color }, { Radius + Half + Feather(), Fade(Color, 0.0f) } });
+    }
+
+    // Light around a ring that dies away inwards and outwards.
+    void Halo(const FVector2D Centre, const double Radius, const double Inwards, const double Outwards, const FLinearColor& Color)
+    {
+        TArray<FStop> Of;
+        for (int32 Step = -5; Step <= 8; ++Step)
+        {
+            const double Share = Step < 0 ? Step / 5.0 : Step / 8.0;
+            const double Strength = FMath::Square(1.0 - FMath::Abs(Share)) * (1.0 - 0.6 * FMath::Abs(Share));
+            Of.Add({ Radius + Share * (Step < 0 ? Inwards : Outwards), Fade(Color, static_cast<float>(Strength)) });
+        }
+        Stops(Centre, Of, FVector2D::ZeroVector, true);
+    }
+
+    // Light from a point: strong in the middle and long in dying away.
+    void SoftGlow(const FVector2D Centre, const double Radius, const FLinearColor& Color)
+    {
+        TArray<FStop> Of;
+        for (int32 Step = 0; Step <= 8; ++Step)
+        {
+            const double Share = Step / 8.0;
+            Of.Add({ Radius * Share, Fade(Color, static_cast<float>(FMath::Square(1.0 - Share) * (1.0 - 0.4 * Share))) });
+        }
+        Stops(Centre, Of, FVector2D::ZeroVector, true);
+    }
+
+    // A round body with its highlight at Core and a smooth edge.
+    void Ball(const FVector2D Centre, const double Radius, const FLinearColor& Inner, const FLinearColor& Outer, const FVector2D Core)
+    {
+        Stops(Centre, { { 0.0, Inner }, { Radius * 0.6, FMath::Lerp(Inner, Outer, 0.5f) }, { Radius, Outer }, { Radius + Feather(), Fade(Outer, 0.0f) } }, Core);
+    }
+
+    // A band along a path that is soft across. Along runs from 0 to 1; Of gives the middle, half the width and the colour.
+    struct FRibbonPoint
+    {
+        FVector2D Middle;
+        FVector2D Half;
+        FLinearColor Color;
+    };
+    void Ribbon(const int32 Steps, TFunctionRef<FRibbonPoint(double)> Of, const bool bLight = false)
+    {
+        constexpr float Across[] = { 0.0f, 0.3f, 0.8f, 1.0f, 0.8f, 0.3f, 0.0f };
+        constexpr int32 Columns = UE_ARRAY_COUNT(Across);
+        TArray<FVector2D> Points;
+        TArray<FLinearColor> Colors;
+        TArray<SlateIndex> Indices;
+        for (int32 Step = 0; Step <= Steps; ++Step)
+        {
+            const FRibbonPoint Point = Of(static_cast<double>(Step) / Steps);
+            for (int32 Column = 0; Column < Columns; ++Column)
+            {
+                const int32 Index = Points.Add(Point.Middle + Point.Half * (2.0 * Column / (Columns - 1) - 1.0));
+                Colors.Add(Fade(Point.Color, Across[Column]));
+                if (Step > 0 && Column > 0)
+                {
+                    for (const int32 Corner : { Index - Columns - 1, Index - Columns, Index, Index - Columns - 1, Index, Index - 1 })
+                    {
+                        Indices.Add(static_cast<SlateIndex>(Corner));
+                    }
+                }
+            }
+        }
+        Mesh(Points, Colors, Indices, bLight);
     }
 
     // A filled shape from a centre to its edge; the edge must be visible from the centre.
@@ -83,21 +189,32 @@ struct FCombatHudPainter
     }
 
     // A square picture cut to a disc.
-    void Picture(const FVector2D Centre, const double Radius, const FSlateBrush& Brush)
+    void Picture(const FVector2D Centre, const double Radius, const FSlateBrush& Brush, const float Opacity = 1.0f)
     {
-        const TArray<FVector2D> Edge = Ellipse(FVector2D(0.5), 0.5, 0.5, 48);
+        constexpr int32 Steps = 64;
         TArray<FSlateVertex> Vertices;
         TArray<SlateIndex> Indices;
-        const auto Add = [&](const FVector2D Place)
+        const auto Add = [&](const FVector2D Place, const float Share)
         {
             Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Geometry.GetAccumulatedRenderTransform(),
-                FVector2f(Centre + (Place * 2.0 - FVector2D(1.0)) * Radius), FVector2f(Place), FColor::White));
+                FVector2f(Centre + (Place * 2.0 - FVector2D(1.0)) * Radius), FVector2f(Place), FColor(255, 255, 255, static_cast<uint8>(FMath::RoundToInt32(255.0f * Opacity * Share)))));
         };
-        Add(FVector2D(0.5));
-        for (int32 Index = 0; Index < Edge.Num(); ++Index)
+        Add(FVector2D(0.5), 1.0f);
+        // The last pixel fades, so the edge is as smooth as the ring around it.
+        for (const double Reach : { 0.5 * (1.0 - Feather() / Radius), 0.5 })
         {
-            Add(Edge[Index]);
-            Indices.Append({ 0, static_cast<SlateIndex>(Index + 1), static_cast<SlateIndex>((Index + 1) % Edge.Num() + 1) });
+            for (const FVector2D& Place : Ellipse(FVector2D(0.5), Reach, Reach, Steps))
+            {
+                Add(Place, Reach < 0.5 ? 1.0f : 0.0f);
+            }
+        }
+        for (int32 Step = 0; Step < Steps; ++Step)
+        {
+            const int32 Next = (Step + 1) % Steps;
+            for (const int32 Index : { 0, 1 + Step, 1 + Next, 1 + Step, 1 + Steps + Step, 1 + Steps + Next, 1 + Step, 1 + Steps + Next, 1 + Next })
+            {
+                Indices.Add(static_cast<SlateIndex>(Index));
+            }
         }
         FSlateDrawElement::MakeCustomVerts(Out, ++Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(Brush), Vertices, Indices, nullptr, 0, 0);
     }

@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -48,6 +49,9 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     constexpr int32 Settles = 3;
     TestEqual(TEXT("It is taken until everything has loaded, and then no more"), Look(), Settles);
     TestNotNull(TEXT("A picture to show"), Portrait->GetPicture());
+    TestTrue(TEXT("and one of the unleashing"), Portrait->GetPicture(true) && Portrait->GetPicture(true) != Portrait->GetPicture(false));
+    TInlineComponentArray<UPointLightComponent*> Lights(Portrait);
+    TestEqual(TEXT("Only the lamp for the face stays on between the pictures"), Lights.FilterByPredicate([](const UPointLightComponent* Light) { return Light->GetVisibleFlag(); }).Num(), 1);
     TestFalse(TEXT("It rests until something changes"), Portrait->IsActorTickEnabled());
 
     // Whatever changes about the figure is seen, and only the change takes new pictures.
@@ -92,7 +96,7 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("and wakes nobody"), Portrait->IsActorTickEnabled());
     Figure->SetSkeletalMesh(nullptr);
     Portrait->Follow(*Figure);
-    TestNull(TEXT("The face goes with the figure"), Portrait->GetPicture());
+    TestTrue(TEXT("The faces go with the figure"), !Portrait->GetPicture() && !Portrait->GetPicture(true));
 
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);

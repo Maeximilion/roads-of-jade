@@ -15,7 +15,7 @@
 
 namespace
 {
-constexpr int32 PictureSize = 512;
+constexpr int32 PictureSize = 1024;
 // Far from everything the arena shows; its lights reach only a few metres.
 const FVector Studio(0.0, 0.0, 100000.0);
 // Textures stream in and materials compile after a figure changes clothes, so the picture is taken again until they are
@@ -23,8 +23,10 @@ const FVector Studio(0.0, 0.0, 100000.0);
 constexpr float TakeAt[] = { 0.1f, 1.0f, 4.0f };
 const FName Head(TEXT("head"));
 constexpr float Fov = 20.0f;
-// The camera stands a little to the side; a face straight from the front looks flat.
-constexpr double SideDegrees = 18.0;
+// Almost from the front, close to the face (owner, 2026-12-23).
+constexpr double SideDegrees = 6.0;
+// The jade of the unleashing.
+const FLinearColor AuraColor(0.12f, 0.9f, 0.55f);
 
 TArray<const UMeshComponent*> PartsOf(const USkeletalMeshComponent& Figure)
 {
@@ -86,6 +88,17 @@ AArenaPortrait::AArenaPortrait()
     Key->SetIntensity(14.0f);
     Key->SetAttenuationRadius(500.0f);
     Key->SetSourceRadius(30.0f);
+    for (const TCHAR* Name : { TEXT("AuraLeft"), TEXT("AuraRight"), TEXT("AuraWall") })
+    {
+        UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(Name);
+        Light->SetupAttachment(RootComponent);
+        Light->SetIntensityUnits(ELightUnits::Candelas);
+        // Those at the shoulders do not reach the wall.
+        Light->SetAttenuationRadius(80.0f);
+        Light->SetLightColor(AuraColor);
+        Light->SetVisibility(false);
+        Aura.Add(Light);
+    }
     Camera = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("Camera"));
     Camera->SetupAttachment(RootComponent);
     Camera->bCaptureEveryFrame = false;
@@ -217,16 +230,18 @@ void AArenaPortrait::Tick(const float DeltaSeconds)
 
 void AArenaPortrait::Take()
 {
-    if (!Picture)
+    if (!Pictures[0])
     {
-        Picture = NewObject<UTextureRenderTarget2D>(this);
-        Picture->RenderTargetFormat = RTF_RGBA8_SRGB;
-        Picture->ClearColor = FLinearColor::Black;
-        // The ring in the HUD is smaller than the picture; without its smaller copies the face would flicker.
-        Picture->bAutoGenerateMips = true;
-        Picture->Filter = TF_Trilinear;
-        Picture->InitAutoFormat(PictureSize, PictureSize);
-        Camera->TextureTarget = Picture;
+        for (TObjectPtr<UTextureRenderTarget2D>& Picture : Pictures)
+        {
+            Picture = NewObject<UTextureRenderTarget2D>(this);
+            Picture->RenderTargetFormat = RTF_RGBA8_SRGB;
+            Picture->ClearColor = FLinearColor::Black;
+            // The ring in the HUD is smaller than the picture; without its smaller copies the face would flicker.
+            Picture->bAutoGenerateMips = true;
+            Picture->Filter = TF_Trilinear;
+            Picture->InitAutoFormat(PictureSize, PictureSize);
+        }
         Backdrop->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")));
         UMaterialInstanceDynamic* Dark = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")), this);
         Dark->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.02f, 0.045f, 0.035f));
@@ -241,22 +256,45 @@ void AArenaPortrait::Take()
         Top = Part->GetAttachSocketName() == Head ? FMath::Max(Top, Part->Bounds.GetBox().Max.Z) : Top;
     }
     const double Tall = FMath::Clamp(Top - Joint.Z, 5.0, 60.0);
-    const FVector Middle = Joint + FVector(0.0, 0.0, 0.27 * Tall);
+    const FVector Middle = Joint + FVector(0.0, 0.0, 0.26 * Tall);
     const FVector Ahead = FRotator(0.0, SideDegrees, 0.0).Vector();
-    // The picture is about one and a half times as high as the head: the face, the hair and the collar.
-    const double Far = 0.8 * Tall / FMath::Tan(FMath::DegreesToRadians(0.5 * Fov));
+    // The picture is a little higher than the head: the face, the hair and the edge of the collar.
+    const double Far = 0.68 * Tall / FMath::Tan(FMath::DegreesToRadians(0.5 * Fov));
     Camera->SetWorldLocationAndRotation(Middle + Ahead * Far, (-Ahead).Rotation());
     Key->SetWorldLocation(Middle + Ahead * 120.0 + FVector(0.0, 90.0, 70.0));
     Backdrop->SetWorldLocationAndRotation(Middle - Ahead * 120.0, FRotationMatrix::MakeFromZ(Ahead).Rotator());
     Backdrop->SetWorldScale3D(FVector(6.0));
     Camera->ClearShowOnlyComponents();
     Camera->ShowOnlyComponent(Body);
-    Camera->ShowOnlyComponent(Backdrop);
     for (UMeshComponent* Part : Parts)
     {
         Camera->ShowOnlyComponent(Part);
     }
-    Camera->CaptureScene();
+    const FVector Aside = FVector::CrossProduct(FVector::UpVector, Ahead);
+    Aura[0]->SetWorldLocation(Middle - Ahead * 32.0 - Aside * 34.0 + FVector(0.0, 0.0, 12.0));
+    Aura[1]->SetWorldLocation(Middle - Ahead * 32.0 + Aside * 34.0 + FVector(0.0, 0.0, 12.0));
+    Aura[2]->SetWorldLocation(Middle - Ahead * 96.0 + FVector(0.0, 0.0, 4.0));
+    Aura[0]->SetIntensity(3.0f);
+    Aura[1]->SetIntensity(3.0f);
+    Aura[2]->SetIntensity(1.1f);
+    // At rest on black, unleashed before a wall that catches the light of the aura.
+    for (const bool bUnleashed : { false, true })
+    {
+        for (UPointLightComponent* Light : Aura)
+        {
+            Light->SetVisibility(bUnleashed);
+        }
+        if (bUnleashed)
+        {
+            Camera->ShowOnlyComponent(Backdrop);
+        }
+        Camera->TextureTarget = Pictures[bUnleashed];
+        Camera->CaptureScene();
+    }
+    for (UPointLightComponent* Light : Aura)
+    {
+        Light->SetVisibility(false);
+    }
     bHasPicture = true;
     ++Taken;
 }
