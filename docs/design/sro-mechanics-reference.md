@@ -117,6 +117,7 @@ Added on 2026-12-19 for the HUD template of MMO-G03-06; read once, in OSR at its
 
 - **Speeds** (AEG data, OSR measured; C). A character walks at 16 and runs at 50 units per second. Fast transports (horse types, lizard) run at 48, heavy ones (camel, ox, donkey, behemoth) at 36, later rows at 50; ordinary riding mounts run at 70 to 150. A forum ratio of 4:3 between horse and camel matches.
 - **No load or tier speed** (both emulators silent, no source; not found). Cargo sets only the trade scale (stars, raider waves, payout share). Heavy transports earn about a quarter fewer scale points per unit, so they carry about a third more before the next star. A transport's level tier changes health and the level requirement, not speed. Roads and jobs do not change speed.
+- **Health, protection and room** (CDX; S), added on 2026-12-23. Horses and the donkey have four times, camels and the ox eight times the health of a character of the same level with evenly spent attributes. Weapon and spell damage is lowered by the transport's level in percent. The six elemental states are resisted by 40% at level 20, 60% at 30, 80% at 45, 84% at 60 and 87% at 75; knockdown and knockback work on all of them. Slots at level 30, 45, 60 and 75: horses 33, 47, 60 and 74, camels and the ox 44, 62, 81 and 99; the donkey has 32.
 - **Following** (OSR; C). A led transport follows its owner at its own run speed; the owner cannot move more than 100 m away from it.
 
 ## Loot and groups
