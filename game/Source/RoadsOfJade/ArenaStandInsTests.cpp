@@ -92,6 +92,10 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     Figures->Show(*StandIns);
     Figures->Show(*StandIns);
     TestTrue(TEXT("One outfit on the model"), Outfits().Num() == 1 && Outfits()[0]->GetRootComponent()->GetAttachParent() == Figures->GetPlayerMesh());
+    // Like a Blueprint, a plain actor has no root of its own while it is put on.
+    StandIns->PlayerOutfit = AActor::StaticClass();
+    Figures->Show(*StandIns);
+    TestTrue(TEXT("An outfit without a root hangs there too"), Outfits().Num() == 1 && Outfits()[0] == Figures->GetOutfit());
     StandIns->PlayerOutfit = nullptr;
     Figures->Show(*StandIns);
     TestTrue(TEXT("Without one the model is seen"), Outfits().IsEmpty() && Figures->GetPlayerMesh()->GetVisibleFlag());

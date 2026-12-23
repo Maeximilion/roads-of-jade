@@ -123,7 +123,7 @@ AArenaPortrait::AArenaPortrait()
     OnlyInPictures(*Backdrop);
 }
 
-void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure)
+void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure, const AActor* FigureOutfit)
 {
     TArray<TWeakObjectPtr<const UObject>> Now;
     const auto Note = [&Now](const UMeshComponent& Part)
@@ -142,22 +142,22 @@ void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure)
     if (Now != Worn)
     {
         Worn = MoveTemp(Now);
-        Dress(Figure);
+        Dress(Figure, FigureOutfit);
     }
 }
 
-void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
+void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure, const AActor* FigureOutfit)
 {
     for (UMeshComponent* Part : Parts)
     {
         Part->DestroyComponent();
     }
     Parts.Reset();
-    for (AActor* Outfit : Outfits)
+    if (Outfit)
     {
         Outfit->Destroy();
+        Outfit = nullptr;
     }
-    Outfits.Reset();
     // The last outfit may have hidden the double.
     Body->SetVisibility(true);
     Taken = 0;
@@ -177,26 +177,18 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
     {
         Body->PlayAnimation(Moves->GetCurrentAsset(), true);
     }
-    for (const USceneComponent* Child : Figure.GetAttachChildren())
+    Outfit = FigureOutfit ? RoadsOfJade::PutOn(FigureOutfit->GetClass(), *Body) : nullptr;
+    if (Outfit)
     {
-        const AActor* Dresser = Child ? Child->GetOwner() : nullptr;
-        if (!Dresser || Dresser == Figure.GetOwner() || Child != Dresser->GetRootComponent())
+        Outfit->ForEachComponent<UPrimitiveComponent>(false, [](UPrimitiveComponent* Piece)
         {
-            continue;
-        }
-        if (AActor* Outfit = RoadsOfJade::PutOn(Dresser->GetClass(), *Body))
-        {
-            Outfit->ForEachComponent<UPrimitiveComponent>(false, [](UPrimitiveComponent* Piece)
-            {
-                Piece->bForceMipStreaming = true;
-                OnlyInPictures(*Piece);
-            });
-            Outfits.Add(Outfit);
-        }
+            Piece->bForceMipStreaming = true;
+            OnlyInPictures(*Piece);
+        });
     }
     for (const UMeshComponent* Part : PartsOf(Figure))
     {
-        if (Part->GetOwner() != Figure.GetOwner())
+        if (FigureOutfit && Part->GetOwner() == FigureOutfit)
         {
             continue;
         }
@@ -254,7 +246,7 @@ void AArenaPortrait::Tick(const float DeltaSeconds)
         {
             Part->SetComponentTickEnabled(false);
         }
-        for (AActor* Outfit : Outfits)
+        if (Outfit)
         {
             Outfit->SetActorTickEnabled(false);
             Outfit->ForEachComponent<UActorComponent>(false, [](UActorComponent* Piece) { Piece->SetComponentTickEnabled(false); });
@@ -289,6 +281,13 @@ void AArenaPortrait::Take()
     {
         Top = Part->GetAttachSocketName() == Head ? FMath::Max(Top, Part->Bounds.GetBox().Max.Z) : Top;
     }
+    if (Outfit)
+    {
+        Outfit->ForEachComponent<UMeshComponent>(false, [&Top](const UMeshComponent* Piece)
+        {
+            Top = Piece->IsVisible() ? FMath::Max(Top, Piece->Bounds.GetBox().Max.Z) : Top;
+        });
+    }
     const double Tall = FMath::Clamp(Top - Joint.Z, 5.0, 60.0);
     const FVector Middle = Joint + FVector(0.0, 0.0, 0.26 * Tall);
     const FVector Ahead = FRotator(0.0, SideDegrees, 0.0).Vector();
@@ -304,7 +303,7 @@ void AArenaPortrait::Take()
     {
         Camera->ShowOnlyComponent(Part);
     }
-    for (AActor* Outfit : Outfits)
+    if (Outfit)
     {
         Camera->ShowOnlyActorComponents(Outfit);
     }

@@ -22,8 +22,9 @@ public:
     AArenaPortrait();
     virtual void Tick(float DeltaSeconds) override;
 
-    // Compares the figure with the double; another mesh, material or attached part dresses the double anew.
-    void Follow(const USkeletalMeshComponent& Figure);
+    // Compares the figure with the double; another mesh, material or attached part dresses the double anew. FigureOutfit is the
+    // actor that dresses the figure (UArenaStandIns::PlayerOutfit); the double wears a new one of the same class.
+    void Follow(const USkeletalMeshComponent& Figure, const AActor* FigureOutfit = nullptr);
 
     // Null without a figure and until its first picture is taken; after a change the old one stays until the new one.
     // Of every dress there are two, at rest and in the light of the unleashing, so the HUD can blend them.
@@ -32,7 +33,7 @@ public:
     int32 GetTaken() const { return Taken; }
 
 private:
-    void Dress(const USkeletalMeshComponent& Figure);
+    void Dress(const USkeletalMeshComponent& Figure, const AActor* FigureOutfit);
     void Take();
 
     UPROPERTY()
@@ -42,9 +43,8 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<UMeshComponent>> Parts;
 
-    // Actors that dress the figure (UArenaStandIns::PlayerOutfit); the double wears new ones of the same class.
     UPROPERTY()
-    TArray<TObjectPtr<AActor>> Outfits;
+    TObjectPtr<AActor> Outfit;
 
     UPROPERTY()
     TObjectPtr<UStaticMeshComponent> Backdrop;

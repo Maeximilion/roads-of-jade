@@ -41,6 +41,13 @@ AActor* RoadsOfJade::PutOn(UClass* Outfit, USkeletalMeshComponent& Figure)
     AActor* Made = Figure.GetWorld()->SpawnActorDeferred<AActor>(Outfit, FTransform::Identity, Figure.GetOwner(), nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
     if (Made)
     {
+        // A Blueprint makes its components only while it finishes spawning; they join a root that is already there.
+        if (!Made->GetRootComponent())
+        {
+            USceneComponent* Root = NewObject<USceneComponent>(Made, TEXT("OutfitRoot"));
+            Made->SetRootComponent(Root);
+            Root->RegisterComponent();
+        }
         Made->AttachToComponent(&Figure, FAttachmentTransformRules::KeepRelativeTransform);
         Made->FinishSpawning(FTransform::Identity, true);
     }

@@ -946,7 +946,7 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     if (const AArenaFigures* Figures = IsLocalController() && GetArena() ? GetArena()->GetFigures() : nullptr; Figures && (Portrait || Figures->HasPlayer()))
     {
         Portrait = Portrait ? Portrait : TObjectPtr<AArenaPortrait>(GetWorld()->SpawnActor<AArenaPortrait>());
-        Portrait->Follow(*Figures->GetPlayerMesh());
+        Portrait->Follow(*Figures->GetPlayerMesh(), Figures->GetOutfit());
     }
     if (const ACombatArenaMode* Arena = GetArena(); !ReadabilityFile.IsEmpty() && Arena && Arena->GetEncounter())
     {
