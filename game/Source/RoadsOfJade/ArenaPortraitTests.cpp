@@ -98,7 +98,8 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     Outfit = World->SpawnActor<ASkeletalMeshActor>();
     Outfit->AttachToComponent(Figure, FAttachmentTransformRules::KeepRelativeTransform);
     // Another actor on the figure, such as an effect, is none of its clothes.
-    World->SpawnActor<ACameraActor>()->AttachToComponent(Figure, FAttachmentTransformRules::KeepRelativeTransform);
+    AActor* Effect = World->SpawnActor<ACameraActor>();
+    Effect->AttachToComponent(Figure, FAttachmentTransformRules::KeepRelativeTransform);
     const auto Worn = [Portrait]
     {
         TArray<AActor*> Actors;
@@ -111,6 +112,11 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     Outfit = nullptr;
     TestEqual(TEXT("An outfit taken off"), Changes(TEXT("Without the outfit")), 0);
     TestEqual(TEXT("is off the double too"), Worn().Num(), 0);
+    Outfit = Effect;
+    TestEqual(TEXT("Another outfit with the same meshes is seen"), Changes(TEXT("The same meshes")), 0);
+    TestTrue(TEXT("and worn"), Worn().Num() == 1 && Worn()[0]->IsA<ACameraActor>());
+    Outfit = nullptr;
+    Changes(TEXT("Without it"));
     Figure->SetWorldLocation(FVector(1000.0, 0.0, 0.0));
     Portrait->Follow(*Figure, Outfit);
     TestEqual(TEXT("Walking changes nothing"), Portrait->GetTaken(), Settles);

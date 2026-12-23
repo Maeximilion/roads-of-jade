@@ -134,6 +134,8 @@ void AArenaPortrait::Follow(const USkeletalMeshComponent& Figure, const AActor* 
             Now.Add(Part.GetMaterial(Index));
         }
     };
+    // Two outfits can share their meshes and still show or hide the figure differently.
+    Now.Add(FigureOutfit ? FigureOutfit->GetClass() : nullptr);
     Note(Figure);
     for (const UMeshComponent* Part : PartsOf(Figure))
     {
