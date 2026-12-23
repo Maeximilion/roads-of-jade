@@ -195,6 +195,17 @@ bool FCombatEffectChoiceTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("One ability on any surface"), Index(ECombatCue::Hit, Cut, Hengdao, RoadBandit, false), 2);
     TestEqual(TEXT("Everything else"), Index(ECombatCue::Hit, FireBolt, NAME_None, NAME_None, true), 3);
     TestEqual(TEXT("Another cue"), Index(ECombatCue::Swing, Basic, Hengdao, Ershu, true), 4);
+    // Fire flies only from a burning weapon: not from a plain one, an upgrade or an enemy.
+    FCombatEffect Burning = Entry(ECombatCue::Hit);
+    Burning.Reason = TEXT("Fire");
+    Set->Effects.Insert(Burning, 0);
+    FCombatCue Blow;
+    Blow.Weapon = Hengdao;
+    const auto Burns = [&](const TArray<FName>& Reasons) { return FindCombatEffect(*Set, Blow, Reasons) == Set->Effects.GetData(); };
+    TestTrue(TEXT("A burning weapon"), Burns({ TEXT("Plus7"), TEXT("Fire") }));
+    TestFalse(TEXT("An upgraded one"), Burns({ TEXT("Plus7") }));
+    TestFalse(TEXT("A plain one"), Burns({}));
+    Set->Effects.RemoveAt(0);
     TestEqual(TEXT("Nothing for it: silence"), Index(ECombatCue::HeavyImpact, NAME_None, NAME_None, NAME_None, false), static_cast<int32>(INDEX_NONE));
 
     // Takes: every one comes, none twice in a row.

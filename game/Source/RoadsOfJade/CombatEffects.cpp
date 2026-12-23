@@ -176,13 +176,14 @@ bool FCombatCueReader::Read(const FCombatEncounter& Fight, TArray<FCombatCue>& O
     return bNew;
 }
 
-const FCombatEffect* RoadsOfJade::FindCombatEffect(const UCombatEffectSet& Set, const FCombatCue& Cue)
+const FCombatEffect* RoadsOfJade::FindCombatEffect(const UCombatEffectSet& Set, const FCombatCue& Cue, const TConstArrayView<FName> Reasons)
 {
     const FName Surface = Set.Surfaces.FindRef(Cue.TargetFamily);
     return Set.Effects.FindByPredicate([&](const FCombatEffect& Entry)
     {
         return Entry.Cue == Cue.Cue && (Entry.Subject.IsNone() || Entry.Subject == Cue.Subject || Entry.Subject == Cue.Weapon)
-            && (Entry.Surface.IsNone() || Entry.Surface == Surface) && (!Entry.bUnleashed || Cue.bUnleashed);
+            && (Entry.Surface.IsNone() || Entry.Surface == Surface) && (!Entry.bUnleashed || Cue.bUnleashed)
+            && (Entry.Reason.IsNone() || Reasons.Contains(Entry.Reason));
     });
 }
 
@@ -418,7 +419,9 @@ void ACombatEffects::StopAll(const ECombatCue Cue, const int32 SourceId)
 TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOwn, const FEffectLevels& Levels, const double DistanceCm)
 {
     TArray<FCombatPart> Parts;
-    const FCombatEffect* Entry = FindCombatEffect(*Set, Cue);
+    // A hit with the weapon burns as the blade does; a spell has no part in it.
+    const FWorn* Worn = Cue.Cue == ECombatCue::WeaponGlow || (Cue.Cue == ECombatCue::Hit && !Cue.Weapon.IsNone()) ? Weapons.Find(Cue.SourceId) : nullptr;
+    const FCombatEffect* Entry = FindCombatEffect(*Set, Cue, Worn ? Worn->Reasons : TArray<FName>());
     if (!Entry)
     {
         return Parts;
@@ -426,8 +429,6 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
     Foreign.RemoveAll([](const TWeakObjectPtr<UFXSystemComponent>& Effect) { return !Effect.IsValid() || !Effect->IsActive(); });
     // shortcut: nobody is in a group yet; Group comes with #142.
     const EEffectSource Source = bOwn ? EEffectSource::Own : EEffectSource::Others;
-    // A hit with the weapon burns as the blade does; a spell has no part in it.
-    const FWorn* Worn = Cue.Cue == ECombatCue::WeaponGlow || (Cue.Cue == ECombatCue::Hit && !Cue.Weapon.IsNone()) ? Weapons.Find(Cue.SourceId) : nullptr;
     const TPair<EEffectLayer, const FCombatEffectLayer*> Stack[] = { { EEffectLayer::Signal, &Entry->Signal }, { EEffectLayer::Body, &Entry->Body },
         { EEffectLayer::Decor, &Entry->Decor }, { EEffectLayer::Extra, &Entry->Extra } };
     for (const TPair<EEffectLayer, const FCombatEffectLayer*>& Layer : Stack)

@@ -54,7 +54,7 @@ Three more describe the strike of a [figure](combat-arena.md#strikes-and-flinche
 
 ## The set
 
-- **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing; left empty they fit everything. Nothing that fits means silence.
+- **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing, `Reason` a `Hit` with a weapon that glows for it, for example `Fire`, so that an enemy or a plain weapon strikes no fire; left empty they fit everything. Nothing that fits means silence.
 - **Layers:** `Signal`, `Body`, `Decor` and `Extra`, each with takes and one Niagara system, both optional. A take never plays twice in a row.
 - **`Surfaces`:** enemy family to surface, for example `FieldRat` to `Fur`. The server knows no materials.
 - **`Danger`, `Own`, `Group`, `Others`, `Decor`:** sound class, attenuation, concurrency and volume. `Danger` carries `HeavyWindUp`, `DangerArea` and `HeavyImpact`, `Decor` the layers `Decor` and `Extra`; otherwise it depends on who causes the cue.
