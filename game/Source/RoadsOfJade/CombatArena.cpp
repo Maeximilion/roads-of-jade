@@ -700,10 +700,11 @@ bool ACombatArenaController::WriteReadability()
         int32 Width = 0;
         int32 Height = 0;
         GetViewportSize(Width, Height);
+        const ACombatArenaMode* Arena = GetArena();
         const FString Head = FString::Printf(TEXT("# %s%dx%d;HUD %d%%, %s;auto attack %s;effects own %d, group %d, others %d;effects quality %d, shadows %d;other players %d\n"),
             TrialRun.IsEmpty() ? TEXT("") : *(TEXT("trial ") + TrialRun + TEXT(";")), Width, Height, Bars.HudPercent,
             Bars.Arrangement == EHudArrangement::Centre ? TEXT("B") : TEXT("A"), Bars.bAutoAttack ? TEXT("on") : TEXT("off"),
-            Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality, GetArena()->GetOthers().Num());
+            Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality, Arena ? Arena->GetOthers().Num() : 0);
         UnwrittenRows += Head == ReadabilityHead ? FString() : Head;
         ReadabilityHead = Head;
         UnwrittenRows += Rows;
@@ -799,7 +800,8 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     }
     if (IsCheckRun() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {
-        NextCheckStep = GetWorld()->GetTimeSeconds() + CheckStepSeconds;
+        // On a fixed grid: slow pictures must not stretch the fight, or two effect levels would show different ones.
+        NextCheckStep = (FMath::FloorToDouble(GetWorld()->GetTimeSeconds() / CheckStepSeconds) + 1.0) * CheckStepSeconds;
         RunCheckStep();
     }
 }
@@ -856,7 +858,8 @@ void ACombatArenaController::RunCheckStep()
     bCheckRuns = CheckSteps >= 41 && CheckSteps < 45;
     if (CheckFolder.IsEmpty())
     {
-        if (++CheckSteps * CheckStepSeconds >= SceneSeconds)
+        ++CheckSteps;
+        if (GetWorld()->GetTimeSeconds() >= SceneSeconds)
         {
             UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
         }
