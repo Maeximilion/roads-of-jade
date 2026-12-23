@@ -113,21 +113,25 @@ TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, const int32 
     return FComingBlow{ static_cast<float>(FMath::Max<int64>(0, AtMs - NowMs)) / 1000.0f, Ability != nullptr };
 }
 
-bool IsFighting(const FCombatEncounter& Fight, const int32 PlayerId, const int32 OpponentId)
+EStance GetStance(const FCombatEncounter& Fight, const int32 PlayerId, const int32 OpponentId)
 {
     const FCombatant* Player = Fight.Find(PlayerId);
-    const FCombatant* Opponent = Fight.Find(OpponentId);
-    if (!Player || !Opponent || Player->IsDefeated() || Player->bSeated || Opponent->IsDefeated() || Opponent->bGone || Opponent->bHidden)
+    if (!Player || Player->IsDefeated() || Player->bSeated)
     {
-        return false;
+        return EStance::AtEase;
+    }
+    const FCombatant* Opponent = Fight.Find(OpponentId);
+    if (!Opponent || Opponent->IsDefeated() || Opponent->bGone || Opponent->bHidden)
+    {
+        return EStance::Pause;
     }
     return Player->AttackTargetId == OpponentId || (Player->bCasting && Player->CastTargetId == OpponentId)
-        || (Opponent->AggroId.IsSet() && *Opponent->AggroId == PlayerId);
+        || (Opponent->AggroId.IsSet() && *Opponent->AggroId == PlayerId) ? EStance::Fight : EStance::Pause;
 }
 
-void FArenaStance::Advance(const bool bFighting, const float DeltaSeconds)
+void FArenaStance::Advance(const EStance Wanted, const float DeltaSeconds)
 {
-    Left = bFighting ? StanceHeldSeconds : Left - DeltaSeconds;
+    Left = Wanted == EStance::Fight ? StanceHeldSeconds : Wanted == EStance::Pause ? Left - DeltaSeconds : 0.0f;
     Weight = FMath::FInterpConstantTo(Weight, Left > 0.0f ? 1.0f : 0.0f, DeltaSeconds, 1.0f / StanceBlendSeconds);
     Seconds += DeltaSeconds;
 }

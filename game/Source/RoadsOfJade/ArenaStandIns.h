@@ -95,7 +95,7 @@ public:
     // The blows of the player and the hits on the opponent among the cues of one frame.
     void React(const TArray<RoadsOfJade::FCombatCue>& Cues, int32 PlayerId, int32 OpponentId);
     // Both before FollowPlayer.
-    void Fight(bool bFighting) { bInFight = bFighting; }
+    void Take(RoadsOfJade::EStance InStance) { WantedStance = InStance; }
     void ExpectBlow(const TOptional<RoadsOfJade::FComingBlow>& Blow) { ComingBlow = Blow; }
 
     // An unset Ground hides the opponent; it always faces LookAt.
@@ -143,7 +143,7 @@ private:
     float LegWeight = 1.0f;
     RoadsOfJade::FArenaStance Stance;
     float StanceLoopSeconds = 0.0f;
-    bool bInFight = false;
+    RoadsOfJade::EStance WantedStance = RoadsOfJade::EStance::AtEase;
 
     // Soft light from all sides; the arena's single lamp leaves a model's shaded side black.
     UPROPERTY()

@@ -420,7 +420,7 @@ void ACombatArenaMode::MoveFigures()
         if (Shown)
         {
             Shown->React(Cues, Id, TargetId);
-            Shown->Fight(IsFighting(*Encounter, Id, TargetId));
+            Shown->Take(GetStance(*Encounter, Id, TargetId));
             Shown->ExpectBlow(GetComingBlow(*Encounter, Id, GetNowMs()));
         }
     };

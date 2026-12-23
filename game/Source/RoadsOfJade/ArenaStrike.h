@@ -68,15 +68,23 @@ struct FComingBlow
 // swing of a running attack. A client knows all three in advance. Unset when nothing can be foreseen.
 TOptional<FComingBlow> GetComingBlow(const FCombatEncounter& Fight, int32 PlayerId, int64 NowMs);
 
-// Whether the player and this opponent are at each other: one attacks or casts at the other, and both stand.
-bool IsFighting(const FCombatEncounter& Fight, int32 PlayerId, int32 OpponentId);
+enum class EStance : uint8
+{
+    // The player sits or is defeated: the blade goes down at once.
+    AtEase,
+    // Neither attacks the other now. The stance is held a little longer, so that a pause between two abilities does not
+    // drop the blade.
+    Pause,
+    // The player or the opponent attacks or casts at the other.
+    Fight,
+};
+EStance GetStance(const FCombatEncounter& Fight, int32 PlayerId, int32 OpponentId);
 
-// The stance between the strikes. It is held a little longer than the fight, so that a pause between two abilities does
-// not drop the blade.
+// The stance between the strikes.
 class FArenaStance
 {
 public:
-    void Advance(bool bFighting, float DeltaSeconds);
+    void Advance(EStance Wanted, float DeltaSeconds);
     float GetWeight() const { return Weight; }
     // Where in the clip: a loop of its own goes round; without one the first moment of the strikes sways a little.
     float GetTime(float LoopSeconds) const;

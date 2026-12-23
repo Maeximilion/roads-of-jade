@@ -172,7 +172,7 @@ void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>&
         Face(*PlayerRoot, *LookAt - Ground, bJump ? 0.0f : DeltaSeconds);
     }
     Strikes.Advance(StrikeTimes, ComingBlow, DeltaSeconds);
-    Stance.Advance(bInFight, DeltaSeconds);
+    Stance.Advance(WantedStance, DeltaSeconds);
     LegWeight = FMath::FInterpConstantTo(LegWeight, Speed > WalkingCmPerSecond ? 0.0f : 1.0f, DeltaSeconds, LegRate);
     if (UArenaMoves* Moves = Cast<UArenaMoves>(Player->GetAnimInstance()))
     {
