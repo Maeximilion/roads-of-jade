@@ -537,6 +537,7 @@ void ACombatArenaController::BeginPlay()
         if (Effects)
         {
             Effects->SetUp(Set);
+            AddTickPrerequisiteActor(GetWorld()->GetAuthGameMode());
         }
         if (ACombatArenaMode* Mode = Effects && Effects->ShowsDangerArea(TEXT("ErshuGlideStrike")) ? GetWorld()->GetAuthGameMode<ACombatArenaMode>() : nullptr)
         {
@@ -829,6 +830,12 @@ void ACombatArenaController::SetupInputComponent()
 
 void ACombatArenaController::PlayerTick(const float DeltaTime)
 {
+    // Before this frame's input: the figures learn of a blow first, so that its hit can wait for their blade.
+    if (const ACombatArenaMode* Arena = GetArena(); Effects && Arena && Arena->GetEncounter() && PlayerCameraManager)
+    {
+        Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
+            PlayerCameraManager->GetCameraLocation(), GroundZ);
+    }
     Super::PlayerTick(DeltaTime);
     if (ACombatArenaPawn* Body = Cast<ACombatArenaPawn>(GetPawn()))
     {
@@ -842,11 +849,6 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     {
         Portrait = Portrait ? Portrait : TObjectPtr<AArenaPortrait>(GetWorld()->SpawnActor<AArenaPortrait>());
         Portrait->Follow(*Figures->GetPlayerMesh());
-    }
-    if (const ACombatArenaMode* Arena = GetArena(); Effects && Arena && Arena->GetEncounter() && PlayerCameraManager)
-    {
-        Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,
-            PlayerCameraManager->GetCameraLocation(), GroundZ);
     }
     if (const ACombatArenaMode* Arena = GetArena(); !ReadabilityFile.IsEmpty() && Arena && Arena->GetEncounter())
     {

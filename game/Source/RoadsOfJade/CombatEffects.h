@@ -246,6 +246,7 @@ public:
     // Whether the set draws the ground area of this attack itself, so the arena's placeholder can go.
     bool ShowsDangerArea(FName Attack) const;
     bool IsRunning(ECombatCue Cue, int32 SourceId, const TOptional<FName>& Subject = {}) const;
+    int32 GetAwaited() const { return Awaited.Num(); }
 
 private:
     struct FRunning
@@ -260,6 +261,7 @@ private:
     void Start(const RoadsOfJade::FCombatCue& Cue, const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId,
         const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt, double GroundZ);
     void StopAll(ECombatCue Cue, int32 SourceId);
+    bool WaitsForBlade(const RoadsOfJade::FCombatCue& Cue) const;
     static void Stop(FRunning& Lasting);
 
     struct FGlow
@@ -278,6 +280,8 @@ private:
 
     RoadsOfJade::FCombatCueReader Cues;
     TArray<FRunning> Running;
+    // Hits the blade has not landed yet.
+    TArray<RoadsOfJade::FCombatCue> Awaited;
     // Effects of the group and others that still play, for the limits of ShowEffectLayer.
     TArray<TWeakObjectPtr<UFXSystemComponent>> Foreign;
     TMap<const FCombatEffectLayer*, int32> LastTakes;

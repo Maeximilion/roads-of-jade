@@ -44,11 +44,14 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     // The first blow of an attack comes without a warning.
     TestFalse(TEXT("The first strike is a small one"), Player.Land(Strikes, false));
     TestTrue(TEXT("It starts just before the hit"), Pose.Time > 0.4f && Pose.Time < 0.5f);
+    TestEqual(TEXT("and tells how long the blade still takes"), Player.GetBlade(Strikes).ToHit, 0.5f - Pose.Time);
+    TestTrue(TEXT("which is not long"), Player.GetToHit(Strikes) > 0.0f && Player.GetToHit(Strikes) < 0.1f);
     for (int32 Step = 0; Step < 7; ++Step)
     {
         Player.Advance(Strikes, FComingBlow{ 1.5f }, Frame);
     }
     TestEqual(TEXT("The movement almost stands still at the hit"), Pose.Time, 0.5f, 0.005f);
+    TestEqual(TEXT("The blade has landed"), Player.GetToHit(Strikes), 0.0f);
     TestEqual(TEXT("and covers the run"), Pose.Weight, 1.0f);
     for (int32 Step = 0; Step < 60; ++Step)
     {
@@ -61,6 +64,7 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Nothing before the wind-up is due"), Pose.Weight, 0.0f);
     Wait(0.2f, 0.005f);
     TestEqual(TEXT("The second strike arrives with the hit"), Pose.Time, 0.9f, 0.011f);
+    TestEqual(TEXT("Nothing waits for a foreseen one"), Player.GetToHit(Strikes), 0.0f);
     TestFalse(TEXT("The second is small too"), Player.Land(Strikes, false));
     TestEqual(TEXT("The hit changes nothing about its place"), Pose.Time, 0.9f, 0.011f);
     Wait(1.5f, 0.005f);
@@ -320,6 +324,15 @@ bool FArenaFlinchTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A light hit moves it a little"), Light > 0.2 && Light < 0.4);
     TestTrue(TEXT("A heavy one throws it back"), Highest(true) > 0.8);
     TestEqual(TEXT("After two seconds it stands again"), Flinch.GetBlow(), 0.0, 0.01);
+    Flinch.Hit(true, 0.06);
+    Flinch.Advance(0.05f);
+    TestEqual(TEXT("It waits for the blade"), Flinch.GetBlow(), 0.0, 0.01);
+    Flinch.Advance(0.02f);
+    TestTrue(TEXT("and gives way when it lands"), Flinch.GetBlow() > 0.1);
+    for (int32 Step = 0; Step < 200; ++Step)
+    {
+        Flinch.Advance(Frame);
+    }
 
     // A body on one leg: the paw stays where it is while the body gives way.
     FReferenceSkeleton Skeleton;
