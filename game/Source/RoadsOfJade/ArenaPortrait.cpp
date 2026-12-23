@@ -173,6 +173,7 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
         Parts.Add(Copy);
     }
     Retakes = UE_ARRAY_COUNT(TakeAt);
+    Body->SetComponentTickEnabled(true);
     SetActorTickEnabled(true);
 }
 
