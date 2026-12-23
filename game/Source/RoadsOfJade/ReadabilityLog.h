@@ -48,6 +48,8 @@ private:
         int64 MovedMs = -1;
         int64 LeftMs = -1;
         int64 FirstLeftMs = -1;
+        // Read at least once before the impact.
+        bool bSeen = false;
     };
     TMap<int32, FSign> Signs;
     TArray<double> Responses;
