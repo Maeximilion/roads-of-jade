@@ -1,6 +1,6 @@
 # Silkroad Online mechanics reference
 
-Status: research for the owner's decisions 12 to 22 in [content research](../content-research.md), checked on 2026-12-14. Silkroad Online (2005) is a mechanic reference only: we adopt formulas and ratios, never its names, art, text, areas or data tables (CLAUDE.md hard rule 4). Nothing here is a value for our game until a decision or a balance pass says so.
+Status: research for the owner's decisions 12 to 22 and 103 to 112 in [content research](../content-research.md), checked on 2026-12-14, the section on skills on 2026-12-23. Silkroad Online (2005) is a mechanic reference only: we adopt formulas and ratios, never its names, art, text, areas or data tables (CLAUDE.md hard rule 4). Nothing here is a value for our game until a decision or a balance pass says so.
 
 ## Sources and confidence
 
@@ -75,6 +75,22 @@ Added on 2026-12-19 for the basic attack of MMO-G03-06; read once, in OSR at its
 - **End.** An explicit cancel clears the attack; the original client sends it on a click to move. A new action queues behind the running swing, and the repetition ends when it sees that. A second start of the same running attack is refused. OSR's own server also ends it on a move, a zone change, a disconnect and the player's death.
 - **Hand-over from skills.** After a skill whose row carries the auto attack flag, the server starts the default attack by itself if the target is still alive and nothing else is queued. Sword skills are the page's example; staff, wand and harp bolts and all buffs do not hand over. Bow skills are not named.
 - **Switching it off:** no such option was found in the option lists of OSR and OSW. That does not prove that the original had none.
+
+## Skills, states and help
+
+Added on 2026-12-23 for [#189](https://github.com/Maeximilion/roads-of-jade/issues/189) and [#190](https://github.com/Maeximilion/roads-of-jade/issues/190), with OSR at commit `34e1d97`; read without the second agent of the other sections.
+
+- **Cast and reach** (OSR, CDX; C). A skill has a preparing, a casting and an action time, and the body is bound for their sum. Used out of reach, the character walks up and casts on arrival; walking alone costs nothing. One press is kept while the body is busy.
+- **Cooldown** (OSR; S). It runs from the start of the cast and never ends before the action does. Some skills of a line share one (CDX; S); which ones was not found.
+- **Areas** (OSR, CDX; C for the area around the target). The chosen target is always hit. Others are gathered around the target, around the caster, along a line or along a chain, up to a cap, and each further one takes a smaller share of the damage.
+- **Critical hits** (OSR; S). Twice the damage, for weapon damage only; spells never land one.
+- **Luck** (CDX; S). Critical hits, blocks, knockdowns and states keep an account per skill and target, so a run of failures is paid back sooner than by pure chance.
+- **States** (CDX; S). Resistance shortens the elemental ones; the others have a fixed length that shrinks against higher levels. Every blow ends a stun with a chance of one in four and always wakes a sleeper. One kind of pill answers the elemental states, another removes one of the rest at random. No pill removes stun, petrification, confusion or the lock on mana recovery.
+- **Knockdown** (CDX; S). The chance falls against higher levels. The target stays down for its recovery time plus the action of the skill.
+- **Protective walls** (OSR, CDX; C). A buff with its own health against either weapons or spells. It takes every covered blow, the breaking one included, costs mana every 5 s and ends with the same skill. Only one stands at a time. Walking is allowed, sitting and regeneration are not, and nobody is knocked down behind it.
+- **Buffs** (CDX; S). One per family: another of the family is refused, the same one starts anew. A buff ends with a weapon or armour it does not hold with.
+- **Help** (OSR; S). A friendly skill is refused on everything that is not a player, transports included, and on a player whose murder or job flag differs from the caster's.
+- **Revival** (OSR; S). Each version has a highest level of the fallen and gives back a share of the lost experience. The fallen player has 30 s to agree and stands up on the spot. No limit in fights between players was found.
 
 ## Quick slots
 
