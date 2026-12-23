@@ -505,6 +505,72 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectWaitTest, "RoadsOfJade.CombatEffects.HitWaitsForBlade", TestFlags)
+
+bool FCombatEffectWaitTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ACombatEffects* Effects = World->SpawnActor<ACombatEffects>();
+    UCombatEffectSet* Set = NewObject<UCombatEffectSet>();
+    Set->Effects.Add_GetRef(Entry(ECombatCue::Hit)).Signal.Sounds = { NewObject<USoundWave>(), NewObject<USoundWave>() };
+    Effects->SetUp(Set);
+    AActor* Body = World->SpawnActor<AActor>();
+    USceneComponent* Blade = NewObject<USceneComponent>(Body);
+    Body->SetRootComponent(Blade);
+    Blade->RegisterComponent();
+
+    TUniquePtr<FScene> Scene = MakeUnique<FScene>(RoadBandit, 0);
+    float ToHit = 0.05f;
+    Effects->SetWeapon(Scene->Player, Blade, 64.0f, {}, 0, nullptr, [&ToHit] { FBladeStrike Strike; Strike.ToHit = ToHit; return Strike; });
+    const auto Follow = [&] { Effects->Follow(Scene->Fight, Scene->Player, FEffectLevels(), nullptr, FVector::ZeroVector, -90.0); return Effects->GetAwaited(); };
+    // Two takes alternate, so the next one tells whether a hit has played since the last.
+    const auto Take = [&]
+    {
+        FCombatCue Cue;
+        Cue.Weapon = Hengdao;
+        const TArray<FCombatPart> Parts = Effects->Choose(Cue, true, FEffectLevels(), 0.0);
+        return Parts.IsEmpty() ? nullptr : Parts[0].Sound;
+    };
+    Follow();
+    const USoundBase* First = Take();
+    TestNotNull(TEXT("A hit has a sound"), First);
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    TestEqual(TEXT("A sudden hit waits"), Follow(), 1);
+    TestEqual(TEXT("as long as the blade is on its way"), Follow(), 1);
+    ToHit = 0.0f;
+    TestEqual(TEXT("The blade has landed"), Follow(), 0);
+    TestTrue(TEXT("and the hit has played, once"), Take() == First && Take() != First);
+
+    // The attack hits and in the next moment an ability, which takes the blade.
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    Follow();
+    ToHit = 0.05f;
+    Scene->Fight.StartAttack(Scene->Player, 0);
+    TestEqual(TEXT("The attack waits"), Follow(), 1);
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    TestEqual(TEXT("Only the ability waits for the new strike"), Follow(), 1);
+    ToHit = 0.0f;
+    Follow();
+
+    // Nothing waits for a blade that is there already, and nothing survives the fight.
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    Follow();
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    TestEqual(TEXT("A foreseen hit plays at once"), Follow(), 0);
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    Follow();
+    ToHit = 0.05f;
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    TestEqual(TEXT("Waiting again"), Follow(), 1);
+    TUniquePtr<FScene> Old = MoveTemp(Scene);
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    TestEqual(TEXT("Another fight forgets it"), Follow(), 0);
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectBladeTest, "RoadsOfJade.CombatEffects.Blade", TestFlags)
 
 bool FCombatEffectBladeTest::RunTest(const FString& Parameters)

@@ -109,6 +109,8 @@ public:
     // At the normal size of the figure.
     float GetBladeCm() const { return BladeCm; }
     RoadsOfJade::FBladeStrike GetBladeStrike() const { return Strikes.GetBlade(StrikeTimes); }
+    // Until the blade lands a reported blow; without a blade in the hand nothing waits.
+    float GetToHit() const { return GetBlade() ? Strikes.GetToHit(StrikeTimes) : 0.0f; }
 
 private:
     UPROPERTY()

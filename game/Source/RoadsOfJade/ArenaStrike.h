@@ -98,6 +98,8 @@ private:
 // The strike as the effects on the blade see it.
 struct FBladeStrike
 {
+    // A foreseen blade can stand this far before its hit when the server reports it: its clock counts whole milliseconds.
+    static constexpr float LandedSeconds = 0.0015f;
     // Another one for every strike while the blade cuts, None outside of that and Unknown when the strikes do not tell.
     static constexpr int32 None = -1;
     static constexpr int32 Unknown = 0;
@@ -105,6 +107,8 @@ struct FBladeStrike
     bool bBig = false;
     // Seconds of the clip; they stand almost still at the hit.
     float Time = 0.0f;
+    // Until the blade lands a blow the server has already reported; 0 once it has, and for a foreseen one.
+    float ToHit = 0.0f;
 };
 
 // Places the strikes so that the blade lands when the server reports the hit. Show only: the server never waits for it.
@@ -117,6 +121,8 @@ public:
     void Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, float DeltaSeconds);
     const FArenaStrikePose& GetPose() const { return Pose; }
     FBladeStrike GetBlade(const TArray<FArenaStrike>& Strikes) const;
+    // FBladeStrike::ToHit.
+    float GetToHit(const TArray<FArenaStrike>& Strikes) const;
 
 private:
     void Begin(int32 Strike, float Time, float InBlendSeconds);
@@ -137,7 +143,8 @@ private:
 class FArenaFlinch
 {
 public:
-    void Hit(bool bHeavy) { (bHeavy ? HeavyAge : LightAge) = 0.0; }
+    // InSeconds: when the blade lands.
+    void Hit(bool bHeavy, double InSeconds = 0.0) { (bHeavy ? HeavyIn : LightIn) = InSeconds; }
     void Advance(float DeltaSeconds);
     double GetBlow() const;
     double GetAfter() const;
@@ -146,6 +153,8 @@ private:
     static constexpr double Long = 100.0;
     double HeavyAge = Long;
     double LightAge = Long;
+    TOptional<double> HeavyIn;
+    TOptional<double> LightIn;
 };
 
 // The pose of a four-legged opponent, relative to each parent bone: at rest it breathes, a blow pushes it back while its

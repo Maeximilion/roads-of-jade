@@ -164,10 +164,18 @@ FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
     const bool bPlays = Strikes.IsValidIndex(Current);
     if (bPlays ? !HasCut(Strikes[Current]) : !Strikes.ContainsByPredicate(HasCut))
     {
-        return {};
+        FBladeStrike Untold;
+        Untold.ToHit = GetToHit(Strikes);
+        return Untold;
     }
     const bool bCuts = bPlays && Pose.Time >= Strikes[Current].SwingStart && Pose.Time < Strikes[Current].SwingEnd;
-    return { bCuts ? Number : FBladeStrike::None, bCuts && Current == Strikes.Num() - 1, Pose.Time };
+    return { bCuts ? Number : FBladeStrike::None, bCuts && Current == Strikes.Num() - 1, Pose.Time, GetToHit(Strikes) };
+}
+
+float FArenaStrikes::GetToHit(const TArray<FArenaStrike>& Strikes) const
+{
+    const float Left = Strikes.IsValidIndex(Current) && !bWaiting ? Strikes[Current].Hit - Pose.Time : 0.0f;
+    return Left > FBladeStrike::LandedSeconds ? Left : 0.0f;
 }
 
 bool FArenaStrikes::Land(const TArray<FArenaStrike>& Strikes, const bool bAbility)
@@ -244,8 +252,18 @@ void FArenaStrikes::Advance(const TArray<FArenaStrike>& Strikes, const TOptional
 
 void FArenaFlinch::Advance(const float DeltaSeconds)
 {
-    HeavyAge = FMath::Min(HeavyAge + DeltaSeconds, Long);
-    LightAge = FMath::Min(LightAge + DeltaSeconds, Long);
+    const auto Go = [DeltaSeconds](double& Age, TOptional<double>& In)
+    {
+        Age = FMath::Min(Age + DeltaSeconds, Long);
+        if (In && (*In -= DeltaSeconds) <= FBladeStrike::LandedSeconds)
+        {
+            // What is left of this frame already belongs to the blow.
+            Age = FMath::Max(0.0, -*In);
+            In.Reset();
+        }
+    };
+    Go(HeavyAge, HeavyIn);
+    Go(LightAge, LightIn);
 }
 
 double FArenaFlinch::GetBlow() const

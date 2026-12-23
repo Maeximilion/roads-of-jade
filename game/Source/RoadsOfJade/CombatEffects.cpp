@@ -298,15 +298,41 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
             Stop(Lasting);
         }
         Running.Reset();
+        Awaited.Reset();
         for (TPair<int32, FWorn>& Weapon : Weapons)
         {
             Weapon.Value.Glow = FGlow();
         }
     }
+    // The hit shows and sounds when the blade lands, not when a sudden blow is reported.
+    for (int32 Index = 0; Index < Awaited.Num();)
+    {
+        if (WaitsForBlade(Awaited[Index]))
+        {
+            ++Index;
+            continue;
+        }
+        Start(Awaited[Index], Fight, OwnId, Levels, CameraAt, GroundZ);
+        Awaited.RemoveAt(Index);
+    }
     for (const FCombatCue& Cue : New)
     {
         if (!Cue.bEnds)
         {
+            if (WaitsForBlade(Cue))
+            {
+                // This blow has taken the blade from an earlier one that still waited.
+                for (int32 Index = Awaited.Num() - 1; Index >= 0; --Index)
+                {
+                    if (Awaited[Index].SourceId == Cue.SourceId && Awaited[Index].Subject != Cue.Subject)
+                    {
+                        Start(Awaited[Index], Fight, OwnId, Levels, CameraAt, GroundZ);
+                        Awaited.RemoveAt(Index);
+                    }
+                }
+                Awaited.Add(Cue);
+                continue;
+            }
             Start(Cue, Fight, OwnId, Levels, CameraAt, GroundZ);
             continue;
         }
@@ -426,6 +452,12 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
         }
     }
     return Parts;
+}
+
+bool ACombatEffects::WaitsForBlade(const FCombatCue& Cue) const
+{
+    const FWorn* Worn = Cue.Cue == ECombatCue::Hit && !Cue.Weapon.IsNone() ? Weapons.Find(Cue.SourceId) : nullptr;
+    return Worn && Worn->Strike && Worn->Strike().ToHit > 0.0f;
 }
 
 void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels,

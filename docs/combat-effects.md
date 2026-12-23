@@ -19,8 +19,8 @@ The plugin file lists `Niagara` under `Plugins`. `-LogCmds="LogCombatEffects Ver
 | `UnleashSuccess` | `Unleashed` | At the character | A moment |
 | `UnleashAura` | From the success | At the character, moves with the player's own | To the end |
 | `UnleashEnd` | The unleashing ends, also at death | At the character | A moment |
-| `Swing` | A player's weapon hits | At the attacker | A moment, together with `Hit` |
-| `Hit` | Every hit | 1 m above the ground at the target, +X along the blow | A moment |
+| `Swing` | A player's weapon hits | At the attacker | A moment, together with `Hit` or, at a sudden blow, up to 0.06 s before it |
+| `Hit` | Every hit; one with the blade of a figure that strikes [waits for the blade](combat-arena.md#strikes-and-flinches) | 1 m above the ground at the target, +X along the blow | A moment |
 | `HeavyWindUp` | Any enemy starts a heavy attack | At the enemy, +X to its target | To the impact |
 | `DangerArea` | The same for a Unique only (decision 87) | The locked area on the ground | To the impact |
 | `HeavyImpact` | The impact, also when it hits nobody | The locked area on the ground | A moment |
@@ -85,4 +85,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
 | `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm; the strength of the trail in the time of the clip, and that a blade far away keeps its layers |
+| `HitWaitsForBlade` | A sudden hit plays when the blade has landed and only once, a foreseen one at once; an ability that takes the blade releases the hit before it; another fight forgets what waited |
 | `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |

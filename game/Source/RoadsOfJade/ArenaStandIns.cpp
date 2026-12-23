@@ -150,7 +150,8 @@ void AArenaFigures::React(const TArray<RoadsOfJade::FCombatCue>& Cues, const int
         }
         else if (Cue.Cue == ECombatCue::Hit && Cue.TargetId == OpponentId)
         {
-            Flinches.Hit(bBig && Cue.SourceId == PlayerId && !Cue.Weapon.IsNone());
+            const bool bBlade = Cue.SourceId == PlayerId && !Cue.Weapon.IsNone();
+            Flinches.Hit(bBig && bBlade, bBlade ? GetToHit() : 0.0);
         }
     }
 }

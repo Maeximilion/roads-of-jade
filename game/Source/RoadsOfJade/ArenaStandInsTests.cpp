@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Animation/AnimSequence.h"
 #include "CombatArena.h"
 #include "CombatEffects.h"
 #include "Engine/Engine.h"
@@ -142,6 +143,29 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
         Cue(ECombatCue::Swing, Cut, 1, 2), Cue(ECombatCue::Hit, Cut, 1, 2) }) < -20.0);
     TestTrue(TEXT("A spell only moves it"), Farthest({ Cue(ECombatCue::Hit, TEXT("FireBolt"), 1, 2, false) }) > -15.0);
     TestEqual(TEXT("A hit on somebody else does nothing"), Farthest({ Cue(ECombatCue::Swing, Cut, 1, 3), Cue(ECombatCue::Hit, Cut, 1, 3) }), 0.0, 0.01);
+
+    // With a clip the opponent gives way when the blade lands; a spell needs none.
+    FArenaStrike Strike;
+    Strike.Hit = 0.5f;
+    Strike.End = 0.7f;
+    StandIns->PlayerStrikes = NewObject<UAnimSequence>();
+    StandIns->Strikes = { Strike };
+    Figures->Show(*StandIns);
+    const auto Pushed = [&](const TArray<FCombatCue>& Cues, const int32 Steps)
+    {
+        Figures->React(Cues, 1, 2);
+        for (int32 Step = 0; Step < Steps; ++Step)
+        {
+            Figures->FollowOpponent(Near, FVector(0.0, 0.0, -90.0), 0.016f);
+        }
+        return Model->GetRelativeLocation().X < -0.5;
+    };
+    TestFalse(TEXT("The blade is on its way"), Pushed({ Cue(ECombatCue::Swing, Cut, 1, 2), Cue(ECombatCue::Hit, Cut, 1, 2) }, 2));
+    TestTrue(TEXT("and tells so"), Figures->GetToHit() > 0.0f);
+    TestTrue(TEXT("It lands"), Pushed({}, 3));
+    Pushed({}, 120);
+    TestTrue(TEXT("A spell hits at once"), Pushed({ Cue(ECombatCue::Hit, TEXT("FireBolt"), 1, 2, false) }, 1));
+
     Figures->FollowOpponent({}, FVector::ZeroVector, 0.016f);
     TestFalse(TEXT("A defeated opponent is gone"), Figures->GetOpponent()->IsVisible());
 
