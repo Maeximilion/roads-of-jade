@@ -174,7 +174,8 @@ FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
 
 float FArenaStrikes::GetToHit(const TArray<FArenaStrike>& Strikes) const
 {
-    return Strikes.IsValidIndex(Current) && !bWaiting ? FMath::Max(0.0f, Strikes[Current].Hit - Pose.Time) : 0.0f;
+    const float Left = Strikes.IsValidIndex(Current) && !bWaiting ? Strikes[Current].Hit - Pose.Time : 0.0f;
+    return Left > FBladeStrike::LandedSeconds ? Left : 0.0f;
 }
 
 bool FArenaStrikes::Land(const TArray<FArenaStrike>& Strikes, const bool bAbility)
@@ -254,7 +255,7 @@ void FArenaFlinch::Advance(const float DeltaSeconds)
     const auto Go = [DeltaSeconds](double& Age, TOptional<double>& In)
     {
         Age = FMath::Min(Age + DeltaSeconds, Long);
-        if (In && (*In -= DeltaSeconds) <= UE_DOUBLE_KINDA_SMALL_NUMBER)
+        if (In && (*In -= DeltaSeconds) <= FBladeStrike::LandedSeconds)
         {
             // What is left of this frame already belongs to the blow.
             Age = FMath::Max(0.0, -*In);

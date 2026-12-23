@@ -328,9 +328,15 @@ void ACombatArenaMode::PlaceFigures(const float DeltaSeconds)
     {
         // The local model is an Ershu; another family keeps the box.
         const bool bBox = OpponentFamily != Ershu;
-        Opponent->SetActorHiddenInGame(!bBox || Enemy->IsDefeated());
-        Figures->FollowOpponent(bBox || Enemy->IsDefeated() ? TOptional<FVector>() : EnemyGround, Ground, DeltaSeconds);
+        Opponent->SetActorHiddenInGame(!bBox || !StandsOpponent());
+        Figures->FollowOpponent(bBox || !StandsOpponent() ? TOptional<FVector>() : EnemyGround, Ground, DeltaSeconds);
     }
+}
+
+bool ACombatArenaMode::StandsOpponent() const
+{
+    const FCombatant* Enemy = Encounter ? Encounter->Find(OpponentId) : nullptr;
+    return Enemy && (!Enemy->IsDefeated() || (Figures && Figures->GetToHit() > 0.0f));
 }
 
 FVector ACombatArenaMode::GetCombatantLocation(const int32 Id) const
@@ -391,7 +397,6 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
 
     if (Opponent && Enemy)
     {
-        Opponent->SetActorHiddenInGame(Enemy->IsDefeated());
         Opponent->SetActorLocation(FVector(Enemy->PositionCm.X, Enemy->PositionCm.Y, -20.0));
     }
     if (DangerArea && Enemy)
@@ -408,6 +413,10 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
         }
     }
     MoveFigures();
+    if (Opponent)
+    {
+        Opponent->SetActorHiddenInGame(!StandsOpponent());
+    }
     PlaceFigures(DeltaSeconds);
     PlaceOthers(DeltaSeconds);
 }
@@ -830,7 +839,8 @@ void ACombatArenaController::SetupInputComponent()
 
 void ACombatArenaController::PlayerTick(const float DeltaTime)
 {
-    // Before this frame's input: the figures learn of a blow first, so that its hit can wait for their blade.
+    // Before this frame's input and after the game mode: the figures learn of a blow first, so that its hit can wait for
+    // their blade. What a key starts is therefore seen and heard one frame later.
     if (const ACombatArenaMode* Arena = GetArena(); Effects && Arena && Arena->GetEncounter() && PlayerCameraManager)
     {
         Effects->Follow(*Arena->GetEncounter(), Arena->GetPlayerId(), Bars.Effects, GetPawn() ? GetPawn()->GetRootComponent() : nullptr,

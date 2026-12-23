@@ -75,6 +75,20 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     }
     TestTrue(TEXT("The big one stands longer"), Pose.Time >= 1.7f && Pose.Time < 1.72f);
 
+    // The server's clock cuts the milliseconds, so a foreseen blade stands a little short when its hit is reported.
+    {
+        FArenaStrikes Short;
+        Short.Advance(Strikes, FComingBlow{ 0.017f }, 1.0f / 60.0f);
+        Short.Land(Strikes, false);
+        FArenaFlinch Foe;
+        Foe.Hit(false, Short.GetToHit(Strikes));
+        Short.Advance(Strikes, {}, 1.0f / 60.0f);
+        Foe.Advance(1.0f / 60.0f);
+        TestEqual(TEXT("A foreseen hit waits for nothing"), Short.GetToHit(Strikes), 0.0f);
+        Foe.Advance(0.01f);
+        TestTrue(TEXT("nor does the flinch"), Foe.GetBlow() > 0.05);
+    }
+
     // The target leaves during the wind-up of the first strike, which comes next.
     Wait(1.4f, 0.3f);
     TestTrue(TEXT("Winds up"), Pose.Time > 0.1f && Pose.Time < 0.5f);
@@ -147,6 +161,8 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     const TSet<int32> Second = Play(0.6f, {}, 1.5f, 1.8f, true);
     TestTrue(TEXT("Another one for the next"), Second.Num() == 1 && First.Intersect(Second).IsEmpty());
     Cutter.Land(Cutting, false);
+    TestTrue(TEXT("A strike with a window tells its time to the hit too"), Cutter.GetToHit(Cutting) > 0.0f
+        && Cutter.GetBlade(Cutting).ToHit == Cutter.GetToHit(Cutting));
     Cutter.Advance(Cutting, {}, Frame);
     TestEqual(TEXT("A strike without a window of its own is unknown"), Cutter.GetBlade(Cutting).Number, FBladeStrike::Unknown);
 

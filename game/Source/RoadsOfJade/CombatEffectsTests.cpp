@@ -542,6 +542,17 @@ bool FCombatEffectWaitTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The blade has landed"), Follow(), 0);
     TestTrue(TEXT("and the hit has played, once"), Take() == First && Take() != First);
 
+    // The attack hits and in the next moment an ability, which takes the blade.
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    Follow();
+    ToHit = 0.05f;
+    Scene->Fight.StartAttack(Scene->Player, 0);
+    TestEqual(TEXT("The attack waits"), Follow(), 1);
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    TestEqual(TEXT("Only the ability waits for the new strike"), Follow(), 1);
+    ToHit = 0.0f;
+    Follow();
+
     // Nothing waits for a blade that is there already, and nothing survives the fight.
     Scene = MakeUnique<FScene>(RoadBandit, 0);
     Follow();

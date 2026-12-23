@@ -110,6 +110,8 @@ private:
     void StartFight(int32 Orbs);
     void SpawnOpponent();
     void PlaceFigures(float DeltaSeconds);
+    // A killed opponent stands until the blade that killed it has landed.
+    bool StandsOpponent() const;
     void PlaceOthers(float DeltaSeconds);
     // Blows and flinches of the figures from the server's events.
     void MoveFigures();

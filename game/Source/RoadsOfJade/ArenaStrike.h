@@ -98,6 +98,8 @@ private:
 // The strike as the effects on the blade see it.
 struct FBladeStrike
 {
+    // A foreseen blade can stand this far before its hit when the server reports it: its clock counts whole milliseconds.
+    static constexpr float LandedSeconds = 0.0015f;
     // Another one for every strike while the blade cuts, None outside of that and Unknown when the strikes do not tell.
     static constexpr int32 None = -1;
     static constexpr int32 Unknown = 0;

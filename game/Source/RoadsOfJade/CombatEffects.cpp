@@ -321,6 +321,15 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
         {
             if (WaitsForBlade(Cue))
             {
+                // This blow has taken the blade from an earlier one that still waited.
+                for (int32 Index = Awaited.Num() - 1; Index >= 0; --Index)
+                {
+                    if (Awaited[Index].SourceId == Cue.SourceId && Awaited[Index].Subject != Cue.Subject)
+                    {
+                        Start(Awaited[Index], Fight, OwnId, Levels, CameraAt, GroundZ);
+                        Awaited.RemoveAt(Index);
+                    }
+                }
                 Awaited.Add(Cue);
                 continue;
             }
