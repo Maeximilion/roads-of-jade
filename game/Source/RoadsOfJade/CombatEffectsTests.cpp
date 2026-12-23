@@ -398,6 +398,92 @@ bool FCombatEffectLastingTest::RunTest(const FString& Parameters)
     World->DestroyWorld(false);
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectWeaponTest, "RoadsOfJade.CombatEffects.WeaponGlow", TestFlags)
+
+bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    const FName Fire(TEXT("Fire"));
+    const FName Plus7(TEXT("Plus7"));
+    ACombatEffects* Effects = World->SpawnActor<ACombatEffects>();
+    UCombatEffectSet* Set = NewObject<UCombatEffectSet>();
+    // Fire only has a version for the unleashed blade, so whether it runs tells which version is asked for.
+    Set->Effects = { Entry(ECombatCue::WeaponGlow, Fire, NAME_None, true), Entry(ECombatCue::WeaponGlow, Plus7) };
+    Set->Effects.Last().Signal.Sounds = { LoadObject<USoundWave>(nullptr, TEXT("/Engine/EngineSounds/WhiteNoise.WhiteNoise")) };
+    Effects->SetUp(Set);
+    AActor* Figure = World->SpawnActor<AActor>();
+    USceneComponent* Body = NewObject<USceneComponent>(Figure);
+    Figure->SetRootComponent(Body);
+    Body->RegisterComponent();
+    USceneComponent* Blade = NewObject<USceneComponent>(Figure);
+    Blade->SetupAttachment(Body);
+    Blade->RegisterComponent();
+
+    FEffectLevels Levels;
+    TUniquePtr<FScene> Scene = MakeUnique<FScene>(RoadBandit, 0);
+    const auto Glows = [&]
+    {
+        Effects->Follow(Scene->Fight, Scene->Player, Levels, Body, FVector::ZeroVector, -90.0);
+        const auto Runs = [&](const FName Reason) { return Effects->IsRunning(ECombatCue::WeaponGlow, Scene->Player, Reason); };
+        return FString(Runs(Fire) ? TEXT("Fire ") : TEXT("")) + (Runs(Plus7) ? TEXT("Plus7 ") : TEXT("")) + (Runs(NAME_None) ? TEXT("Bare") : TEXT(""));
+    };
+    TestEqual(TEXT("No weapon in the hand"), Glows(), TEXT(""));
+    Effects->SetWeapon(Blade, 64.0f, { Fire, Plus7 });
+    TestEqual(TEXT("Worn"), Glows(), TEXT("Plus7 "));
+    TInlineComponentArray<UAudioComponent*> Sounds(Effects);
+    // Only with an audio device, as in the test above.
+    TestTrue(TEXT("It hangs on the blade, not on the figure"), Sounds.IsEmpty() || Sounds[0]->GetAttachParent() == Blade);
+    AddInfo(Sounds.IsEmpty() ? TEXT("No audio device: the place was not checked") : TEXT("Checked with sound"));
+    Scene->Fight.SetOrbs(Scene->Player, 5);
+    Scene->Fight.Unleash(Scene->Player, 0);
+    TestEqual(TEXT("The channel changes nothing"), Glows(), TEXT("Plus7 "));
+    Scene->Fight.AdvanceTo(1500);
+    TestEqual(TEXT("Unleashed: both reasons at once"), Glows(), TEXT("Fire Plus7 "));
+    Effects->SetWeapon(nullptr, 0.0f, {});
+    TestEqual(TEXT("Put away"), Glows(), TEXT(""));
+    // Without an element or an upgrade only the unleashing makes the blade glow.
+    Set->Effects.Add(Entry(ECombatCue::WeaponGlow, NAME_None, NAME_None, true));
+    Effects->SetWeapon(Blade, 64.0f, {});
+    TestEqual(TEXT("A plain unleashed blade"), Glows(), TEXT("Bare"));
+    Scene->Fight.AdvanceTo(61500);
+    TestEqual(TEXT("and after the end"), Glows(), TEXT(""));
+
+    Effects->SetWeapon(Blade, 64.0f, { Plus7 });
+    TestEqual(TEXT("Worn again"), Glows(), TEXT("Plus7 "));
+    TUniquePtr<FScene> First = MoveTemp(Scene);
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    TestEqual(TEXT("It glows on in the next fight"), Glows(), TEXT("Plus7 "));
+    const int32 Brute = Scene->Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 100 }, 1000, 100000, 250, 1000 });
+    Scene->Fight.SelectTarget(Scene->Player, Brute, 0);
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    Scene->Fight.AdvanceTo(1000);
+    TestTrue(TEXT("The player is defeated"), Scene->Fight.Find(Scene->Player)->IsDefeated());
+    TestEqual(TEXT("Death ends it"), Glows(), TEXT(""));
+
+    First = MoveTemp(Scene);
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    Scene->Fight.SetOrbs(Scene->Player, 5);
+    Scene->Fight.Unleash(Scene->Player, 0);
+    Scene->Fight.AdvanceTo(1500);
+    TestEqual(TEXT("Unleashed once more"), Glows(), TEXT("Plus7 "));
+    Scene->Fight.RemoveFromZone(Scene->Player, 2000);
+    TestEqual(TEXT("Leaving ends it"), Glows(), TEXT(""));
+    Scene->Fight.AdvanceTo(61500);
+    TestEqual(TEXT("The end of the unleashing brings nothing back"), Glows(), TEXT(""));
+
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    TestEqual(TEXT("Another fight"), Glows(), TEXT("Plus7 "));
+    // Whether it starts anew shows in what the set holds by then.
+    Set->Effects.Reset();
+    TestEqual(TEXT("The same level lets it run"), Glows(), TEXT("Plus7 "));
+    Levels[EEffectSource::Own] = EEffectLevel::Reduced;
+    TestEqual(TEXT("Another level starts it anew"), Glows(), TEXT(""));
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
 }
 
 #endif

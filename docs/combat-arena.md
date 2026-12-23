@@ -24,6 +24,8 @@ The arena can show models of your own computer instead of the cylinder and the b
 | `PlayerMesh` | A skeletal mesh |
 | `PlayerMoves` | A blend space over the ground speed in cm/s: standing, walking, running. The arena walks at 500 and doubles that while unleashed. The feet stay on the ground when each clip runs at the pace of its speed; the arena already allows for the larger unleashed figure. |
 | `OpponentMesh` | A static mesh |
+| `WeaponMesh` | A static mesh in the player's hand, optional. Origin in the middle of the grip, blade along +Z, edge to +X. The sockets `BladeBase` and `BladeTip` name the blade's ends; without them it runs from the origin to the top |
+| `WeaponBone`, `WeaponPlacement` | The bone or socket that holds it, `hand_r` unless changed, and offset, turn and scale there |
 | `PlayerPlacement`, `OpponentPlacement` | Offset, turn and scale that put the model on the ground at the origin, facing +X |
 
 3. Add both switches to the start command above:
@@ -79,7 +81,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
 | `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, and that its lane lies where the server hits |
 | `RoadsOfJade.Readability` | 1 | Which heavy attacks count as walked out of or as a hit, in several fights and beside another player, and the median and 95% of the response times |
-| `RoadsOfJade.CombatArena` | 5 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight, shown with engine meshes, so the test needs no local model |
+| `RoadsOfJade.CombatArena` | 5 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight and a weapon hangs in the hand with the ends and direction of its blade, shown with engine meshes, so the test needs no local model |
 
 ## What differs from the template
 
@@ -97,5 +99,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 - Network wiring: replicating the encounter state to a remote client, so the HUD runs on a client that is not the authority.
 - Where bars and options are stored per character (G04), more than one own bar, rebinding, the focus rules for chat and menus, controller support.
 - German and Polish texts: the HUD texts are localizable (`RoadsOfJadeHud` namespace) but not gathered or translated yet.
-- Not yet built: Space to jump, Ctrl to crouch, the return scroll in the ability window, the shockwave and the rest of the transformation (aura, posture, glowing weapon).
+- Not yet built: Space to jump, Ctrl to crouch, the return scroll in the ability window, the shockwave and the stronger posture of the transformation. Its aura and glowing weapon appear only with local [effects](combat-effects.md) and a local weapon.
 - The focus bar adds the server's regeneration rule between two commands, as the next command would; it shows no value the rules do not give.

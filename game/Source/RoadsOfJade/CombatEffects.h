@@ -35,6 +35,9 @@ enum class ECombatCue : uint8
     // Its area on the ground, for Uniques only. Lasts to the impact.
     DangerArea,
     HeavyImpact,
+    // The blade of a weapon with an element or an upgrade, or of an unleashed player. Lasts as long as it is worn, and
+    // starts anew when the unleashing begins or ends.
+    WeaponGlow,
 };
 
 // What one layer class of an effect plays; both parts are optional.
@@ -60,7 +63,8 @@ struct FCombatEffect
     UPROPERTY(EditAnywhere, Category = "Effect")
     ECombatCue Cue = ECombatCue::Hit;
 
-    // The attack, ability or weapon, for example RoadBanditCleave or Hengdao; none for all.
+    // The attack, ability or weapon, for example RoadBanditCleave or Hengdao; for WeaponGlow its reason, for example Fire
+    // or Plus7. None for all.
     UPROPERTY(EditAnywhere, Category = "Effect")
     FName Subject;
 
@@ -213,25 +217,41 @@ public:
     void Follow(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure,
         FVector CameraAt, double GroundZ);
 
+    // The blade of the player's own weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away.
+    void SetWeapon(USceneComponent* InBlade, float InBladeCm, const TArray<FName>& Reasons);
+
     // What the set and the effect levels give for a cue; draws the takes.
     TArray<RoadsOfJade::FCombatPart> Choose(const RoadsOfJade::FCombatCue& Cue, bool bOwn, const RoadsOfJade::FEffectLevels& Levels, double DistanceCm);
 
     // Whether the set draws the ground area of this attack itself, so the arena's placeholder can go.
     bool ShowsDangerArea(FName Attack) const;
-    bool IsRunning(ECombatCue Cue, int32 SourceId) const;
+    bool IsRunning(ECombatCue Cue, int32 SourceId, const TOptional<FName>& Subject = {}) const;
 
 private:
     struct FRunning
     {
         ECombatCue Cue;
         int32 SourceId;
+        FName Subject;
         TArray<TWeakObjectPtr<UFXSystemComponent>> Effects;
         TArray<TWeakObjectPtr<UAudioComponent>> Sounds;
     };
 
     void Start(const RoadsOfJade::FCombatCue& Cue, const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId,
         const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt, double GroundZ);
+    void StopAll(ECombatCue Cue, int32 SourceId);
     static void Stop(FRunning& Lasting);
+
+    struct FGlow
+    {
+        TArray<FName> Reasons;
+        bool bUnleashed = false;
+        RoadsOfJade::EEffectLevel Level = RoadsOfJade::EEffectLevel::Standard;
+
+        bool operator==(const FGlow&) const = default;
+    };
+    // The glow is a state of the player, not an event of the fight.
+    void FollowWeapon(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt, double GroundZ);
 
     UPROPERTY()
     TObjectPtr<UCombatEffectSet> Set;
@@ -242,4 +262,10 @@ private:
     TArray<TWeakObjectPtr<UFXSystemComponent>> Foreign;
     TMap<const FCombatEffectLayer*, int32> LastTakes;
     FRandomStream Random{ 1 };
+
+    TWeakObjectPtr<USceneComponent> Blade;
+    float BladeCm = 0.0f;
+    TArray<FName> GlowReasons;
+    // What glows now.
+    FGlow Glow;
 };

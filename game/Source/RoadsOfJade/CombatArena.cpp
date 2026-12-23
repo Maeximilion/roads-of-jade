@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "Algo/Transform.h"
 #include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
 #include "CombatEffects.h"
@@ -488,6 +489,21 @@ void ACombatArenaController::BeginPlay()
         if (ACombatArenaMode* Mode = Effects && Effects->ShowsDangerArea(TEXT("ErshuGlideStrike")) ? GetWorld()->GetAuthGameMode<ACombatArenaMode>() : nullptr)
         {
             Mode->HideDangerPlaceholder();
+        }
+        // -RojArenaWeapon=Fire+Plus7: why the blade glows. The server knows neither elements nor upgrades of a weapon yet.
+        FString Reasons;
+        FParse::Value(FCommandLine::Get(), TEXT("RojArenaWeapon="), Reasons);
+        const ACombatArenaMode* Place = GetArena();
+        const AArenaFigures* Figures = Place ? Place->GetFigures() : nullptr;
+        USceneComponent* Blade = Figures ? Figures->GetBlade() : nullptr;
+        UE_CLOG(!Blade && !Reasons.IsEmpty(), LogCombatArena, Warning, TEXT("No blade can glow: the stand-ins hold no weapon"));
+        if (Effects && Blade)
+        {
+            TArray<FString> Parts;
+            Reasons.ParseIntoArray(Parts, TEXT("+"));
+            TArray<FName> Names;
+            Algo::Transform(Parts, Names, [](const FString& Part) { return FName(*Part); });
+            Effects->SetWeapon(Blade, Figures->GetBladeCm(), Names);
         }
     }
     if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder))

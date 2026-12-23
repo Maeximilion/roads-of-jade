@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/TextureCube.h"
 
 namespace
@@ -37,6 +38,13 @@ AArenaFigures::AArenaFigures()
     Player = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Player"));
     Player->SetupAttachment(PlayerRoot);
     Player->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Weapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Weapon"));
+    Weapon->SetupAttachment(Player);
+    Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Blade = CreateDefaultSubobject<USceneComponent>(TEXT("Blade"));
+    Blade->SetupAttachment(Weapon);
+    // Effects take the size of the figure, not the scale that fits the model into its hand.
+    Blade->SetUsingAbsoluteScale(true);
     OpponentRoot = CreateDefaultSubobject<USceneComponent>(TEXT("OpponentRoot"));
     OpponentRoot->SetupAttachment(RootComponent);
     OpponentRoot->SetVisibility(false);
@@ -69,6 +77,22 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns)
 #endif
         Player->PlayAnimation(StandIns.PlayerMoves, true);
     }
+    const bool bHand = StandIns.PlayerMesh && Player->DoesSocketExist(StandIns.WeaponBone);
+    UE_CLOG(StandIns.WeaponMesh && !bHand, LogTemp, Warning, TEXT("No weapon in the arena: the player's model has no bone %s"), *StandIns.WeaponBone.ToString());
+    UStaticMesh* Sword = bHand ? StandIns.WeaponMesh.Get() : nullptr;
+    Weapon->SetStaticMesh(Sword);
+    BladeCm = 0.0f;
+    if (Sword)
+    {
+        Weapon->AttachToComponent(Player, FAttachmentTransformRules::KeepRelativeTransform, StandIns.WeaponBone);
+        Weapon->SetRelativeTransform(StandIns.WeaponPlacement);
+        const UStaticMeshSocket* Base = Sword->FindSocket(TEXT("BladeBase"));
+        const UStaticMeshSocket* Tip = Sword->FindSocket(TEXT("BladeTip"));
+        const FVector From = Base ? Base->RelativeLocation : FVector::ZeroVector;
+        const FVector Along = (Tip ? Tip->RelativeLocation : FVector(0.0, 0.0, Sword->GetBoundingBox().Max.Z)) - From;
+        Blade->SetRelativeLocationAndRotation(From, FRotationMatrix::MakeFromXZ(Along, FVector::ForwardVector).ToQuat());
+        BladeCm = static_cast<float>((Along * Weapon->GetComponentScale() / PlayerRoot->GetComponentScale()).Size());
+    }
     Opponent->SetStaticMesh(StandIns.OpponentMesh);
     Opponent->SetRelativeTransform(StandIns.OpponentPlacement);
 }
@@ -90,6 +114,7 @@ void AArenaFigures::FollowPlayer(const FVector Ground, const TOptional<FVector>&
     const float Speed = bJump || DeltaSeconds <= 0.0f ? 0.0f : static_cast<float>(Step.Size2D() / DeltaSeconds);
     PlayerRoot->SetWorldLocation(Ground);
     PlayerRoot->SetWorldScale3D(FVector(Scale));
+    Blade->SetWorldScale3D(FVector(Scale));
     if (Speed > WalkingCmPerSecond)
     {
         Face(*PlayerRoot, Step, DeltaSeconds);
