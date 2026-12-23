@@ -1,14 +1,14 @@
 # Combat states
 
-Status: design for [#190](https://github.com/Maeximilion/roads-of-jade/issues/190), 2026-12-23. The owner decided on 2026-12-22 and 2026-12-23 how states work on pack animals, that hits can break a stun, and that chances are evened out against bad luck (decisions 108 and 109 in [content research](../content-research.md)). Everything else is a proposal, and every number a starting value for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55). **Nothing here is built:** the game has no states yet. The abilities that cause them are in the [China skill catalogue](china-skill-catalogue.md).
+Status: design for [#190](https://github.com/Maeximilion/roads-of-jade/issues/190), 2026-12-23. The owner decided on 2026-12-22 and 2026-12-23 how states work on pack animals, that hits can break a stun, and that chances are evened out against bad luck (decisions 108, 109 and 126 in [content research](../content-research.md)). Everything else is a proposal, and every number a starting value for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55). **Nothing here is built:** the game has no states yet. The abilities that cause them are in the [China skill catalogue](china-skill-catalogue.md).
 
 ## Common rules
 
-- **Hard control** lasts at most 3 s against players and pack animals. Then 12 s of protection from every hard state follow, and 5 s from being rooted. Nobody is helpless for more than 12 of 60 seconds, however many attack. Giants and all party enemies: half the duration and 10 s of protection.
+- **Hard control** lasts at most 3 s against players. Then 12 s of protection from every hard state follow, and 5 s from being rooted. No player is helpless for more than 12 of 60 seconds, however many attack. Pack animals get the same protection; freezing has its own duration on them. Giants and all party enemies: half the duration and 10 s of protection.
 - **Damage over time** of the same kind is refreshed and never adds up.
 - **State level** is the rank of the last raise of the ability that caused the state, for enemies their level. A cleanse is certain up to the level named in its step; above it the chance is 100% divided by the difference.
 - **Remedies** are consumables. The elemental remedy (20 s lock) ends all of these at once: frozen, chilled, burning, poisoned, electrified, potions inverted. The clearing remedy (30 s lock) ends one of the states that name it as their cure, at random.
-- **Pack animals** count with their own animal level. NPC hunters count as players, NPC thieves as enemies. The owner's remedies also work on the owner's animal, with the same lock.
+- **Pack animals** count with their own animal level. On them the elemental states last as in the reference (decision 126): the duration grows with the rank of the ability's last raise, and the animal's resistance shortens it by 40% at animal level 20, 60% at 30, 80% at 45, 84% at 60 and 87% at 75. Freezing then holds 2 to 4.5 s when attacker and animal have the same level. NPC hunters count as players, NPC thieves as enemies. The owner's remedies also work on the owner's animal, with the same lock.
 - **Interrupting an enemy's attack** (owner, 2026-12-22, [#213](https://github.com/Maeximilion/roads-of-jade/issues/213)). Rising Slash and Pinning Arrow stop an attack when they hit within its interruptible time: the attack is lost and the enemy staggers for 0.65 s. That is certain, needs no roll and brings no protection. Whether the enemy is also knocked down or rooted is rolled separately with the chance of the step, and only the state brings protection. Every hard state ends an attack or a charge at any moment, because the target can no longer act; a root alone does not. Uniques are immune to both, as in the reference. Proposal for [#55](https://github.com/Maeximilion/roads-of-jade/issues/55): Giants and all party enemies cannot be interrupted again for 10 s, so that a group cannot hold them forever.
 - **Blocking** is not possible during hard control.
 - Every state is readable by the shape of its symbol, without colour, without sound and at the lowest graphics level.
@@ -64,7 +64,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), also usable while frozen. The support line's cleanse
 - **Sources:** Ice: Frost Circle from rank 54; Ice: Ice Grip from rank 20; Proposed enemy: frost spider from level 50, heavy spray attack
 - **Symbol:** Hexagon with a closed rim
-- **Pack animals:** Works as on players, with the same duration and 12 s of protection afterwards. The animal stands still; the cargo stays loaded. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** A duration of its own by the rank of the last raise: 1.9 s plus 0.195 s per rank, shortened by the animal's resistance (40% from animal level 20, 60% from 30, 80% from 45, 84% from 60 and 87% from 75). The maximum for players does not apply. At equal level that is 2 to 4.5 s. Then 12 s of protection. The animal stands still; the cargo stays loaded. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Stunned (`Stunned`)
 
@@ -113,7 +113,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), the support line's cleanse
 - **Sources:** Ice: Frost Needle from rank 1; Ice: Rimebound Weapon from rank 7; Ice: Frost Circle from rank 11; Ice: Icefall from rank 29; Ice: Winter Skin from rank 33; Proposed enemy: frost spider from level 50, light bite
 - **Symbol:** Open six-armed flake
-- **Pack animals:** Works as on players, including on the animal's speed, and with the same protection. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** A duration of its own by the rank of the last raise: 5 s plus 0.5 s per rank, shortened by the animal's resistance (40% from animal level 20, 60% from 30, 80% from 45, 84% from 60 and 87% from 75). The maximum for players does not apply. Works on the animal's speed too, then the same protection as on players. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Rooted (`Rooted`)
 
@@ -144,7 +144,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), the support line's cleanse
 - **Sources:** Fire: Ember Shot from rank 22; Fire: Emberbound Weapon from rank 6; Fire: Ground Blaze from rank 33; Proposed enemy: fire spirit from level 27
 - **Symbol:** Flame with three tongues
-- **Pack animals:** Works fully and lasts as long as against players; the damage counts for the attacker. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** A duration of its own by the rank of the last raise: 15 s plus 1.5 s per rank, shortened by the animal's resistance (40% from animal level 20, 60% from 30, 80% from 45, 84% from 60 and 87% from 75). The maximum for players does not apply. The damage per tick is as against players and counts for the attacker. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Poisoned (`Poisoned`)
 
@@ -153,7 +153,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), the support line's cleanse
 - **Sources:** Proposed enemy: scorpion from level 21 and poison blossom from level 34
 - **Symbol:** Drop with a dot in its centre
-- **Pack animals:** Works fully and lasts as long as against players; the damage counts for the attacker. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** A duration of its own by the rank of the last raise: 20 s plus 2 s per rank, shortened by the animal's resistance (40% from animal level 20, 60% from 30, 80% from 45, 84% from 60 and 87% from 75). The maximum for players does not apply. For enemies their level counts. The damage per tick is as against players and counts for the attacker. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Bleeding (`Bleeding`)
 
@@ -175,7 +175,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), the support line's cleanse
 - **Sources:** Lightning: Spark Snap from rank 52; Lightning: Stormbound Weapon from rank 9; Lightning: Arc Chain from rank 37; Proposed enemy: storm eagle from level 60
 - **Symbol:** Zigzag in a circle
-- **Pack animals:** Works and lasts as long as against players. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** A duration of its own by the rank of the last raise: 10 s plus 1 s per rank, shortened by the animal's resistance (40% from animal level 20, 60% from 30, 80% from 45, 84% from 60 and 87% from 75). The maximum for players does not apply. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Feared (`Feared`)
 
@@ -275,7 +275,7 @@ The same for every state:
 - **Cure:** Elemental remedy (20 s lock), the support line's cleanse
 - **Sources:** Proposed enemy: undead warrior from level 60
 - **Symbol:** Bottle upside down
-- **Pack animals:** Works as on players, here on healing items for the animal. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
+- **Pack animals:** Works as on players, also on healing items for the animal. The animal's resistance shortens the duration by 40% from animal level 20, 60% from 30, 80% from 45, 84% from 60 and 87% from 75. The owner's remedies help, with the same lock as on the owner; the support line's cleanse does not work on animals.
 
 ### Confused (`Confused`)
 
