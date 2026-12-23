@@ -623,6 +623,14 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("There is no stage above 4"), Stage(ECombatCue::Hit, Other, true), 4.0f);
     Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
     TestEqual(TEXT("Unknown stays 0"), Stage(ECombatCue::Hit, Own, true), 0.0f);
+    // Its reasons choose the entry: only a burning weapon finds this one.
+    Set->Effects[1].Reason = TEXT("Fire");
+    Effects->SetWeapon(Own, Blade, 60.0f, { TEXT("Fire") }, 3, Figure);
+    TestEqual(TEXT("A hit with fire"), Stage(ECombatCue::Hit, Own, true), 3.0f);
+    TestEqual(TEXT("A plain weapon strikes none"), Stage(ECombatCue::Hit, Other, true), -1.0f);
+    TestEqual(TEXT("nor does a spell of who wears it"), Stage(ECombatCue::Hit, Own, false), -1.0f);
+    Set->Effects[1].Reason = NAME_None;
+    Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
 
     // How it moves, at 60 pictures a second.
     constexpr float Frame = 1.0f / 60.0f;
