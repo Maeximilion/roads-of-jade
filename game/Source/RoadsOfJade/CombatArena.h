@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "ReadabilityLog.h"
 #include "Scalability.h"
+#include "ShownName.h"
 #include "CombatArena.generated.h"
 
 class AArenaFigures;
@@ -94,6 +95,8 @@ public:
     int32 GetPlayerId() const { return PlayerId; }
     int64 GetNowMs() const;
     const AActor* GetDangerArea() const { return DangerArea; }
+    // Unset without -RojArenaJob; characters have no names in the arena yet.
+    TOptional<RoadsOfJade::FShownName> GetShownName(int32 Id, int32 ViewerId) const;
     // Everything the ability window offers: the character's abilities, its potions, attacking and sitting.
     TArray<FName> GetWindowContent() const;
     FVector GetCombatantLocation(int32 Id) const;
@@ -124,6 +127,8 @@ private:
     bool bDangerPlaceholder = true;
     // -RojArenaOpponent=<family>, for example RoadBandit.
     FName OpponentFamily = TEXT("Ershu");
+    // -RojArenaJob=<Trader, Hunter or Thief>: everybody wears a job suit, the player this one.
+    TMap<int32, RoadsOfJade::FCharacterIdentity> Identities;
     // -RojArenaOthers=<1 to 9>: stand-in players who fight and unleash beside the player.
     int32 OtherCount = 0;
     RoadsOfJade::FArenaOthers Others;

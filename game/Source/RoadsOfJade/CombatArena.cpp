@@ -293,6 +293,19 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
     }
     SpawnOpponent();
     Others.Join(*Encounter, ArenaCharacter(), OtherCount, GetNowMs());
+    // The arena has no jobs: the switch only shows how a disguise looks. The real data comes with the job packages.
+    Identities.Reset();
+    if (FString Job; FParse::Value(FCommandLine::Get(), TEXT("RojArenaJob="), Job))
+    {
+        const ECharacterJob Own = Job == TEXT("Trader") ? ECharacterJob::Trader : Job == TEXT("Hunter") ? ECharacterJob::Hunter : ECharacterJob::Thief;
+        Identities.Add(PlayerId, { TEXT("Fixture"), TEXT("Fixture guild"), Own, TEXT("Grey Heron"), 3 });
+        const TCHAR* Aliases[] = { TEXT("Ash Fox"), TEXT("Quiet Bell"), TEXT("Ninth Reed") };
+        for (int32 Index = 0; Index < Others.Get().Num(); ++Index)
+        {
+            Identities.Add(Others.Get()[Index].PlayerId, { TEXT("Fixture"), TEXT("Fixture guild"),
+                static_cast<ECharacterJob>(1 + Index % 3), Aliases[Index % 3], 1 });
+        }
+    }
 }
 
 void ACombatArenaMode::SpawnOpponent()
@@ -337,6 +350,12 @@ bool ACombatArenaMode::StandsOpponent() const
 {
     const FCombatant* Enemy = Encounter ? Encounter->Find(OpponentId) : nullptr;
     return Enemy && (!Enemy->IsDefeated() || (Figures && Figures->GetToHit() > 0.0f));
+}
+
+TOptional<FShownName> ACombatArenaMode::GetShownName(const int32 Id, const int32 ViewerId) const
+{
+    const FCharacterIdentity* Who = Identities.Find(Id);
+    return Who ? RoadsOfJade::GetShownName(*Who, Id == ViewerId) : TOptional<FShownName>();
 }
 
 FVector ACombatArenaMode::GetCombatantLocation(const int32 Id) const
