@@ -70,11 +70,8 @@ bool FRegionRoadSpeedTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Road time 10000 / 550 cm per second"), Road.TravelMs, int64{18182});
     TestEqual(TEXT("Off-road time 10000 / 500 cm per second"), Detour.TravelMs, int64{20000});
     // Pack animal speed in percent of a running character.
-    TestEqual(TEXT("Fast build"), GetCaravanSpeedPercent(ECaravanBuild::Fast, 1), 96);
-    TestEqual(TEXT("Heavy build"), GetCaravanSpeedPercent(ECaravanBuild::Heavy, 1), 72);
-    TestEqual(TEXT("Heavy, tier 3: 4% per tier"), GetCaravanSpeedPercent(ECaravanBuild::Heavy, 3), 77);
-    TestEqual(TEXT("Never faster than running"), GetCaravanSpeedPercent(ECaravanBuild::Fast, 5), 100);
-    TestEqual(TEXT("A tier below 1 counts as 1"), GetCaravanSpeedPercent(ECaravanBuild::Heavy, 0), 72);
+    TestEqual(TEXT("Fast build"), GetCaravanSpeedPercent(ECaravanBuild::Fast), 96);
+    TestEqual(TEXT("Heavy build"), GetCaravanSpeedPercent(ECaravanBuild::Heavy), 72);
     const FRouteMeasure OntoRoad = MeasureRoute(Map, Huayin, { { 0, 0, 100 }, { 0, 500, 100 } }, 500);
     TestEqual(TEXT("A segment leaving the road gets the bonus, as a move does"), OntoRoad.TravelMs, int64{909});
     return true;
