@@ -209,17 +209,18 @@ void ACombatEffects::Tick(const float DeltaSeconds)
         const FTransform& Blade = Worn.Blade->GetComponentTransform();
         const FVector Base = Blade.GetLocation();
         const FVector Middle = Blade.TransformPosition(FVector(BladeMiddle * Worn.BladeCm, 0.0, 0.0));
-        if (Worn.Last && FVector::Dist(Base, Worn.Last->Value) > JumpCm)
+        const FVector Figure = Worn.Figure.IsValid() ? Worn.Figure->GetComponentLocation() : FVector::ZeroVector;
+        if (!Worn.Last || FVector::Dist(Base, Worn.Last->Base) > JumpCm)
         {
-            Worn.Last.Reset();
+            Worn.Last = { Middle, Base, Figure };
             Worn.Speed = Worn.Tempo = FVector::ZeroVector;
         }
-        const FVector MiddleSpeed = Worn.Last ? (Middle - Worn.Last->Key) / DeltaSeconds : FVector::ZeroVector;
-        const FVector BaseSpeed = Worn.Last ? (Base - Worn.Last->Value) / DeltaSeconds : FVector::ZeroVector;
-        Worn.Last = TPair<FVector, FVector>(Middle, Base);
-        Worn.Speed = FMath::VInterpTo(Worn.Speed, MiddleSpeed, DeltaSeconds, SpeedRate);
-        Worn.Tempo = FMath::VInterpTo(Worn.Tempo, MiddleSpeed - BaseSpeed, DeltaSeconds, SpeedRate);
+        const FVector Moved = Middle - Worn.Last->Middle;
+        Worn.Speed = FMath::VInterpTo(Worn.Speed, (Moved - (Figure - Worn.Last->Figure)) / DeltaSeconds, DeltaSeconds, SpeedRate);
+        Worn.Tempo = FMath::VInterpTo(Worn.Tempo, (Moved - (Base - Worn.Last->Base)) / DeltaSeconds, DeltaSeconds, SpeedRate);
+        Worn.Last = { Middle, Base, Figure };
 #if !UE_SERVER
+        const FBladeMotion Motion = GetBladeMotion(Weapon.Key);
         for (const FRunning& Glow : Running)
         {
             if (Glow.Cue != ECombatCue::WeaponGlow || Glow.SourceId != Weapon.Key)
@@ -230,8 +231,8 @@ void ACombatEffects::Tick(const float DeltaSeconds)
             {
                 if (UNiagaraComponent* Flames = Cast<UNiagaraComponent>(Effect.Get()))
                 {
-                    Flames->SetVariableVec3(TEXT("User.Tempo"), Worn.Tempo);
-                    Flames->SetVariableFloat(TEXT("User.Schwung"), static_cast<float>(FMath::Min(Worn.Speed.Size() / FullSwing, 1.0)));
+                    Flames->SetVariableVec3(TEXT("User.Tempo"), Motion.Tempo);
+                    Flames->SetVariableFloat(TEXT("User.Schwung"), Motion.Swing);
                 }
             }
         }
@@ -303,12 +304,21 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
     FollowWeapons(Fight, OwnId, Levels, CameraAt, GroundZ);
 }
 
-void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons)
+void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons, const int32 Stage,
+    const USceneComponent* Figure)
 {
     FWorn& Worn = Weapons.FindOrAdd(PlayerId);
     Worn.Blade = Blade;
     Worn.BladeCm = BladeCm;
     Worn.Reasons = Reasons;
+    Worn.Stage = FMath::Clamp(Stage, 0, 4);
+    Worn.Figure = Figure;
+}
+
+FBladeMotion ACombatEffects::GetBladeMotion(const int32 PlayerId) const
+{
+    const FWorn* Worn = Weapons.Find(PlayerId);
+    return Worn ? FBladeMotion{ Worn->Tempo, static_cast<float>(FMath::Min(Worn->Speed.Size() / FullSwing, 1.0)) } : FBladeMotion();
 }
 
 void ACombatEffects::FollowWeapons(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt, const double GroundZ)
@@ -369,6 +379,8 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
     Foreign.RemoveAll([](const TWeakObjectPtr<UFXSystemComponent>& Effect) { return !Effect.IsValid() || !Effect->IsActive(); });
     // shortcut: nobody is in a group yet; Group comes with #142.
     const EEffectSource Source = bOwn ? EEffectSource::Own : EEffectSource::Others;
+    // A hit with the weapon burns as the blade does; a spell has no part in it.
+    const FWorn* Worn = Cue.Cue == ECombatCue::WeaponGlow || (Cue.Cue == ECombatCue::Hit && !Cue.Weapon.IsNone()) ? Weapons.Find(Cue.SourceId) : nullptr;
     const TPair<EEffectLayer, const FCombatEffectLayer*> Stack[] = { { EEffectLayer::Signal, &Entry->Signal }, { EEffectLayer::Body, &Entry->Body },
         { EEffectLayer::Decor, &Entry->Decor }, { EEffectLayer::Extra, &Entry->Extra } };
     for (const TPair<EEffectLayer, const FCombatEffectLayer*>& Layer : Stack)
@@ -380,6 +392,7 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
         const bool bDecor = Layer.Key == EEffectLayer::Decor || Layer.Key == EEffectLayer::Extra;
         FCombatPart& Part = Parts.AddDefaulted_GetRef();
         Part.Effect = Layer.Value->Effect;
+        Part.Stage = Worn ? static_cast<float>(Worn->Stage) : 0.0f;
         Part.Route = bDecor ? &Set->Decor : IsDanger(Cue.Cue) ? &Set->Danger : bOwn ? &Set->Own : &Set->Others;
         Part.Volume = Part.Route->Volume;
         if (!Layer.Value->Sounds.IsEmpty())
@@ -468,6 +481,8 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 Effect->SetVariableFloat(TEXT("User.Seconds"), Cue.Seconds);
                 Effect->SetVariableFloat(TEXT("User.Length"), Place.LengthCm);
                 Effect->SetVariableFloat(TEXT("User.Width"), Place.WidthCm);
+                // Always, also 0: moments come from the pool and may still carry the stage of somebody else.
+                Effect->SetVariableFloat(TEXT("User.Stufe"), Part.Stage);
                 Effect->Activate();
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
                 Lasting.Effects.Add(Effect);

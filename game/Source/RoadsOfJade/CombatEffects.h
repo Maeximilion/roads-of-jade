@@ -196,6 +196,17 @@ struct FCombatPart
     const FCombatSoundRoute* Route = nullptr;
     float Volume = 1.0f;
     UFXSystemAsset* Effect = nullptr;
+    // The stage of the weapon's element, 1 to 4; 0 when it is unknown or the weapon has no part in it.
+    float Stage = 0.0f;
+};
+
+// How a blade moves, for the effects on it.
+struct FBladeMotion
+{
+    // Its middle against its base in cm/s, in the world.
+    FVector Tempo = FVector::ZeroVector;
+    // 0 at rest to 1 at a full swing. The way of the figure does not count: who only runs does not swing.
+    float Swing = 0.0f;
 };
 }
 
@@ -218,8 +229,11 @@ public:
     void Follow(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure,
         FVector CameraAt, double GroundZ);
 
-    // The blade of a player's weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away.
-    void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons);
+    // The blade of a player's weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away. Stage is that
+    // of its element, 1 to 4 or 0 for unknown; Figure is who holds it.
+    void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
+        const USceneComponent* Figure = nullptr);
+    RoadsOfJade::FBladeMotion GetBladeMotion(int32 PlayerId) const;
 
     // What the set and the effect levels give for a cue; draws the takes.
     TArray<RoadsOfJade::FCombatPart> Choose(const RoadsOfJade::FCombatCue& Cue, bool bOwn, const RoadsOfJade::FEffectLevels& Levels, double DistanceCm);
@@ -269,11 +283,19 @@ private:
         TWeakObjectPtr<USceneComponent> Blade;
         float BladeCm = 0.0f;
         TArray<FName> Reasons;
+        int32 Stage = 0;
+        TWeakObjectPtr<const USceneComponent> Figure;
         // What glows now.
         FGlow Glow;
-        // Its middle and base in the last frame, and the smoothed speed of the middle in cm/s, in the world and against
-        // the base.
-        TOptional<TPair<FVector, FVector>> Last;
+        // Middle and base of the blade and the figure in the last frame, and the smoothed speed of the middle in cm/s
+        // against the figure and against the base.
+        struct FPlaces
+        {
+            FVector Middle;
+            FVector Base;
+            FVector Figure;
+        };
+        TOptional<FPlaces> Last;
         FVector Speed = FVector::ZeroVector;
         FVector Tempo = FVector::ZeroVector;
     };
