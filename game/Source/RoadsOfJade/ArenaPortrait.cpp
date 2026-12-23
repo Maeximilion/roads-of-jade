@@ -9,6 +9,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 
 namespace
 {
@@ -31,7 +34,7 @@ TArray<const UMeshComponent*> PartsOf(const USkeletalMeshComponent& Figure)
     for (const USceneComponent* Child : Children)
     {
         const UMeshComponent* Part = Cast<UMeshComponent>(Child);
-        if (Part && Part->GetVisibleFlag())
+        if (Part && Part->GetVisibleFlag() && !Part->bHiddenInGame)
         {
             Found.Add(Part);
         }
@@ -143,6 +146,7 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
     Body->SetSkeletalMesh(Figure.GetSkeletalMeshAsset());
     if (!Figure.GetSkeletalMeshAsset())
     {
+        bHasPicture = false;
         return;
     }
     Body->SetRelativeTransform(Figure.GetRelativeTransform());
@@ -167,8 +171,15 @@ void AArenaPortrait::Dress(const USkeletalMeshComponent& Figure)
         CopyMaterials(*Part, *Copy);
         Copy->bForceMipStreaming = true;
         OnlyInPictures(*Copy);
-        Copy->SetupAttachment(Body, Part->GetAttachSocketName());
-        Copy->SetRelativeTransform(Part->GetRelativeTransform());
+        // A feather on a hat hangs where the hat hangs.
+        const USceneComponent* Hook = Part;
+        while (Hook->GetAttachParent() != &Figure)
+        {
+            Hook = Hook->GetAttachParent();
+        }
+        const FName Socket = Hook->GetAttachSocketName();
+        Copy->SetupAttachment(Body, Socket);
+        Copy->SetRelativeTransform(Part->GetComponentTransform().GetRelativeTransform(Figure.GetSocketTransform(Socket)));
         Copy->RegisterComponent();
         Parts.Add(Copy);
     }
@@ -181,7 +192,13 @@ void AArenaPortrait::Tick(const float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Seconds += DeltaSeconds;
-    if (Retakes > 0 && Seconds >= TakeAt[UE_ARRAY_COUNT(TakeAt) - Retakes])
+#if WITH_EDITOR
+    // The last picture stays, so it waits for materials that still compile.
+    const bool bUnfinished = Retakes == 1 && GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
+#else
+    constexpr bool bUnfinished = false;
+#endif
+    if (Retakes > 0 && !bUnfinished && Seconds >= TakeAt[UE_ARRAY_COUNT(TakeAt) - Retakes])
     {
         --Retakes;
         Take();
@@ -191,6 +208,10 @@ void AArenaPortrait::Tick(const float DeltaSeconds)
         SetActorTickEnabled(false);
         // The double stands still until the figure changes again.
         Body->SetComponentTickEnabled(false);
+        for (UMeshComponent* Part : Parts)
+        {
+            Part->SetComponentTickEnabled(false);
+        }
     }
 }
 
@@ -214,7 +235,12 @@ void AArenaPortrait::Take()
     Body->RefreshBoneTransforms();
     // From the joint of the head to the top of the figure, hair and hat included.
     const FVector Joint = Body->DoesSocketExist(Head) ? Body->GetSocketLocation(Head) : Body->Bounds.Origin + FVector(0.0, 0.0, Body->Bounds.BoxExtent.Z * 0.75);
-    const double Tall = FMath::Clamp(Body->Bounds.GetBox().Max.Z - Joint.Z, 5.0, 60.0);
+    double Top = Body->Bounds.GetBox().Max.Z;
+    for (const UMeshComponent* Part : Parts)
+    {
+        Top = Part->GetAttachSocketName() == Head ? FMath::Max(Top, Part->Bounds.GetBox().Max.Z) : Top;
+    }
+    const double Tall = FMath::Clamp(Top - Joint.Z, 5.0, 60.0);
     const FVector Middle = Joint + FVector(0.0, 0.0, 0.27 * Tall);
     const FVector Ahead = FRotator(0.0, SideDegrees, 0.0).Vector();
     // The picture is about one and a half times as high as the head: the face, the hair and the collar.
@@ -231,5 +257,6 @@ void AArenaPortrait::Take()
         Camera->ShowOnlyComponent(Part);
     }
     Camera->CaptureScene();
+    bHasPicture = true;
     ++Taken;
 }

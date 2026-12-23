@@ -53,7 +53,7 @@ Decision 132 approved the strike with the fire blade and the reaction of the hit
 
 ### Portrait
 
-With a model for the player, the ring at the top left of the HUD shows its face, with everything it wears. A double of the figure stands far above the arena, in its own light and at rest. Its picture, as in the reference a still one, is taken when the figure appears and when its mesh, a material or an attached part changes, three times within 4 s because textures still load, and never otherwise. Without a model the ring keeps its drawn head and shoulders.
+With a model for the player, the ring at the top left of the HUD shows its face, with everything it wears. A double of the figure stands far above the arena, at rest, in the light of the arena and a lamp of its own. Its picture, as in the reference a still one, is taken when the figure appears and when its mesh, a material or an attached part changes, three times within 4 s because textures still load, and never otherwise. Until the first new one, the old one stays. A morph or a new value in the same material does not count as a change yet. Without a model the ring keeps its drawn head and shoulders.
 
 ## Other players (optional)
 

@@ -54,7 +54,8 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     const auto Changes = [&](const TCHAR* What)
     {
         Portrait->Follow(*Figure);
-        TestEqual(FString::Printf(TEXT("%s: the old face is gone"), What), Portrait->GetTaken(), 0);
+        TestEqual(FString::Printf(TEXT("%s: a new picture is due"), What), Portrait->GetTaken(), 0);
+        TestNotNull(FString::Printf(TEXT("%s: the old one stays until then"), What), Portrait->GetPicture());
         TestEqual(What, Look(), Settles);
         TArray<UMeshComponent*> Meshes;
         Portrait->GetComponents(Meshes);
@@ -68,10 +69,30 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     Mask->SetupAttachment(Figure);
     Mask->RegisterComponent();
     TestEqual(TEXT("The mask is in the picture"), Changes(TEXT("A mask")), 1);
+    // A feather on the mask, 30 cm above it, on a figure that has walked and turned.
+    Mask->SetRelativeLocation(FVector(10.0, 0.0, 100.0));
+    UStaticMeshComponent* Feather = NewObject<UStaticMeshComponent>(Actor);
+    Feather->SetStaticMesh(Mask->GetStaticMesh());
+    Feather->SetupAttachment(Mask);
+    Feather->SetRelativeLocation(FVector(0.0, 0.0, 30.0));
+    Feather->RegisterComponent();
+    Figure->SetWorldLocationAndRotation(FVector(500.0, 0.0, 0.0), FRotator(0.0, 90.0, 0.0));
+    TestEqual(TEXT("What hangs on a part comes along"), Changes(TEXT("A feather")), 2);
+    TArray<UStaticMeshComponent*> Copies;
+    Portrait->GetComponents(Copies);
+    TestTrue(TEXT("and keeps its place"), Copies.ContainsByPredicate([](const UStaticMeshComponent* Copy)
+        { return Copy->GetRelativeLocation().Equals(FVector(10.0, 0.0, 130.0), 0.1); }));
+    Feather->SetHiddenInGame(true);
+    TestEqual(TEXT("A hidden part is not shown"), Changes(TEXT("Without the feather")), 1);
     Mask->SetVisibility(false);
-    TestEqual(TEXT("and not when it is taken off"), Changes(TEXT("Without the mask")), 0);
-    Figure->SetWorldLocation(FVector(500.0, 0.0, 0.0));
-    TestEqual(TEXT("Walking changes nothing"), Look(), Settles);
+    TestEqual(TEXT("nor one that is taken off"), Changes(TEXT("Without the mask")), 0);
+    Figure->SetWorldLocation(FVector(1000.0, 0.0, 0.0));
+    Portrait->Follow(*Figure);
+    TestEqual(TEXT("Walking changes nothing"), Portrait->GetTaken(), Settles);
+    TestFalse(TEXT("and wakes nobody"), Portrait->IsActorTickEnabled());
+    Figure->SetSkeletalMesh(nullptr);
+    Portrait->Follow(*Figure);
+    TestNull(TEXT("The face goes with the figure"), Portrait->GetPicture());
 
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
