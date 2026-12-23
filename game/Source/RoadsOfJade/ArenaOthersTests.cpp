@@ -31,10 +31,17 @@ bool FArenaOthersTest::RunTest(const FString& Parameters)
         Others.Join(Fight, Character, Count, 0);
         Fight.SetAutoAttack(Player, true, 0);
         Fight.StartAttack(Player, 0);
-        for (int64 NowMs = 0; NowMs <= 30000; NowMs += 50)
+        for (int64 NowMs = 0; NowMs <= 75000; NowMs += 50)
         {
             Others.Play(Fight, NowMs);
             Fight.AdvanceTo(NowMs);
+            for (const FKillRecord& Kill : Fight.GetKills())
+            {
+                if (!Kill.bRewardsDecided)
+                {
+                    Fight.GrantKillRewards(Kill.EnemyId, Kill.Life);
+                }
+            }
         }
         FResult Result;
         for (const FCombatEvent& Event : Fight.GetEvents())
@@ -58,6 +65,8 @@ bool FArenaOthersTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Never more than nine"), Nine.Get().Num(), FArenaOthers::Most);
     TestTrue(TEXT("The own fight has something to compare"), Before.Own.Num() > 10);
     TestTrue(TEXT("The own fight is the same among them"), After.Own == Before.Own && After.Kills == Before.Kills && After.Orbs == Before.Orbs);
+    TestTrue(TEXT("Nobody else gains from it"), !Alone.GetExperienceGrants().IsEmpty()
+        && Crowd.GetExperienceGrants().Num() == Alone.GetExperienceGrants().Num() && Crowd.GetDrops().Num() == Alone.GetDrops().Num());
     for (const FArenaOthers::FOther& Other : Nine.Get())
     {
         int32 Hits = 0;
@@ -75,11 +84,26 @@ bool FArenaOthersTest::RunTest(const FString& Parameters)
                 }
             }
         }
-        TestTrue(TEXT("Each one strikes in several ways and unleashes"), Hits > 10 && Struck.Num() >= 3 && Unleashings == 1);
+        TestTrue(TEXT("Each one strikes in several ways and unleashes again"), Hits > 10 && Struck.Num() >= 3 && Unleashings == 2);
         TestTrue(TEXT("Its target stands and never strikes back"), !Crowd.Find(Other.TargetId)->IsDefeated()
             && Crowd.Find(Other.PlayerId)->Health == Crowd.Find(Other.PlayerId)->MaxHealth);
-        TestTrue(TEXT("It gains nothing"), Crowd.Find(Other.PlayerId)->Orbs == 0);
     }
+
+    // A heavy attack that crosses their row passes them by.
+    FEncounterContent Heavy = GetChinaEncounterContent();
+    Heavy.Families.FindByPredicate([](const FEnemyFamily& Family) { return Family.Id == TEXT("Ershu"); })->Attacks[0].Weight = 0;
+    FCombatEncounter Row(GetBaseCombatRules(), Heavy, 1);
+    const int32 Player = Row.AddPlayer(Character, FIntPoint::ZeroValue);
+    SpawnArenaOpponent(Row, Player, 0);
+    FArenaOthers One;
+    One.Join(Row, Character, 1, 0);
+    const int32 Other = One.Get()[0].PlayerId;
+    Row.MoveCombatant(Player, Row.Find(Other)->PositionCm, 0);
+    Row.SetAutoAttack(Player, true, 0);
+    Row.StartAttack(Player, 0);
+    Row.AdvanceTo(20000);
+    TestTrue(TEXT("The player beside it is hit, the stand-in is not"), Row.Find(Player)->Health < Row.Find(Player)->MaxHealth
+        && Row.Find(Other)->Health == Row.Find(Other)->MaxHealth);
     return true;
 }
 }

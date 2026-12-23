@@ -40,7 +40,7 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 
 `-RojArenaOthers=<1 to 9>` puts stand-in players beside the player, in two rows left and right of the way to the opponent, for judging the player's own signals among competing effects. Each fights a target of its own that never dies and never strikes, uses the attack and three abilities and unleashes again and again; one of them acts every 0.4 s. The player starts with a full cord, so with nine of them ten can be unleashed side by side.
 
-They are strangers and exist only in the arena: no group, no healing, no loot. The player's own fight runs as if they were not there, except that a heavy attack also hits one of them who stands in its area. They are blue cylinders with a box each, or the [local stand-ins](#local-stand-ins-optional) with their weapon. For the [effect levels](combat-signals.md#effect-levels) they count as others. The HUD shows the damage they deal as well.
+They are strangers and exist only in the arena: no group, no healing, no loot. They change nothing about the player's own fight, and heavy attacks pass them by. In the scripted check only the first opponent draws the same attacks as without them, because the draw depends on the enemy's number. They are blue cylinders with a box each, or the [local stand-ins](#local-stand-ins-optional) with their weapon. For the [effect levels](combat-signals.md#effect-levels) they count as others. The HUD shows the damage they deal as well.
 
 ## Controls
 

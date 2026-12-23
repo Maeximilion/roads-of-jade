@@ -24,7 +24,7 @@ The plugin file lists `Niagara` under `Plugins`. `-LogCmds="LogCombatEffects Ver
 | `HeavyWindUp` | Any enemy starts a heavy attack | At the enemy, +X to its target | To the impact |
 | `DangerArea` | The same for a Unique only (decision 87) | The locked area on the ground | To the impact |
 | `HeavyImpact` | The impact, also when it hits nobody | The locked area on the ground | A moment |
-| `WeaponGlow` | The player wears a weapon that glows | On the blade: origin at its base, +X to the tip, +Z to the edge; moves with it | Until it is put away, death or leaving |
+| `WeaponGlow` | A player wears a weapon that glows | On the blade: origin at its base, +X to the tip, +Z to the edge; moves with it | Until it is put away, death or leaving |
 
 A lane starts at its beginning with +X along it, a circle at its centre. Everything except `Hit` and `WeaponGlow` stands on the ground. Light enemy attacks have no cue before their hit.
 

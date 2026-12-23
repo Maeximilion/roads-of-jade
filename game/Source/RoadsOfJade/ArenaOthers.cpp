@@ -28,6 +28,8 @@ void FArenaOthers::Join(FCombatEncounter& Fight, const FCharacterProfile& Charac
         FOther& Other = Others.AddDefaulted_GetRef();
         Other.PlayerId = Fight.AddPlayer(Character, At);
         Other.TargetId = Fight.AddNonPlayer(Target);
+        // For the rules nobody sees them, so a heavy attack that crosses their row does not wear them down.
+        Fight.SetHidden(Other.PlayerId, true, NowMs);
         Fight.SelectTarget(Other.PlayerId, Other.TargetId, NowMs);
         Fight.SetAutoAttack(Other.PlayerId, true, NowMs);
     }
