@@ -623,11 +623,11 @@ void ACombatArenaController::StartTrial()
         return;
     }
     FParse::Value(FCommandLine::Get(), TEXT("RojArenaTrial="), TrialRun);
-    const bool bKnown = TArray<FString>{ TEXT("Low"), TEXT("Large"), TEXT("Grey"), TEXT("Quiet"), TEXT("Muted") }.Contains(TrialRun);
+    const bool bKnown = TArray<FString>{ TEXT("Low"), TEXT("Large"), TEXT("Grey"), TEXT("Quiet"), TEXT("Muted"), TEXT("Crowd") }.Contains(TrialRun);
     if (!bKnown || ReadabilityFile.IsEmpty())
     {
         // Nobody should play a run that leaves no result.
-        UE_LOG(LogCombatArena, Error, TEXT("No trial \"%s\": it is Low, Large, Grey, Quiet or Muted and needs -RojArenaReadability=<file that can be written>"), *TrialRun);
+        UE_LOG(LogCombatArena, Error, TEXT("No trial \"%s\": it is Low, Large, Grey, Quiet, Muted or Crowd and needs -RojArenaReadability=<file that can be written>"), *TrialRun);
         UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
         return;
     }
@@ -636,6 +636,12 @@ void ACombatArenaController::StartTrial()
     for (EEffectLevel& Level : Bars.Effects.Levels)
     {
         Level = bLow ? EEffectLevel::SignalsOnly : EEffectLevel::Standard;
+    }
+    if (TrialRun == TEXT("Crowd"))
+    {
+        // The raid sample of #27: the player's own effects full, those of the others strongly reduced.
+        Bars.Effects.Levels[static_cast<int32>(EEffectSource::Own)] = EEffectLevel::Ultra;
+        Bars.Effects.Levels[static_cast<int32>(EEffectSource::Others)] = EEffectLevel::SignalsOnly;
     }
     OwnQuality = Scalability::GetQualityLevels();
     Scalability::FQualityLevels Quality;
