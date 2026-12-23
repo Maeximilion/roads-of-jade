@@ -55,6 +55,10 @@ Decision 132 approved the strike with the fire blade and the reaction of the hit
 
 With a model for the player, the ring at the top left of the HUD shows its face, with everything it wears. A double of the figure stands far above the arena, at rest, in the light of the arena and a lamp of its own. Its pictures, as in the reference still ones, are taken when the figure appears and when its mesh, a material or an attached part changes, three times within 4 s because textures still load, and never otherwise. Until the first new one, the old one stays. Each time there are two: at rest on black, and unleashed, with jade light on hair and shoulders and an aura behind the figure. The HUD blends from one to the other over 3 s, lets vapour rise beside the face and a soft light breathe around the ring, and leads back within the last second; a defeat ends it at once. With signals only, vapour and glow stay away. A morph or a new value in the same material does not count as a change yet. Without a model the ring keeps its drawn head and shoulders.
 
+## Names in a job suit (optional)
+
+`-RojArenaJob=<Trader, Hunter or Thief>` shows how a disguise looks; the arena has no jobs, so the aliases are made up. The own frame goes by the alias, with the sign of the job and its level. Over the head stand the sign and the alias behind a star, for the stand-in players too, without guild and level. `GetShownName` decides this on the server: nobody but the owner learns the job level, and nobody else ever the name behind the alias (owner, 2026-12-23, as in the reference).
+
 ## Other players (optional)
 
 `-RojArenaOthers=<1 to 9>` puts stand-in players beside the player, in two rows left and right of the way to the opponent, for judging the player's own signals among competing effects. Each fights a target of its own that never dies and never strikes, uses the attack and three abilities and unleashes again and again; one of them acts every 0.4 s. The player starts with a full cord, so with nine of them ten can be unleashed side by side.

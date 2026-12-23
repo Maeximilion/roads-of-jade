@@ -189,6 +189,37 @@ void PaintVapour(FCombatHudPainter& Paint, const FVector2D Portrait, const doubl
     }
 }
 
+FText JobName(const ECharacterJob Job)
+{
+    return Job == ECharacterJob::Trader ? LOCTEXT("Trader", "Trader") : Job == ECharacterJob::Hunter ? LOCTEXT("Hunter", "Hunter") : LOCTEXT("Thief", "Thief");
+}
+
+// The sign of a job, told apart by its shape: a coin with its square hole, an arrowhead, a dagger.
+// shortcut: drawn shapes until there are icons with a provenance record.
+void PaintJobSign(FCombatHudPainter& Paint, const FVector2D At, const ECharacterJob Job, const double Px)
+{
+    if (Job == ECharacterJob::Trader)
+    {
+        Paint.Ball(At, 0.5 * Px, Rgb(0xf0d79a), Rgb(0xb98a34), FVector2D(-0.12, -0.15) * Px);
+        Paint.Box(At - FVector2D(0.15 * Px), FVector2D(0.3 * Px), Ink);
+        return;
+    }
+    const bool bHunter = Job == ECharacterJob::Hunter;
+    const FLinearColor Color = bHunter ? Rgb(0x8fc0f0) : Rgb(0xe0705c);
+    const double Wide = bHunter ? 0.42 : 0.2;
+    const FVector2D Tip = At - FVector2D(0.0, 0.55 * Px);
+    const FVector2D Notch = At + FVector2D(0.0, (bHunter ? 0.15 : 0.55) * Px);
+    for (const double Side : { -1.0, 1.0 })
+    {
+        const FLinearColor Half = Side < 0.0 ? Color : FMath::Lerp(Color, Ink, 0.35f);
+        Paint.Mesh({ Tip, At + FVector2D(Side * Wide, bHunter ? 0.45 : 0.1) * Px, Notch }, { Half, Half, Half }, { 0, 1, 2 });
+    }
+    if (!bHunter)
+    {
+        Paint.Box(At + FVector2D(-0.3, 0.16) * Px, FVector2D(0.6, 0.1) * Px, Paper);
+    }
+}
+
 // A head and shoulders, for a figure without a model.
 void PaintNoFace(FCombatHudPainter& Paint, const FVector2D Portrait, const double R)
 {
@@ -366,8 +397,18 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
     const FVector2D Info = Portrait + FVector2D(64.0, bCentre ? -24.0 : -63.0) * U;
     const double Width = 206.0 * U;
     const FVector2D Name = Info + FVector2D(0.0, 13.0 * U);
-    const FVector2D NameSize = Paint.Text(Name, LOCTEXT("OwnName", "You"), 21.0f, Paper, LeftMiddle);
-    Paint.Text(Name + FVector2D(bCentre ? NameSize.X + 10.0 * U : Width, 2.0 * U), FText::Format(LOCTEXT("Level", "Level {0}"), Self->Level),
+    // In a job suit the frame goes by the alias, with the sign of the job and its level, which only the player sees.
+    const TOptional<FShownName> Shown = Controller->GetArena()->GetShownName(Self->Id, Self->Id);
+    const bool bSuit = Shown && Shown->Job != ECharacterJob::None;
+    if (bSuit)
+    {
+        PaintJobSign(Paint, Name + FVector2D(8.0 * U, 0.0), Shown->Job, 16.0 * U);
+    }
+    const double SignWidth = bSuit ? 21.0 * U : 0.0;
+    const FVector2D NameSize = Paint.Text(Name + FVector2D(SignWidth, 0.0), Shown ? FText::FromString(Shown->Name) : LOCTEXT("OwnName", "You"), 21.0f, Paper, LeftMiddle);
+    // The character's own level stands at the portrait anyway.
+    Paint.Text(Name + FVector2D(bCentre ? SignWidth + NameSize.X + 10.0 * U : Width, 2.0 * U),
+        bSuit ? FText::Format(LOCTEXT("JobAndLevel", "{0} {1}"), JobName(Shown->Job), Shown->JobLevel.Get(0)) : FText::Format(LOCTEXT("Level", "Level {0}"), Self->Level),
         12.0f, Dim, bCentre ? LeftMiddle : RightMiddle);
 
     const float Pulse = bReducedMotion ? 1.0f : 0.5f + 0.5f * static_cast<float>(FMath::Sin(Now / 220.0));
@@ -605,6 +646,25 @@ void SCombatHud::PaintWorld(FCombatHudPainter& Paint) const
             }
         }
     }
+    // Over the head of everybody in a job suit, as all others see it: the sign of the job and the alias behind a star.
+    const ACombatArenaMode* Arena = Controller->GetArena();
+    const auto Nameplate = [&](const int32 Id)
+    {
+        const TOptional<FShownName> Shown = Arena->GetShownName(Id, 0);
+        const FCombatant* Who = Fight->Find(Id);
+        FVector2D Head;
+        if (Shown && Shown->Job != ECharacterJob::None && Who && !Who->bGone && (!Who->bHidden || Id == Self->Id)
+            && Project(FVector(Who->PositionCm.X, Who->PositionCm.Y, 125.0), Head))
+        {
+            const FVector2D Size = Paint.Text(Head, FText::Format(LOCTEXT("Alias", "*{0}"), FText::FromString(Shown->Name)), 17.0f, Paper, FVector2D(0.5, 1.0), false, true);
+            PaintJobSign(Paint, Head - FVector2D(Size.X * 0.5 + 13.0 * W, Size.Y * 0.5), Shown->Job, 15.0 * W);
+        }
+    };
+    for (const FArenaOthers::FOther& Other : Arena->GetOthers())
+    {
+        Nameplate(Other.PlayerId);
+    }
+    Nameplate(Self->Id);
     const int64 Now = NowMs();
     for (const FFloatingNumber& Number : Numbers)
     {
