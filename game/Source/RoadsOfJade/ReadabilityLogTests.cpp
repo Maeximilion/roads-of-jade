@@ -53,17 +53,47 @@ bool FReadabilityLogTest::RunTest(const FString& Parameters)
     };
     Heavy([](FCombatEncounter&, int32) {});
     Counts(TEXT("Stayed"), 0, 1);
-    TestEqual(TEXT("Its row"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;hit\n"));
+    TestEqual(TEXT("Its row"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;hit;1500;;\n"));
     TestEqual(TEXT("Rows are taken once"), Log.TakeRows(), TEXT(""));
     Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.MoveCombatant(Player, { -1000, 0 }, 2000); });
     Counts(TEXT("Walked out, in another fight"), 1, 1);
-    TestEqual(TEXT("Its row"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;evaded\n"));
+    TestEqual(TEXT("Its row"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;evaded;1500;;\n"));
     Heavy([&NewPlayer](FCombatEncounter& Fight, const int32 Player)
     {
         NewPlayer(Fight, { 0, 50 });
         Fight.MoveCombatant(Player, { -1000, 0 }, 2000);
     });
     Counts(TEXT("Another player's hit is not mine"), 2, 1);
+    Log.TakeRows();
+    // Read while it winds up, a row tells when the player set off and when it was out: back inside starts that anew.
+    FReadabilityLog Timed;
+    Swap(Log, Timed);
+    Heavy([&Log](FCombatEncounter& Fight, const int32 Player)
+    {
+        Log.Read(Fight, Player);
+        for (const TPair<int64, int32>& Step : { TPair<int64, int32>(1900, 10), TPair<int64, int32>(2000, -500), TPair<int64, int32>(2100, 0), TPair<int64, int32>(2300, -1000), TPair<int64, int32>(2500, -1100) })
+        {
+            Fight.MoveCombatant(Player, { Step.Value, 0 }, Step.Key);
+            Log.Read(Fight, Player);
+        }
+    });
+    TestEqual(TEXT("Sign, first step, out for good"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;evaded;1500;400;800\n"));
+    Heavy([&Log](FCombatEncounter& Fight, const int32 Player)
+    {
+        Log.Read(Fight, Player);
+        Fight.MoveCombatant(Player, { -1000, 0 }, 2999);
+    });
+    TestEqual(TEXT("Out between the last read and the impact"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;evaded;1500;1500;1500\n"));
+    Heavy([&Log](FCombatEncounter& Fight, const int32 Player)
+    {
+        Log.Read(Fight, Player);
+        Fight.MoveCombatant(Player, { -500, 0 }, 2000);
+        Log.Read(Fight, Player);
+        Fight.MoveCombatant(Player, { 0, 0 }, 2500);
+        Log.Read(Fight, Player);
+    });
+    TestEqual(TEXT("Out and in again"), Log.TakeRows(), TEXT("3000;heavy;RoadBanditCleave;hit;1500;500;500\n"));
+    Swap(Log, Timed);
     Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.SetHidden(Player, true, 2000); });
     Heavy([](FCombatEncounter& Fight, const int32 Player) { Fight.RemoveFromZone(Player, 2000); });
     Counts(TEXT("Hidden or gone is not walking out"), 2, 1);
@@ -85,6 +115,31 @@ bool FReadabilityLogTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("95% within"), Log.GetResponse(0.95), 19.0);
     TestEqual(TEXT("Summary"), Log.GetSummary(),
         TEXT("heavy attacks: 3 of 4 walked out of; key to picture: 20 presses, median 10.0 ms, 95% within 19.0 ms"));
+
+    // A trial: one attack of practice, then ten that count. Eight are enough, seven are not.
+    const auto Stay = [](FCombatEncounter&, int32) {};
+    const auto Leave = [](FCombatEncounter& Fight, const int32 Player) { Fight.MoveCombatant(Player, { -1000, 0 }, 2000); };
+    for (const int32 Left : { 8, 7 })
+    {
+        Log = FReadabilityLog();
+        Log.StartTrial(1, 10);
+        Log.AddResponse(500.0);
+        Heavy(Stay);
+        Counts(TEXT("Practice does not count"), 0, 0);
+        TestEqual(TEXT("but leaves its row"), Log.TakeRows(), TEXT("3000;practice;RoadBanditCleave;hit;1500;;\n"));
+        Log.AddResponse(20.0);
+        for (int32 Attack = 0; Attack < 10; ++Attack)
+        {
+            TestTrue(TEXT("Not finished"), !Log.IsTrialOver() && Log.GetSummary().EndsWith(TEXT("; trial not finished")));
+            Attack < Left ? Heavy(Leave) : Heavy(Stay);
+        }
+        TestTrue(TEXT("Over"), Log.IsTrialOver());
+        Heavy(Stay);
+        Log.AddResponse(500.0);
+        Counts(TEXT("Nothing counts after the end"), Left, 10 - Left);
+        TestTrue(TEXT("Its result"), Log.GetSummary().EndsWith(Left == 8 ? TEXT("; trial passed") : TEXT("; trial not passed")));
+        TestTrue(TEXT("Only the counted part is timed"), Log.GetSummary().Contains(TEXT(" 1 presses, median 20.0 ms")));
+    }
     return true;
 }
 }

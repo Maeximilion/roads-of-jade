@@ -58,6 +58,10 @@ constexpr double OpponentDelaySeconds = 5.0;
 constexpr double RestartDelaySeconds = 5.0;
 constexpr double CheckStepSeconds = 0.5;
 constexpr int32 CheckShotEvery = 2;
+constexpr int32 TrialPractice = 5;
+constexpr int32 TrialCounted = 10;
+// The last impact stays visible for a moment.
+constexpr double TrialEndSeconds = 2.0;
 constexpr int32 CheckShotCount = 30;
 // Its first fight draws a light attack and then the heavy one three times in a row, so its signs and area show.
 constexpr int32 CheckSeed = 150;
@@ -70,6 +74,12 @@ const TCHAR* const ShapeMaterialPath = TEXT("/Engine/BasicShapes/BasicShapeMater
 bool IsCheckRun()
 {
     return FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaCheck=")) != nullptr;
+}
+
+// Every person starts with the same layout and settings, and leaves the saved ones alone.
+bool IsTrial()
+{
+    return FCString::Strifind(FCommandLine::Get(), TEXT("RojArenaTrial=")) != nullptr;
 }
 
 FCharacterProfile ArenaCharacter()
@@ -447,7 +457,7 @@ void ACombatArenaController::BeginPlay()
     FString Text;
     bool bDamaged = false;
     // The check always shows the first layout, whatever this computer has saved.
-    if (!IsCheckRun() && FFileHelper::LoadFileToString(Text, *BarsFile))
+    if (!IsCheckRun() && !IsTrial() && FFileHelper::LoadFileToString(Text, *BarsFile))
     {
         Bars = FActionBars::Load(Text, Known, bDamaged);
         UE_CLOG(bDamaged, LogCombatArena, Warning, TEXT("Damaged parts of %s were reset"), *BarsFile);
@@ -514,6 +524,7 @@ void ACombatArenaController::BeginPlay()
         Bars.Arrangement = Settings.EndsWith(TEXT("B")) ? EHudArrangement::Centre : EHudArrangement::Classic;
     }
     StartReadability();
+    StartTrial();
     StateAutoAttack();
     FInputModeGameAndUI Mode;
     Mode.SetHideCursorDuringCapture(false);
@@ -535,6 +546,67 @@ void ACombatArenaController::StartReadability()
         return;
     }
     FrameEnd = FCoreDelegates::OnEndFrame.AddUObject(this, &ACombatArenaController::OnFrameEnd);
+}
+
+void ACombatArenaController::StartTrial()
+{
+    if (!IsTrial())
+    {
+        return;
+    }
+    FParse::Value(FCommandLine::Get(), TEXT("RojArenaTrial="), TrialRun);
+    const bool bKnown = TArray<FString>{ TEXT("Low"), TEXT("Large"), TEXT("Grey"), TEXT("Quiet"), TEXT("Muted") }.Contains(TrialRun);
+    if (!bKnown || ReadabilityFile.IsEmpty())
+    {
+        // Nobody should play a run that leaves no result.
+        UE_LOG(LogCombatArena, Error, TEXT("No trial \"%s\": it is Low, Large, Grey, Quiet or Muted and needs -RojArenaReadability=<file that can be written>"), *TrialRun);
+        UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+        return;
+    }
+    const bool bLow = TrialRun == TEXT("Low");
+    Bars.HudPercent = bLow ? 100 : 130;
+    for (EEffectLevel& Level : Bars.Effects.Levels)
+    {
+        Level = bLow ? EEffectLevel::SignalsOnly : EEffectLevel::Standard;
+    }
+    OwnQuality = Scalability::GetQualityLevels();
+    Scalability::FQualityLevels Quality;
+    Quality.SetFromSingleQualityLevel(bLow ? 0 : 3);
+    Scalability::SetQualityLevels(Quality);
+    Readability.StartTrial(TrialPractice, TrialCounted);
+    if (float Milliseconds = 0.0f; FParse::Value(FCommandLine::Get(), TEXT("RojArenaTrialReaction="), Milliseconds))
+    {
+        TrialReaction = Milliseconds / 1000.0;
+        TrialRun += FString::Printf(TEXT(", scripted player %.0f ms"), Milliseconds);
+    }
+}
+
+void ACombatArenaController::RunTrial(const double Now)
+{
+    if (Readability.IsTrialOver())
+    {
+        TrialEndsAt = TrialEndsAt < 0.0 ? Now + TrialEndSeconds : TrialEndsAt;
+        if (Now >= TrialEndsAt)
+        {
+            UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+        }
+        return;
+    }
+    const ACombatArenaMode* Arena = GetArena();
+    const FCombatant* Self = Arena && Arena->GetEncounter() ? Arena->GetEncounter()->Find(Arena->GetPlayerId()) : nullptr;
+    const FCombatant* Foe = Self && Self->TargetId.IsSet() ? Arena->GetEncounter()->Find(Self->TargetId.GetValue()) : nullptr;
+    if (TrialReaction < 0.0 || !Foe)
+    {
+        return;
+    }
+    const bool bSign = Foe->IsWindingUpHeavy();
+    SignSeenAt = !bSign ? -1.0 : SignSeenAt < 0.0 ? Now : SignSeenAt;
+    bCheckRuns = bSign && Now - SignSeenAt >= TrialReaction;
+    // A step of its own ends the attack, so it attacks again once the danger is over.
+    if (!bSign && !Foe->IsDefeated() && !Self->IsDefeated() && Self->AttackTargetId == 0)
+    {
+        ServerUse(AttackAction);
+    }
 }
 
 void ACombatArenaController::MarkPress()
@@ -574,18 +646,18 @@ bool ACombatArenaController::WriteReadability()
     }
     if (const FString Rows = Readability.TakeRows(); !Rows.IsEmpty())
     {
-        if (!bReadabilityHead)
-        {
-            // Only now: at the start neither the window nor the quality settings are final.
-            bReadabilityHead = true;
-            const auto Level = [this](const EEffectSource Source) { return static_cast<int32>(Bars.Effects[Source]); };
-            const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
-            int32 Width = 0;
-            int32 Height = 0;
-            GetViewportSize(Width, Height);
-            UnwrittenRows += FString::Printf(TEXT("# %dx%d;HUD %d%%;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"), Width, Height, Bars.HudPercent,
-                Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality);
-        }
+        // Only now: at the start neither the window nor the quality settings are final.
+        const auto Level = [this](const EEffectSource Source) { return static_cast<int32>(Bars.Effects[Source]); };
+        const Scalability::FQualityLevels Quality = Scalability::GetQualityLevels();
+        int32 Width = 0;
+        int32 Height = 0;
+        GetViewportSize(Width, Height);
+        const FString Head = FString::Printf(TEXT("# %s%dx%d;HUD %d%%, %s;auto attack %s;effects own %d, group %d, others %d;effects quality %d, shadows %d\n"),
+            TrialRun.IsEmpty() ? TEXT("") : *(TEXT("trial ") + TrialRun + TEXT(";")), Width, Height, Bars.HudPercent,
+            Bars.Arrangement == EHudArrangement::Centre ? TEXT("B") : TEXT("A"), Bars.bAutoAttack ? TEXT("on") : TEXT("off"),
+            Level(EEffectSource::Own), Level(EEffectSource::Group), Level(EEffectSource::Others), Quality.EffectsQuality, Quality.ShadowQuality);
+        UnwrittenRows += Head == ReadabilityHead ? FString() : Head;
+        ReadabilityHead = Head;
         UnwrittenRows += Rows;
     }
     if (!UnwrittenRows.IsEmpty()
@@ -599,6 +671,12 @@ bool ACombatArenaController::WriteReadability()
 
 void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    if (OwnQuality)
+    {
+        // The engine saves the current quality on its own during the run, so the old one has to be saved again too.
+        Scalability::SetQualityLevels(*OwnQuality);
+        Scalability::SaveState(GGameUserSettingsIni);
+    }
     if (!ReadabilityFile.IsEmpty())
     {
         FCoreDelegates::OnEndFrame.Remove(FrameEnd);
@@ -621,7 +699,10 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
 
 void ACombatArenaController::SaveBars() const
 {
-    FFileHelper::SaveStringToFile(Bars.Save(), *BarsFile);
+    if (!IsTrial())
+    {
+        FFileHelper::SaveStringToFile(Bars.Save(), *BarsFile);
+    }
 }
 
 void ACombatArenaController::SetupInputComponent()
@@ -663,6 +744,10 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
     {
         Readability.Read(*Arena->GetEncounter(), Arena->GetPlayerId());
         WriteReadability();
+        if (!TrialRun.IsEmpty())
+        {
+            RunTrial(GetWorld()->GetTimeSeconds());
+        }
     }
     if (!CheckFolder.IsEmpty() && GetWorld()->GetTimeSeconds() >= NextCheckStep)
     {
