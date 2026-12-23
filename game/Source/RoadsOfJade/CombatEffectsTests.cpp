@@ -241,7 +241,7 @@ bool FCombatEffectPartsTest::RunTest(const FString& Parameters)
     }
     Effects->SetUp(Set);
 
-    // Volumes by layer: the route of who causes it, danger before all, decoration on its own, half for a small body.
+    // Volumes by layer: the route of who causes it, danger before all, decoration on its own.
     const auto Volumes = [Effects](const ECombatCue Kind, const bool bOwn, const EEffectLevel Level)
     {
         FCombatCue Cue;
@@ -249,13 +249,12 @@ bool FCombatEffectPartsTest::RunTest(const FString& Parameters)
         FString Text;
         for (const FCombatPart& Part : Effects->Choose(Cue, bOwn, { { Level, EEffectLevel::Ultra, Level } }, 0.0))
         {
-            Text += FString::Printf(TEXT("%.1f%s "), Part.Volume, Part.bSmall ? TEXT("s") : TEXT(""));
+            Text += FString::Printf(TEXT("%.1f "), Part.Volume);
         }
         return Text.TrimEnd();
     };
     TestEqual(TEXT("Own hit, everything"), Volumes(ECombatCue::Hit, true, EEffectLevel::Ultra), TEXT("0.8 0.8 0.2 0.2"));
     TestEqual(TEXT("Own hit, Standard has no extra"), Volumes(ECombatCue::Hit, true, EEffectLevel::Standard), TEXT("0.8 0.8 0.2"));
-    TestEqual(TEXT("Own hit, small body"), Volumes(ECombatCue::Hit, true, EEffectLevel::Reduced), TEXT("0.8 0.4s"));
     TestEqual(TEXT("Another's hit, signal only"), Volumes(ECombatCue::Hit, false, EEffectLevel::SignalsOnly), TEXT("0.4"));
     TestEqual(TEXT("Danger is as loud from anyone"), Volumes(ECombatCue::HeavyWindUp, false, EEffectLevel::SignalsOnly), TEXT("1.0"));
     FCombatCue Hit;
@@ -478,7 +477,7 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     // Whether it starts anew shows in what the set holds by then.
     Set->Effects.Reset();
     TestEqual(TEXT("The same level lets it run"), Glows(), TEXT("Plus7 "));
-    Levels[EEffectSource::Own] = EEffectLevel::Reduced;
+    Levels[EEffectSource::Own] = EEffectLevel::Ultra;
     TestEqual(TEXT("Another level starts it anew"), Glows(), TEXT(""));
 
     // Another player's weapon: its own unleashing and the level for others decide, not the player's.
@@ -499,7 +498,7 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     Scene->Fight.AdvanceTo(1500);
     TestEqual(TEXT("The other one is unleashed"), OtherGlows(), TEXT("Plus7 other"));
     Set->Effects.Reset();
-    Levels[EEffectSource::Others] = EEffectLevel::Reduced;
+    Levels[EEffectSource::Others] = EEffectLevel::Ultra;
     TestEqual(TEXT("The level for others starts only theirs anew"), OtherGlows(), TEXT("Plus7 "));
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);

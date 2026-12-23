@@ -172,7 +172,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     Bars.HudPercent = 135;
     Bars.Arrangement = EHudArrangement::Centre;
     Bars.bAutoAttack = false;
-    Bars.Effects = { { EEffectLevel::Ultra, EEffectLevel::Reduced, EEffectLevel::SignalsOnly } };
+    Bars.Effects = { { EEffectLevel::Ultra, EEffectLevel::Standard, EEffectLevel::SignalsOnly } };
 
     bool bDamaged = true;
     const FActionBars Loaded = FActionBars::Load(Bars.Save(), Known, bDamaged);
@@ -182,7 +182,7 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Saved slot on the last page"), Loaded.Get(MainSlot(39)), Slash);
     TestTrue(TEXT("Saved HUD settings"), Loaded.HudPercent == 135 && Loaded.Arrangement == EHudArrangement::Centre && !Loaded.bAutoAttack);
     TestTrue(TEXT("Saved effect levels"), Loaded.Effects[EEffectSource::Own] == EEffectLevel::Ultra
-        && Loaded.Effects[EEffectSource::Group] == EEffectLevel::Reduced && Loaded.Effects[EEffectSource::Others] == EEffectLevel::SignalsOnly);
+        && Loaded.Effects[EEffectSource::Group] == EEffectLevel::Standard && Loaded.Effects[EEffectSource::Others] == EEffectLevel::SignalsOnly);
     TestEqual(TEXT("Saved position"), Loaded.Options.Position, FVector2D(0.25, 0.5));
 
     const FString Defaults = FActionBars().Save();
@@ -230,6 +230,13 @@ bool FActionBarSaveTest::RunTest(const FString& Parameters)
         const FActionBars Fallback = LoadWith(TEXT("\"effectsOthers\": 0"), Odd);
         TestTrue(FString::Printf(TEXT("Effect level falls back: %s"), Odd), bDamaged && Fallback.Effects[EEffectSource::Others] == EEffectLevel::Standard);
         TestTrue(TEXT("The other levels stay"), Fallback.Effects[EEffectSource::Own] == EEffectLevel::Ultra);
+    }
+    // Saves from the time of four levels: 0 to 3 were signals only, reduced, standard and ultra.
+    const EEffectLevel Old[] = { EEffectLevel::SignalsOnly, EEffectLevel::Standard, EEffectLevel::Standard, EEffectLevel::Ultra };
+    for (int32 Number = 0; Number < UE_ARRAY_COUNT(Old); ++Number)
+    {
+        const FActionBars FromOld = LoadWith(TEXT("\"effectsOthers\": 0"), *FString::Printf(TEXT("\"effectsOthers\": %d"), Number));
+        TestTrue(FString::Printf(TEXT("Old effect level %d"), Number), !bDamaged && FromOld.Effects[EEffectSource::Others] == Old[Number]);
     }
     TestTrue(TEXT("A save from before auto attack has it on"), LoadWith(TEXT("\"autoAttack\": false"), TEXT("\"other\": 1")).bAutoAttack);
     TestTrue(TEXT("Wrong type keeps the default"), LoadWith(TEXT("\"vertical\": false"), TEXT("\"vertical\": 3")).Options.bVertical);

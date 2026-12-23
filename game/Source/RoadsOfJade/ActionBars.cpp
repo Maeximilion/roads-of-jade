@@ -13,6 +13,11 @@ constexpr int32 SaveVersion = 1;
 // In the order of EEffectSource.
 const TCHAR* const EffectFields[] = { TEXT("effectsOwn"), TEXT("effectsGroup"), TEXT("effectsOthers") };
 static_assert(UE_ARRAY_COUNT(EffectFields) == static_cast<int32>(EEffectSource::Count));
+// The saved number of each EEffectLevel. 1 was Reduced until owner decision 130 and becomes Standard, so every save
+// keeps its meaning.
+constexpr int32 SavedLevels[] = { 0, 2, 3 };
+static_assert(UE_ARRAY_COUNT(SavedLevels) == static_cast<int32>(EEffectLevel::Count));
+constexpr double SavedReduced = 1.0;
 
 TArray<TSharedPtr<FJsonValue>> SlotsToJson(const FName* Slots, const int32 Count)
 {
@@ -232,7 +237,7 @@ FString FActionBars::Save() const
     Json->SetBoolField(TEXT("autoAttack"), bAutoAttack);
     for (int32 Source = 0; Source < UE_ARRAY_COUNT(EffectFields); ++Source)
     {
-        Json->SetNumberField(EffectFields[Source], static_cast<int32>(Effects.Levels[Source]));
+        Json->SetNumberField(EffectFields[Source], SavedLevels[static_cast<int32>(Effects.Levels[Source])]);
     }
     FString Text;
     FJsonSerializer::Serialize(Json, TJsonWriterFactory<>::Create(&Text));
@@ -300,11 +305,15 @@ FActionBars FActionBars::Load(const FString& Text, const TSet<FName>& Known, boo
     for (int32 Source = 0; Source < UE_ARRAY_COUNT(EffectFields); ++Source)
     {
         double Level = 0.0;
-        const bool bKnown = ReadNumber(Json, EffectFields[Source], Level) && Level >= 0.0 && Level < static_cast<int32>(EEffectLevel::Count)
-            && Level == FMath::FloorToDouble(Level);
-        if (bKnown)
+        const bool bRead = ReadNumber(Json, EffectFields[Source], Level);
+        bool bKnown = bRead && Level == SavedReduced;
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(SavedLevels); ++Index)
         {
-            Bars.Effects.Levels[Source] = static_cast<EEffectLevel>(static_cast<int32>(Level));
+            if (bRead && Level == SavedLevels[Index])
+            {
+                Bars.Effects.Levels[Source] = static_cast<EEffectLevel>(Index);
+                bKnown = true;
+            }
         }
         bClean &= bKnown;
     }

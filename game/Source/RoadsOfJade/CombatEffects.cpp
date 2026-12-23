@@ -20,7 +20,6 @@ namespace
 constexpr double HitHeightCm = 100.0;
 // Short, so that an aborted build-up does not run into the sound of the abort.
 constexpr float FadeSeconds = 0.03f;
-constexpr float SmallVolume = 0.5f;
 
 bool IsDanger(const ECombatCue Cue)
 {
@@ -322,17 +321,15 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
         { EEffectLayer::Decor, &Entry->Decor }, { EEffectLayer::Extra, &Entry->Extra } };
     for (const TPair<EEffectLayer, const FCombatEffectLayer*>& Layer : Stack)
     {
-        const EEffectShow Show = ShowEffectLayer(Layer.Key, Source, Levels, DistanceCm, Foreign.Num());
-        if (Show == EEffectShow::Hidden)
+        if (!ShowEffectLayer(Layer.Key, Source, Levels, DistanceCm, Foreign.Num()))
         {
             continue;
         }
         const bool bDecor = Layer.Key == EEffectLayer::Decor || Layer.Key == EEffectLayer::Extra;
         FCombatPart& Part = Parts.AddDefaulted_GetRef();
-        Part.bSmall = Show == EEffectShow::Small;
         Part.Effect = Layer.Value->Effect;
         Part.Route = bDecor ? &Set->Decor : IsDanger(Cue.Cue) ? &Set->Danger : bOwn ? &Set->Own : &Set->Others;
-        Part.Volume = Part.Route->Volume * (Part.bSmall ? SmallVolume : 1.0f);
+        Part.Volume = Part.Route->Volume;
         if (!Layer.Value->Sounds.IsEmpty())
         {
             int32& Last = LastTakes.FindOrAdd(Layer.Value, INDEX_NONE);
@@ -416,7 +413,6 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 Effect->SetVariableFloat(TEXT("User.Seconds"), Cue.Seconds);
                 Effect->SetVariableFloat(TEXT("User.Length"), Place.LengthCm);
                 Effect->SetVariableFloat(TEXT("User.Width"), Place.WidthCm);
-                Effect->SetVariableFloat(TEXT("User.Small"), Part.bSmall ? 1.0f : 0.0f);
                 Effect->Activate();
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
                 Lasting.Effects.Add(Effect);
