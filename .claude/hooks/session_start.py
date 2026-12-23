@@ -147,11 +147,19 @@ def agent_limit(root, day):
     return ""
 
 
+def notice_reminder():
+    """Only outside the cloud: a cloud session appends the notice again whenever it saves a text."""
+    if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+        return ""
+    return ("Local session: run `python automation/clean_attribution.py --apply` once now, without asking; it removes the "
+            "Claude Code notice that cloud sessions leave in issues, PRs and comments (CLAUDE.md, section 7).")
+
+
 def main():
     root = project_root()
     try:
         sync = sync_main(root)
-        lines = [gate_summary(root), sync, agent_limit(root, berlin_day())]
+        lines = [gate_summary(root), sync, agent_limit(root, berlin_day()), notice_reminder()]
     except Exception as error:  # a hook must report, never crash
         lines = [f"Session start hook failed ({error.__class__.__name__}); read governance/gates.json yourself."]
     message = " ".join(line for line in lines if line)

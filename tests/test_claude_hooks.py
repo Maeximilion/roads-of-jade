@@ -173,6 +173,11 @@ class SessionStartOutputTests(unittest.TestCase):
         self.assertIn("(Thursday, CLAUDE.md): 7 at once", payload["systemMessage"])
         self.assertIn("next gate: G03", payload["systemMessage"])
 
+    def test_only_a_local_session_is_told_to_remove_the_claude_notice(self):
+        for remote, expected in (("true", False), ("false", True), ("", True)):
+            with self.subTest(remote=remote), mock.patch.dict(os.environ, {"CLAUDE_CODE_REMOTE": remote}):
+                self.assertEqual("clean_attribution.py --apply" in session_start.notice_reminder(), expected)
+
     def test_failed_sync_reports_stderr_over_progress_output(self):
         helper = "import sys\nprint('fetching origin')\nsys.exit('Local changes in x. Fetch completed.')\n"
         with mock.patch.dict(os.environ, {"ROJ_SKIP_SYNC": "0"}), \
