@@ -220,6 +220,9 @@ private:
     void OnWheel(FKey Key);
     // -RojArenaReadability=<file>: counts for the readability test (docs/readability-test.md); the picture does not change.
     void StartReadability();
+    // -RojArenaLevel=<file>: records all sound of the run and writes how loud it got.
+    void StartLevel();
+    void WriteLevel();
     void MarkPress();
     void OnFrameEnd();
     bool WriteReadability();
@@ -257,6 +260,8 @@ private:
     // What the rows below it were counted with; written again when a setting changes.
     FString ReadabilityHead;
     FString TrialRun;
+    FString LevelFile;
+    int32 MostSounds = 0;
     double TrialEndsAt = -1.0;
     // The graphics quality of this computer, put back after the trial.
     TOptional<Scalability::FQualityLevels> OwnQuality;

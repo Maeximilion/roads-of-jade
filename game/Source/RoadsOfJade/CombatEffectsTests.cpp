@@ -6,6 +6,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "Sound/SoundConcurrency.h"
+#include "SoundLevel.h"
 #include "Particles/ParticleSystem.h"
 #if !UE_SERVER
 #include "NiagaraSystem.h"
@@ -511,6 +513,46 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     Set->Effects.Reset();
     Levels[EEffectSource::Others] = EEffectLevel::Ultra;
     TestEqual(TEXT("The level for others starts only theirs anew"), OtherGlows(), TEXT("Plus7 "));
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectVoicesTest, "RoadsOfJade.CombatEffects.Voices", TestFlags)
+
+bool FCombatEffectVoicesTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    ACombatEffects* Effects = World->SpawnActor<ACombatEffects>();
+    UCombatEffectSet* Set = NewObject<UCombatEffectSet>();
+    Effects->SetUp(Set);
+    int32 Sum = 0;
+    TSet<USoundConcurrency*> Limits;
+    for (const FCombatSoundRoute* Route : { &Set->Danger, &Set->Own, &Set->Others, &Set->Decor })
+    {
+        USoundConcurrency* Voices = Effects->GetVoices(*Route);
+        Limits.Add(Voices);
+        Sum += Voices ? Voices->Concurrency.GetMaxCount() : 1000;
+    }
+    TestEqual(TEXT("Warnings, own blows, those of others and decoration count apart"), Limits.Num(), 4);
+    TestTrue(TEXT("and fit together into the engine's 32 voices"), Sum > 0 && Sum < 32);
+    TestTrue(TEXT("The group shares with the others"), Effects->GetVoices(Set->Group) == Effects->GetVoices(Set->Others));
+    Set->Own.Concurrency = NewObject<USoundConcurrency>();
+    TestTrue(TEXT("The set may bring its own limit"), Effects->GetVoices(Set->Own) == Set->Own.Concurrency);
+
+    // The level of a recording: a tone at half scale, then one sample too loud.
+    TArray<float> Samples;
+    for (int32 Index = 0; Index < 48000; ++Index)
+    {
+        Samples.Add(0.5f * FMath::Sin(UE_TWO_PI * 1000.0f * Index / 48000.0f));
+    }
+    FSoundLevel Level = MeasureLevel(Samples, 1, 48000.0f);
+    TestTrue(TEXT("Half scale"), FMath::IsNearlyEqual(Level.PeakDb, -6.0f, 0.1f) && FMath::IsNearlyEqual(Level.LoudestDb, -9.0f, 0.1f) && Level.Overloaded == 0);
+    Samples[100] = -1.2f;
+    Level = MeasureLevel(Samples, 1, 48000.0f);
+    TestTrue(TEXT("Too loud"), Level.PeakDb > 1.0f && Level.Overloaded == 1);
+    TestEqual(TEXT("Silence"), MeasureLevel({}, 2, 48000.0f).PeakDb, FSoundLevel::SilenceDb);
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
     return true;

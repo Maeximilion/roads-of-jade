@@ -1,6 +1,7 @@
 #include "CombatEffects.h"
 
 #include "Components/AudioComponent.h"
+#include "Sound/SoundConcurrency.h"
 #include "Engine/World.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
@@ -197,6 +198,28 @@ ACombatEffects::ACombatEffects()
     RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.TickGroup = TG_PostPhysics;
+    // Together less than the 32 voices the engine has.
+    const TPair<int32, EMaxConcurrentResolutionRule::Type> Limits[] = { { 6, EMaxConcurrentResolutionRule::StopOldest }, { 8, EMaxConcurrentResolutionRule::StopOldest },
+        { 8, EMaxConcurrentResolutionRule::StopFarthestThenOldest }, { 6, EMaxConcurrentResolutionRule::StopQuietest } };
+    const TCHAR* Names[] = { TEXT("DangerVoices"), TEXT("OwnVoices"), TEXT("OtherVoices"), TEXT("DecorVoices") };
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Voices); ++Index)
+    {
+        Voices[Index] = CreateDefaultSubobject<USoundConcurrency>(Names[Index]);
+        Voices[Index]->Concurrency.SetMaxCount(Limits[Index].Key);
+        Voices[Index]->Concurrency.ResolutionRule = Limits[Index].Value;
+    }
+}
+
+USoundConcurrency* ACombatEffects::GetVoices(const FCombatSoundRoute& Route) const
+{
+    return Route.Concurrency ? Route.Concurrency.Get() : Set && &Route == &Set->Danger ? Voices[0].Get() : Set && &Route == &Set->Own ? Voices[1].Get()
+        : Set && &Route == &Set->Decor ? Voices[3].Get() : Voices[2].Get();
+}
+
+int32 ACombatEffects::CountPlaying() const
+{
+    TInlineComponentArray<UAudioComponent*> Sounds(this);
+    return Sounds.FilterByPredicate([](const UAudioComponent* Sound) { return Sound->IsPlaying(); }).Num();
 }
 
 void ACombatEffects::Tick(const float DeltaSeconds)
@@ -493,10 +516,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             Sound->SetSound(Part.Sound);
             Sound->SoundClassOverride = Part.Route->Class;
             Sound->AttenuationSettings = Part.Route->Attenuation;
-            if (Part.Route->Concurrency)
-            {
-                Sound->ConcurrencySet.Add(Part.Route->Concurrency);
-            }
+            Sound->ConcurrencySet.Add(GetVoices(*Part.Route));
             Sound->SetVolumeMultiplier(Part.Volume);
             Sound->SetWorldLocation(Place.At);
             Sound->RegisterComponent();
