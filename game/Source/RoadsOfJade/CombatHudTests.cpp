@@ -14,6 +14,7 @@
 #include "EngineUtils.h"
 #include "Input/Events.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "GameFramework/PlayerInput.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -45,13 +46,15 @@ struct FHudRig
         Controller = World->SpawnActor<ACombatArenaController>();
         Controller->BarsFile = FPaths::Combine(FPaths::ProjectIntermediateDir(), TEXT("CombatHudTest.json"));
         Window = SNew(SWindow);
-        Hud = SNew(SCombatHud).Controller(Controller);
+        // Without a local player the controller makes none itself.
+        Hud = Controller->Hud = SNew(SCombatHud).Controller(Controller);
         Paint();
     }
 
     ~FHudRig()
     {
         Hud.Reset();
+        Controller->Hud.Reset();
         World->EndPlay(EEndPlayReason::Quit);
         GEngine->DestroyWorldContext(World);
         World->DestroyWorld(false);
@@ -88,6 +91,30 @@ struct FHudRig
         Press(Point);
         Hud->OnMouseButtonUp(Geometry, At(Point));
         Paint();
+    }
+
+    // A real key through the bindings of the controller.
+    void Key(const FKey Pressed, const TOptional<FKey> Held = {})
+    {
+        if (!Controller->PlayerInput)
+        {
+            Controller->InitInputSystem();
+        }
+        const auto Send = [this](const FKey Which, const EInputEvent Event)
+        {
+            Controller->PlayerInput->InputKey(FInputKeyEventArgs::CreateSimulated(Which, Event, Event == IE_Pressed ? 1.0f : 0.0f));
+            Controller->PlayerInput->ProcessInputStack({ Controller->InputComponent }, 0.016f, false);
+        };
+        if (Held)
+        {
+            Send(*Held, IE_Pressed);
+        }
+        Send(Pressed, IE_Pressed);
+        Send(Pressed, IE_Released);
+        if (Held)
+        {
+            Send(*Held, IE_Released);
+        }
     }
 
     void Drag(const FVector2D From, const FVector2D To)
@@ -223,27 +250,60 @@ bool FHudSlotKeyTest::RunTest(const FString& Parameters)
     Hud.Pick(Right);
     Hud.Pick(FIntPoint(-1, 0));
     TestTrue(TEXT("Left of the first is the last; a used slot is replaced"), Hud.PlacePicked(Main) && Bars.Get(Main) == Offered.Last());
-    TestTrue(TEXT("It is saved"), FPaths::FileExists(Rig.Controller->BarsFile));
+    const auto Saved = [&Rig]
+    {
+        FString Text;
+        return FFileHelper::LoadFileToString(Text, *Rig.Controller->BarsFile) ? Text : FString();
+    };
+    TestEqual(TEXT("It is saved"), Saved(), Bars.Save());
 
     Hud.PickEmpty();
     Rig.Paint();
     TestTrue(TEXT("Del and a key empty the slot"), Hud.PlacePicked(Main) && Bars.Get(Main).IsNone());
+    TestEqual(TEXT("That is saved too"), Saved(), Bars.Save());
     Bars.Options.bLockSlots = true;
     Hud.PickEmpty();
-    TestTrue(TEXT("Locked slots stay, and the key does not fight"), Hud.PlacePicked(Own) && Bars.Get(Own) == Offered[3]);
+    TestFalse(TEXT("Locked slots take no choice, so the key fights"), Hud.PlacePicked(Own));
+    Hud.Pick(Right);
+    TestFalse(TEXT("nor an entry"), Hud.PlacePicked(Own));
+    TestEqual(TEXT("and stay as they are"), Bars.Get(Own), Offered[3]);
     Bars.Options.bLockSlots = false;
 
     // Ways out of the choice: Esc, the mouse and the window's own key.
     Hud.Pick(Right);
-    TestTrue(TEXT("Esc takes the choice back first"), Hud.CloseTop() && !Hud.PlacePicked(Main));
+    Hud.ToggleMenu();
+    TestTrue(TEXT("Esc closes only the menu first"), Hud.CloseTop());
+    TestTrue(TEXT("then it takes the choice back"), Hud.CloseTop() && !Hud.PlacePicked(Main));
     Hud.Pick(Right);
-    TestFalse(TEXT("the window is still open"), !Hud.PlacePicked(Main));
+    TestTrue(TEXT("The window is still open"), Hud.PlacePicked(Main));
     Hud.Pick(Right);
     Rig.Press(FVector2D(960.0, 500.0));
     TestFalse(TEXT("A click takes it back"), Hud.PlacePicked(Main));
     Hud.Pick(Right);
     Hud.ToggleWindow(SCombatHud::EWindow::Abilities);
     TestFalse(TEXT("So does closing the window"), Hud.PlacePicked(Main));
+
+    // The same with real keys: they place and empty without fighting, and fight without a choice.
+    const auto Idle = [&Rig] { return Rig.Player().AttackTargetId == 0 && !Rig.Player().bCasting && Rig.Player().QueuedAbility.IsNone() && !Rig.Player().ActiveBuff.IsSet(); };
+    Bars.Assign(Main, Guard);
+    Bars.Clear(Own);
+    Rig.Key(EKeys::K);
+    Rig.Key(EKeys::Right);
+    Rig.Key(EKeys::Right);
+    Rig.Key(EKeys::Down);
+    Rig.Key(EKeys::Zero, EKeys::LeftAlt);
+    TestTrue(TEXT("Right and down, Alt and 0"), Bars.Get(Own) == Offered[3] && Idle());
+    Rig.Key(EKeys::Down);
+    Rig.Key(EKeys::Left);
+    Rig.Key(EKeys::Up);
+    Rig.Key(EKeys::Seven);
+    TestTrue(TEXT("Left and up around the edge, 7"), Bars.Get(Main) == Offered[Offered.Num() - 3] && Idle());
+    Rig.Key(EKeys::Delete);
+    Rig.Key(EKeys::Seven);
+    TestTrue(TEXT("Del and 7"), Bars.Get(Main).IsNone() && Idle());
+    Bars.Assign(Main, Guard);
+    Rig.Key(EKeys::Seven);
+    TestTrue(TEXT("Without a choice the key fights"), Rig.Player().ActiveBuff.IsSet() && Bars.Get(Main) == Guard);
     return true;
 }
 
@@ -451,15 +511,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHudUnleashKeyTest, "RoadsOfJade.CombatHud.Unle
 bool FHudUnleashKeyTest::RunTest(const FString& Parameters)
 {
     FHudRig Rig;
-    Rig.Controller->InitInputSystem();
-    const auto Tab = [&Rig]
-    {
-        for (const EInputEvent Event : { IE_Pressed, IE_Released })
-        {
-            Rig.Controller->PlayerInput->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::Tab, Event, Event == IE_Pressed ? 1.0f : 0.0f));
-            Rig.Controller->PlayerInput->ProcessInputStack({ Rig.Controller->InputComponent }, 0.016f, false);
-        }
-    };
+    const auto Tab = [&Rig] { Rig.Key(EKeys::Tab); };
     const ACombatArenaMode* Arena = Rig.Controller->GetArena();
     FCombatEncounter& Fight = *const_cast<FCombatEncounter*>(Arena->GetEncounter());
     const auto Count = [&Fight](const ECombatEventType Type) { return Fight.GetEvents().FilterByPredicate([Type](const FCombatEvent& Event) { return Event.Type == Type; }).Num(); };

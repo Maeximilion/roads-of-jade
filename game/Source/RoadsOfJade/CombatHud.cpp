@@ -156,20 +156,27 @@ void SCombatHud::ToggleWindow(const EWindow Window)
 
 void SCombatHud::Pick(const FIntPoint Step)
 {
-    const TArray<FName> Content = Controller.IsValid() && OpenWindows.Contains(EWindow::Abilities) ? Controller->GetArena()->GetWindowContent() : TArray<FName>();
+    const TArray<FName> Content = Controller.IsValid() ? Controller->GetArena()->GetWindowContent() : TArray<FName>();
     if (!Content.IsEmpty())
     {
         const int32 Old = Picked ? Content.Find(*Picked) : INDEX_NONE;
-        Picked = Content[Old == INDEX_NONE ? 0 : (Old + Step.X + AbilityColumns * Step.Y + Content.Num()) % Content.Num()];
+        SetPicked(Content[Old == INDEX_NONE ? 0 : (Old + Step.X + AbilityColumns * Step.Y + Content.Num()) % Content.Num()]);
     }
 }
 
-void SCombatHud::PickEmpty()
+void SCombatHud::SetPicked(const FName Content)
 {
-    if (OpenWindows.Contains(EWindow::Abilities))
+    if (!Controller.IsValid() || !OpenWindows.Contains(EWindow::Abilities))
     {
-        Picked = NAME_None;
+        return;
     }
+    // Locked slots take nothing, so the keys go on fighting.
+    if (Controller->Bars.Options.bLockSlots)
+    {
+        NoticeSlotsLocked();
+        return;
+    }
+    Picked = Content;
 }
 
 bool SCombatHud::PlacePicked(const FActionSlotRef Slot)
@@ -179,19 +186,25 @@ bool SCombatHud::PlacePicked(const FActionSlotRef Slot)
         return false;
     }
     FActionBars& Bars = Controller->Bars;
-    const EActionBarResult Result = Picked->IsNone() ? Bars.Clear(Slot) : Bars.Assign(Slot, *Picked);
-    if (Result == EActionBarResult::SlotsLocked)
+    if (Picked->IsNone())
     {
-        Notice(LOCTEXT("SlotsLocked", "The slots are locked"), NAME_None);
+        Bars.Clear(Slot);
+        Notice(LOCTEXT("SlotCleared", "Slot cleared"), NAME_None);
     }
     else
     {
-        Notice(Picked->IsNone() ? LOCTEXT("SlotCleared", "Slot cleared") : FText::Format(LOCTEXT("SlotFilled", "Placed: {0}"), CombatHudText::NameOf(*Picked)), NAME_None);
-        Save();
+        Bars.Assign(Slot, *Picked);
+        Notice(FText::Format(LOCTEXT("SlotFilled", "Placed: {0}"), CombatHudText::NameOf(*Picked)), NAME_None);
     }
+    Save();
     // One choice, one key: the next one fights again.
     Picked.Reset();
     return true;
+}
+
+void SCombatHud::NoticeSlotsLocked()
+{
+    Notice(LOCTEXT("SlotsLocked", "The slots are locked"), NAME_None);
 }
 
 bool SCombatHud::IsAnnounced(const FCombatant& Foe)
@@ -206,14 +219,22 @@ bool SCombatHud::Threatens(const FCombatant& Foe, const FIntPoint PointCm)
 
 bool SCombatHud::CloseTop()
 {
-    const bool bAnything = bMenuOpen || !OpenWindows.IsEmpty();
-    if (!bMenuOpen && bAnything && !Picked)
+    if (bMenuOpen)
     {
-        OpenWindows.Pop();
+        bMenuOpen = false;
+        return true;
     }
-    Picked.Reset();
-    bMenuOpen = false;
-    return bAnything;
+    if (Picked)
+    {
+        Picked.Reset();
+        return true;
+    }
+    if (OpenWindows.IsEmpty())
+    {
+        return false;
+    }
+    OpenWindows.Pop();
+    return true;
 }
 
 int32 SCombatHud::ShownOrbs(const FCombatant& Self) const
@@ -578,7 +599,7 @@ void SCombatHud::DragTo(const FVector2D Local)
             Drag.bActive = !Drag.bRefused;
             if (Drag.bRefused)
             {
-                Notice(LOCTEXT("SlotsLocked", "The slots are locked"), NAME_None);
+                NoticeSlotsLocked();
             }
         }
         break;

@@ -52,7 +52,7 @@ public:
     // Filling slots by keyboard, while the ability window is open: Step chooses the next entry, one column and one row
     // at a time; the empty choice clears a slot. The next slot key places it.
     void Pick(FIntPoint Step);
-    void PickEmpty();
+    void PickEmpty() { SetPicked(NAME_None); }
     // False when nothing is chosen: then the key uses its slot as always.
     bool PlacePicked(RoadsOfJade::FActionSlotRef Slot);
     // Esc: the menu first, then the choice, then the top-most window; false when nothing was open.
@@ -183,6 +183,8 @@ private:
     const FHit* HitAt(FVector2D Local) const;
     void Save() const;
     void ToggleOption(int32 Option);
+    void SetPicked(FName Content);
+    void NoticeSlotsLocked();
     void Click(const FHit& Hit);
     void DragTo(FVector2D Local);
     static int32 GetDisplayFocus(const RoadsOfJade::FCombatant& Self, int64 Now);
