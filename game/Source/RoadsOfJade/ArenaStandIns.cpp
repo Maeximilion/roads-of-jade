@@ -64,8 +64,10 @@ AArenaFigures::AArenaFigures()
     Exposure->Settings.AutoExposureBias = -0.6f;
 }
 
-void AArenaFigures::Show(const UArenaStandIns& StandIns)
+void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
 {
+    Fill->SetVisibility(bLight);
+    Exposure->bEnabled = bLight;
     Fill->SetCubemap(LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayLightTextureCube.GrayLightTextureCube")));
     Player->SetSkeletalMesh(StandIns.PlayerMesh);
     Player->SetRelativeTransform(StandIns.PlayerPlacement);

@@ -102,4 +102,4 @@ Write the person's own words, without helping. One line per run and question.
 
 ## Not covered
 
-Competing effects of other players, the raid sample and ten unleashed players side by side need groups or stand-in players and the real effects.
+Competing effects, the raid sample and ten unleashed players side by side can be played with [other players](combat-arena.md#other-players-optional) in the arena, `-RojArenaOthers=9`. They wait for the real effects, and effects of a group for [#142](https://github.com/Maeximilion/roads-of-jade/issues/142).

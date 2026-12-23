@@ -256,7 +256,20 @@ void ACombatArenaMode::StartPlay()
     }
     // Without models too, for its soft light: the camera turns, and the side away from the one light would be black.
     ShowStandIns(StandIns ? *StandIns : *GetDefault<UArenaStandIns>());
-    StartFight(0);
+    FParse::Value(FCommandLine::Get(), TEXT("RojArenaOthers="), OtherCount);
+    OtherCount = FMath::Clamp(OtherCount, 0, FArenaOthers::Most);
+    UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    for (int32 Index = 0; Index < OtherCount; ++Index)
+    {
+        AArenaFigures* Other = OtherFigures.Add_GetRef(GetWorld()->SpawnActor<AArenaFigures>());
+        Other->Show(StandIns ? *StandIns : *GetDefault<UArenaStandIns>(), false);
+        OtherShapes.Add(SpawnPrimitive(Cylinder, FVector::ZeroVector, BodySize, FLinearColor(0.12f, 0.2f, 0.45f)));
+        OtherShapes.Add(SpawnPrimitive(Cube, FVector::ZeroVector, FVector(0.6, 0.6, 1.2), FLinearColor(0.3f, 0.26f, 0.2f)));
+        OtherShapes.Last(1)->SetActorHiddenInGame(Other->HasPlayer());
+        OtherShapes.Last()->SetActorHiddenInGame(Other->HasOpponent());
+    }
+    // Among others the player can unleash at once, so that ten of them can be judged side by side.
+    StartFight(OtherCount > 0 ? GetBaseCombatRules().Unleash.MaxOrbs : 0);
     // Begin play only now: the controller reads the fight to set up its bars.
     Super::StartPlay();
 }
@@ -278,6 +291,7 @@ void ACombatArenaMode::StartFight(const int32 Orbs)
         Controller->GetPawn()->SetActorLocation(FVector(0.0, 0.0, 0.0));
     }
     SpawnOpponent();
+    Others.Join(*Encounter, ArenaCharacter(), OtherCount, GetNowMs());
 }
 
 void ACombatArenaMode::SpawnOpponent()
@@ -339,6 +353,7 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
     {
         Encounter->MoveCombatant(PlayerId, ToCm(Pawn->GetActorLocation()), Now);
     }
+    Others.Play(*Encounter, Now);
     Encounter->AdvanceTo(Now);
 
     // The reward system decides each kill once.
@@ -392,6 +407,26 @@ void ACombatArenaMode::Tick(const float DeltaSeconds)
         }
     }
     PlaceFigures(DeltaSeconds);
+    PlaceOthers(DeltaSeconds);
+}
+
+void ACombatArenaMode::PlaceOthers(const float DeltaSeconds)
+{
+    for (int32 Index = 0; Index < OtherFigures.Num(); ++Index)
+    {
+        const FArenaOthers::FOther& Other = Others.Get()[Index];
+        AArenaFigures& Shown = *OtherFigures[Index];
+        const FVector At = GetCombatantLocation(Other.PlayerId) + FVector(0.0, 0.0, GroundZ);
+        const FVector TargetAt = GetCombatantLocation(Other.TargetId) + FVector(0.0, 0.0, GroundZ);
+        const bool bUnleashed = Encounter->Find(Other.PlayerId)->UnleashState == EUnleashState::Active;
+        const float Scale = FMath::FInterpConstantTo(static_cast<float>(Shown.GetPlayer()->GetComponentScale().X), bUnleashed ? UnleashedScale : 1.0f,
+            DeltaSeconds, (UnleashedScale - 1.0f) / GrowSeconds);
+        Shown.FollowPlayer(At, TargetAt, Scale, DeltaSeconds);
+        Shown.FollowOpponent(Shown.HasOpponent() ? TargetAt : TOptional<FVector>(), At, DeltaSeconds);
+        OtherShapes[2 * Index]->SetActorLocation(At - FVector(0.0, 0.0, GroundZ * Scale));
+        OtherShapes[2 * Index]->SetActorScale3D(BodySize * Scale);
+        OtherShapes[2 * Index + 1]->SetActorLocation(TargetAt + FVector(0.0, 0.0, 60.0));
+    }
 }
 
 ECombatResult ACombatArenaMode::UseContent(const FName Content)
@@ -513,7 +548,12 @@ void ACombatArenaController::BeginPlay()
             Reasons.ParseIntoArray(Parts, TEXT("+"));
             TArray<FName> Names;
             Algo::Transform(Parts, Names, [](const FString& Part) { return FName(*Part); });
-            Effects->SetWeapon(Blade, Figures->GetBladeCm(), Names);
+            Effects->SetWeapon(Place->GetPlayerId(), Blade, Figures->GetBladeCm(), Names);
+            for (int32 Index = 0; Index < Place->GetOthers().Num(); ++Index)
+            {
+                const AArenaFigures& Other = *Place->GetOtherFigures()[Index];
+                Effects->SetWeapon(Place->GetOthers()[Index].PlayerId, Other.GetBlade(), Other.GetBladeCm(), Names);
+            }
         }
     }
     if (FParse::Value(FCommandLine::Get(), TEXT("RojArenaCheck="), CheckFolder))

@@ -430,7 +430,7 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
         return FString(Runs(Fire) ? TEXT("Fire ") : TEXT("")) + (Runs(Plus7) ? TEXT("Plus7 ") : TEXT("")) + (Runs(NAME_None) ? TEXT("Bare") : TEXT(""));
     };
     TestEqual(TEXT("No weapon in the hand"), Glows(), TEXT(""));
-    Effects->SetWeapon(Blade, 64.0f, { Fire, Plus7 });
+    Effects->SetWeapon(Scene->Player, Blade, 64.0f, { Fire, Plus7 });
     TestEqual(TEXT("Worn"), Glows(), TEXT("Plus7 "));
     TInlineComponentArray<UAudioComponent*> Sounds(Effects);
     // Only with an audio device, as in the test above.
@@ -441,16 +441,16 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The channel changes nothing"), Glows(), TEXT("Plus7 "));
     Scene->Fight.AdvanceTo(1500);
     TestEqual(TEXT("Unleashed: both reasons at once"), Glows(), TEXT("Fire Plus7 "));
-    Effects->SetWeapon(nullptr, 0.0f, {});
+    Effects->SetWeapon(Scene->Player, nullptr, 0.0f, {});
     TestEqual(TEXT("Put away"), Glows(), TEXT(""));
     // Without an element or an upgrade only the unleashing makes the blade glow.
     Set->Effects.Add(Entry(ECombatCue::WeaponGlow, NAME_None, NAME_None, true));
-    Effects->SetWeapon(Blade, 64.0f, {});
+    Effects->SetWeapon(Scene->Player, Blade, 64.0f, {});
     TestEqual(TEXT("A plain unleashed blade"), Glows(), TEXT("Bare"));
     Scene->Fight.AdvanceTo(61500);
     TestEqual(TEXT("and after the end"), Glows(), TEXT(""));
 
-    Effects->SetWeapon(Blade, 64.0f, { Plus7 });
+    Effects->SetWeapon(Scene->Player, Blade, 64.0f, { Plus7 });
     TestEqual(TEXT("Worn again"), Glows(), TEXT("Plus7 "));
     TUniquePtr<FScene> First = MoveTemp(Scene);
     Scene = MakeUnique<FScene>(RoadBandit, 0);
@@ -480,6 +480,27 @@ bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The same level lets it run"), Glows(), TEXT("Plus7 "));
     Levels[EEffectSource::Own] = EEffectLevel::Reduced;
     TestEqual(TEXT("Another level starts it anew"), Glows(), TEXT(""));
+
+    // Another player's weapon: its own unleashing and the level for others decide, not the player's.
+    Set->Effects = { Entry(ECombatCue::WeaponGlow, Fire, NAME_None, true), Entry(ECombatCue::WeaponGlow, Plus7) };
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    FCharacterProfile Character = FCharacterProfile::Create(FName(TEXT("China"))).GetValue();
+    verify(Character.TryEquipWeapon(Hengdao));
+    const int32 Other = Scene->Fight.AddPlayer(Character, { 0, 500 });
+    Effects->SetWeapon(Other, Blade, 64.0f, { Fire });
+    const auto OtherGlows = [&]
+    {
+        const FString Own = Glows();
+        return Own + (Effects->IsRunning(ECombatCue::WeaponGlow, Other) ? TEXT("other") : TEXT(""));
+    };
+    TestEqual(TEXT("Only the own one glows"), OtherGlows(), TEXT("Plus7 "));
+    Scene->Fight.SetOrbs(Other, 5);
+    Scene->Fight.Unleash(Other, 0);
+    Scene->Fight.AdvanceTo(1500);
+    TestEqual(TEXT("The other one is unleashed"), OtherGlows(), TEXT("Plus7 other"));
+    Set->Effects.Reset();
+    Levels[EEffectSource::Others] = EEffectLevel::Reduced;
+    TestEqual(TEXT("The level for others starts only theirs anew"), OtherGlows(), TEXT("Plus7 "));
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
     return true;
