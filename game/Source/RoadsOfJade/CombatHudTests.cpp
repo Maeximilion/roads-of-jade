@@ -319,24 +319,65 @@ bool FHudSlotStateTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A defeated target"), Fight.Find(Weak)->IsDefeated() && View(Cut).bInvalidTarget);
     TestTrue(TEXT("The shared cooldown sweeps without seconds"), View(Cut).CooldownShare > 0.0f && View(Cut).CooldownSeconds == 0);
 
-    Fight.SelectTarget(Self, Foe, Now());
+    // From here on the arena's clock follows the fight's.
+    const int32 Dummy = Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 1000000 });
+    const auto GoTo = [&Rig, &Fight](const int64 AtMs)
+    {
+        Fight.AdvanceTo(AtMs);
+        Rig.World->TimeSeconds = AtMs / 1000.0;
+        Rig.Paint();
+    };
+    Fight.SelectTarget(Self, Dummy, Now());
     Fight.StartAbility(Self, Slash, Now());
     TestTrue(TEXT("The next one waits"), View(Slash).bQueued && !View(Slash).bActive);
-    Fight.AdvanceTo(Rig.Player().GlobalReadyMs);
+    GoTo(Rig.Player().GlobalReadyMs);
     TestTrue(TEXT("It casts"), View(Slash).bActive && !View(Slash).bQueued);
-    Rig.Paint();
     TestTrue(TEXT("Nothing was interrupted yet"), Rig.Hud->GetInterruptedCast().IsNone());
-    Fight.MoveCombatant(Self, FIntPoint(10, 0), Rig.Player().CastEndsMs - 1);
+    GoTo(Rig.Player().CastEndsMs - 1);
+    Fight.MoveCombatant(Self, FIntPoint(10, 0), Now());
     Rig.Paint();
     TestTrue(TEXT("A step interrupts it, and the bar says so"), !Rig.Player().bCasting && Rig.Hud->GetInterruptedCast() == Slash);
+    const int64 Broken = Now();
+    GoTo(Broken + 699);
+    TestEqual(TEXT("for 0.7 s"), Rig.Hud->GetInterruptedCast(), Slash);
+    GoTo(Broken + 700);
+    TestTrue(TEXT("and no longer"), Rig.Hud->GetInterruptedCast().IsNone());
+
+    // A bolt is broken off late, and a slash that waited for it lands within the 0.7 s.
+    GoTo(FMath::Max(Now(), Rig.Player().GlobalReadyMs));
+    TestEqual(TEXT("A bolt"), Fight.StartAbility(Self, TEXT("FireBolt"), Now()), ECombatResult::Accepted);
+    GoTo(Now() + 900);
+    Fight.CancelCast(Self, Now());
+    Rig.Paint();
+    TestEqual(TEXT("It is broken off"), Rig.Hud->GetInterruptedCast(), FName(TEXT("FireBolt")));
+    Fight.StartAbility(Self, Slash, Now());
+    GoTo(Rig.Player().GlobalReadyMs);
+    TestTrue(TEXT("The slash casts"), View(Slash).bActive);
+    GoTo(Rig.Player().CastEndsMs);
+    TestTrue(TEXT("The sign of the bolt does not come back after it"), !Rig.Player().bCasting && Rig.Hud->GetInterruptedCast().IsNone());
+    TestTrue(TEXT("An own cooldown shows its seconds"), View(Slash).CooldownShare > 0.9f && View(Slash).CooldownSeconds == 6);
+
+    Fight.StartAttack(Self, Now());
+    TestTrue(TEXT("The attack runs"), View(AttackAction).bActive);
+    // It comes back faster than cuts spend it, so the test takes it away.
+    FCombatant& Tired = *const_cast<FCombatant*>(Fight.Find(Self));
+    Tired.Focus = 0;
+    Tired.FocusUpdatedMs = Now();
+    TestTrue(TEXT("Too little focus"), View(Cut).bLowFocus && !View(Cut).bInvalidTarget);
+    Fight.CancelCast(Self, Now());
+    TestFalse(TEXT("Not sitting"), View(SitAction).bActive);
+    GoTo(Rig.Player().GlobalReadyMs);
+    UseBarContent(Fight, Self, SitAction, Now());
+    TestTrue(TEXT("Sitting"), View(SitAction).bActive);
 
     TestEqual(TEXT("A potion counts"), View(Potion).Count, 20);
     TestTrue(TEXT("An ability does not"), View(Cut).Count == INDEX_NONE);
-    // Every refusal the player can meet has words of its own.
+    // The refusals the player can meet have words of their own.
     const FString Fallback = CombatHudText::Refusal(ECombatResult::UnknownCaster, Cut, &Rig.Player(), 0).ToString();
     for (const ECombatResult Reason : { ECombatResult::TargetOutOfRange, ECombatResult::NotEnoughFocus, ECombatResult::NoTarget, ECombatResult::TargetDefeated,
              ECombatResult::TargetHidden, ECombatResult::TargetGone, ECombatResult::TargetNotHostile, ECombatResult::NoPotion, ECombatResult::AbilityCooldown,
-             ECombatResult::PotionCooldown, ECombatResult::AbilityNotEquipped, ECombatResult::NotEnoughOrbs })
+             ECombatResult::PotionCooldown, ECombatResult::AbilityNotEquipped, ECombatResult::NotEnoughOrbs, ECombatResult::Seated, ECombatResult::HealthFull,
+             ECombatResult::CasterDefeated, ECombatResult::AlreadyCasting, ECombatResult::AlreadyUnleashed, ECombatResult::LevelTooLow })
     {
         const FString Text = CombatHudText::Refusal(Reason, Reason == ECombatResult::PotionCooldown ? Potion : Cut, &Rig.Player(), 0).ToString();
         TestTrue(FString::Printf(TEXT("Reason %d: %s"), static_cast<int32>(Reason), *Text), !Text.IsEmpty() && Text != Fallback);

@@ -1070,7 +1070,7 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     const FVector2D SlotsSize(130.0 * U, AutoSize.Y);
     const FVector2D Slots = At + FVector2D(Width - SlotsSize.X, 341.0 * U);
     Paint.Text(At + FVector2D(0.0, 351.5 * U), LOCTEXT("SlotContent", "Content of the slots"), 13.0f, Dim, LeftMiddle);
-    PaintButton(Paint, Slots, SlotsSize, Options.bLockSlots ? LOCTEXT("SlotsLocked", "Locked") : bSlotsResetAsked ? LOCTEXT("SlotsResetSure", "Really reset?")
+    PaintButton(Paint, Slots, SlotsSize, Options.bLockSlots ? LOCTEXT("SlotsResetLocked", "Locked") : bSlotsResetAsked ? LOCTEXT("SlotsResetSure", "Really reset?")
         : LOCTEXT("SlotsReset", "First layout"), bSlotsResetAsked);
     Hits.Add({ FBox2D(Slots, Slots + SlotsSize), EHit::SlotsReset });
 }

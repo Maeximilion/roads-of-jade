@@ -268,6 +268,11 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
             break;
         }
     }
+    if (Self->bCasting)
+    {
+        // The next cast takes the place of the sign; when it succeeds, the old one must not come back.
+        InterruptedCast = NAME_None;
+    }
     Numbers.RemoveAll([Now](const FFloatingNumber& Number) { return Now - Number.StartMs > NumberMs; });
     Flights.RemoveAll([Now](const FOrbFlight& Flight) { return Now - Flight.StartMs > FlightMs; });
 
@@ -288,8 +293,7 @@ int32 SCombatHud::GetDisplayFocus(const FCombatant& Self, const int64 Now)
 
 FName SCombatHud::GetInterruptedCast() const
 {
-    const FCombatant* Self = Player();
-    return Self && !Self->bCasting && NowMs() - InterruptedMs < InterruptedShownMs ? InterruptedCast : NAME_None;
+    return NowMs() - InterruptedMs < InterruptedShownMs ? InterruptedCast : NAME_None;
 }
 
 SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
