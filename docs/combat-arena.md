@@ -36,6 +36,12 @@ The arena can show models of your own computer instead of the cylinder and the b
 
 The player turns to where it runs and at rest to the opponent; the opponent faces the player and slides to each step the rules make. One model is enough; the other side keeps its primitive. Attacks, hits and a defeat have no animation. The size of a model is a placeholder: it changes no range and decides nothing about the enemy.
 
+## Other players (optional)
+
+`-RojArenaOthers=<1 to 9>` puts stand-in players beside the player, in two rows left and right of the way to the opponent, for judging the player's own signals among competing effects. Each fights a target of its own that never dies and never strikes, uses the attack and three abilities and unleashes again and again; one of them acts every 0.4 s. The player starts with a full cord, so with nine of them ten can be unleashed side by side.
+
+They are strangers and exist only in the arena: no group, no healing, no loot. They change nothing about the player's own fight, and heavy attacks pass them by. In the scripted check only the first opponent draws the same attacks as without them, because the draw depends on the enemy's number. They are blue cylinders with a box each, or the [local stand-ins](#local-stand-ins-optional) with their weapon. For the [effect levels](combat-signals.md#effect-levels) they count as others. The HUD shows the damage they deal as well.
+
 ## Controls
 
 | Input | Action |
@@ -81,7 +87,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `RoadsOfJade.HudMotion` | 2 | The sliding bar with its ghost at any frame rate, and the order in which the cord burns down |
 | `RoadsOfJade.CombatHud` | 4 | The HUD in an arena world under mouse events: click, drag and lost drag on slots, the settings window, the size slider, moving the bar and a window, Esc, the attack slot, a click that queues, the auto attack option, the effect levels, who gets the mouse wheel, the round button in both arrangements, that only a Unique's heavy attack is announced, and that its lane lies where the server hits |
 | `RoadsOfJade.Readability` | 1 | Which heavy attacks count as walked out of or as a hit, in several fights and beside another player, and the median and 95% of the response times, and a trial with practice, its end and its result |
-| `RoadsOfJade.CombatArena` | 5 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight and a weapon hangs in the hand with the ends and direction of its blade, shown with engine meshes, so the test needs no local model |
+| `RoadsOfJade.CombatArena` | 6 | Each new opponent becomes the target at any distance; walking follows the camera's view and the pawn the server's steps; the wheel keeps the camera between its nearest and farthest distance; an unleashed player grows and shrinks while place, reach, the area where it is hit and the camera stay the same; stand-ins follow the fight and a weapon hangs in the hand with the ends and direction of its blade, shown with engine meshes, so the test needs no local model; nine other players strike and unleash without changing the own fight |
 
 ## What differs from the template
 

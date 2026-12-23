@@ -59,7 +59,8 @@ class AArenaFigures : public AActor
 
 public:
     AArenaFigures();
-    void Show(const UArenaStandIns& StandIns);
+    // Only the first figures bring the light; more of it would add up.
+    void Show(const UArenaStandIns& StandIns, bool bLight = true);
 
     bool HasPlayer() const;
     bool HasOpponent() const;

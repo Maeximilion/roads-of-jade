@@ -217,8 +217,8 @@ public:
     void Follow(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, USceneComponent* OwnFigure,
         FVector CameraAt, double GroundZ);
 
-    // The blade of the player's own weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away.
-    void SetWeapon(USceneComponent* InBlade, float InBladeCm, const TArray<FName>& Reasons);
+    // The blade of a player's weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away.
+    void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons);
 
     // What the set and the effect levels give for a cue; draws the takes.
     TArray<RoadsOfJade::FCombatPart> Choose(const RoadsOfJade::FCombatCue& Cue, bool bOwn, const RoadsOfJade::FEffectLevels& Levels, double DistanceCm);
@@ -251,7 +251,7 @@ private:
         bool operator==(const FGlow&) const = default;
     };
     // The glow is a state of the player, not an event of the fight.
-    void FollowWeapon(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt, double GroundZ);
+    void FollowWeapons(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt, double GroundZ);
 
     UPROPERTY()
     TObjectPtr<UCombatEffectSet> Set;
@@ -263,9 +263,13 @@ private:
     TMap<const FCombatEffectLayer*, int32> LastTakes;
     FRandomStream Random{ 1 };
 
-    TWeakObjectPtr<USceneComponent> Blade;
-    float BladeCm = 0.0f;
-    TArray<FName> GlowReasons;
-    // What glows now.
-    FGlow Glow;
+    struct FWorn
+    {
+        TWeakObjectPtr<USceneComponent> Blade;
+        float BladeCm = 0.0f;
+        TArray<FName> Reasons;
+        // What glows now.
+        FGlow Glow;
+    };
+    TMap<int32, FWorn> Weapons;
 };

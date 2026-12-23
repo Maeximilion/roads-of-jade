@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "ActionBars.h"
+#include "ArenaOthers.h"
 #include "CombatRules.h"
 #include "Containers/Queue.h"
 #include "GameFramework/GameModeBase.h"
@@ -96,6 +97,9 @@ public:
     // Shows local models instead of the cylinder and the box; the fight does not change.
     void ShowStandIns(const UArenaStandIns& StandIns);
     const AArenaFigures* GetFigures() const { return Figures; }
+    // The stand-in players' figures in the order of GetOthers.
+    const TArray<TObjectPtr<AArenaFigures>>& GetOtherFigures() const { return OtherFigures; }
+    const TArray<RoadsOfJade::FArenaOthers::FOther>& GetOthers() const { return Others.Get(); }
     // The yellow lane steps back when the client's effects draw the area themselves.
     void HideDangerPlaceholder() { bDangerPlaceholder = false; }
 
@@ -103,6 +107,7 @@ private:
     void StartFight(int32 Orbs);
     void SpawnOpponent();
     void PlaceFigures(float DeltaSeconds);
+    void PlaceOthers(float DeltaSeconds);
     AActor* SpawnPrimitive(UStaticMesh* Mesh, FVector Location, FVector Scale, FLinearColor Color);
 
     TUniquePtr<RoadsOfJade::FCombatEncounter> Encounter;
@@ -112,6 +117,9 @@ private:
     bool bDangerPlaceholder = true;
     // -RojArenaOpponent=<family>, for example RoadBandit.
     FName OpponentFamily = TEXT("Ershu");
+    // -RojArenaOthers=<1 to 9>: stand-in players who fight and unleash beside the player.
+    int32 OtherCount = 0;
+    RoadsOfJade::FArenaOthers Others;
     double NextOpponentAt = -1.0;
     double RestartAt = -1.0;
 
@@ -125,6 +133,13 @@ private:
     // Local stand-ins and the soft light of the arena.
     UPROPERTY()
     TObjectPtr<AArenaFigures> Figures;
+
+    UPROPERTY()
+    TArray<TObjectPtr<AArenaFigures>> OtherFigures;
+
+    // Cylinder and box of each stand-in player and its target, for want of a model.
+    UPROPERTY()
+    TArray<TObjectPtr<AActor>> OtherShapes;
 
     UPROPERTY()
     TObjectPtr<UStaticMesh> Cube;

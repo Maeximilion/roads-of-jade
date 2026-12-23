@@ -226,7 +226,10 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
             Stop(Lasting);
         }
         Running.Reset();
-        Glow = FGlow();
+        for (TPair<int32, FWorn>& Weapon : Weapons)
+        {
+            Weapon.Value.Glow = FGlow();
+        }
     }
     for (const FCombatCue& Cue : New)
     {
@@ -246,44 +249,49 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
             Running.RemoveAt(Index);
         }
     }
-    FollowWeapon(Fight, OwnId, Levels, CameraAt, GroundZ);
+    FollowWeapons(Fight, OwnId, Levels, CameraAt, GroundZ);
 }
 
-void ACombatEffects::SetWeapon(USceneComponent* InBlade, const float InBladeCm, const TArray<FName>& Reasons)
+void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons)
 {
-    Blade = InBlade;
-    BladeCm = InBladeCm;
-    GlowReasons = Reasons;
+    FWorn& Worn = Weapons.FindOrAdd(PlayerId);
+    Worn.Blade = Blade;
+    Worn.BladeCm = BladeCm;
+    Worn.Reasons = Reasons;
 }
 
-void ACombatEffects::FollowWeapon(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt, const double GroundZ)
+void ACombatEffects::FollowWeapons(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt, const double GroundZ)
 {
-    FGlow Wanted;
-    const FCombatant* Own = Fight.Find(OwnId);
-    if (Blade.IsValid() && Own && !Own->Weapon.IsNone() && !Own->bGone && !Own->IsDefeated())
+    for (TPair<int32, FWorn>& Weapon : Weapons)
     {
-        Wanted.Reasons = GlowReasons;
-        Wanted.bUnleashed = Own->UnleashState == EUnleashState::Active;
-        Wanted.Level = Levels[EEffectSource::Own];
-        if (Wanted.Reasons.IsEmpty() && Wanted.bUnleashed)
+        FWorn& Worn = Weapon.Value;
+        FGlow Wanted;
+        const FCombatant* Player = Fight.Find(Weapon.Key);
+        if (Worn.Blade.IsValid() && Player && !Player->Weapon.IsNone() && !Player->bGone && !Player->IsDefeated())
         {
-            Wanted.Reasons.Add(NAME_None);
+            Wanted.Reasons = Worn.Reasons;
+            Wanted.bUnleashed = Player->UnleashState == EUnleashState::Active;
+            Wanted.Level = Levels[Weapon.Key == OwnId ? EEffectSource::Own : EEffectSource::Others];
+            if (Wanted.Reasons.IsEmpty() && Wanted.bUnleashed)
+            {
+                Wanted.Reasons.Add(NAME_None);
+            }
         }
-    }
-    if (Wanted == Glow)
-    {
-        return;
-    }
-    Glow = Wanted;
-    StopAll(ECombatCue::WeaponGlow, OwnId);
-    for (const FName Reason : Glow.Reasons)
-    {
-        FCombatCue Cue;
-        Cue.Cue = ECombatCue::WeaponGlow;
-        Cue.SourceId = OwnId;
-        Cue.Subject = Reason;
-        Cue.bUnleashed = Glow.bUnleashed;
-        Start(Cue, Fight, OwnId, Levels, CameraAt, GroundZ);
+        if (Wanted == Worn.Glow)
+        {
+            continue;
+        }
+        Worn.Glow = Wanted;
+        StopAll(ECombatCue::WeaponGlow, Weapon.Key);
+        for (const FName Reason : Wanted.Reasons)
+        {
+            FCombatCue Cue;
+            Cue.Cue = ECombatCue::WeaponGlow;
+            Cue.SourceId = Weapon.Key;
+            Cue.Subject = Reason;
+            Cue.bUnleashed = Wanted.bUnleashed;
+            Start(Cue, Fight, OwnId, Levels, CameraAt, GroundZ);
+        }
     }
 }
 
@@ -342,8 +350,9 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
     const bool bLasting = IsLasting(Cue.Cue);
     // What lasts on the own character moves with it; everything else stays where it happened.
     const bool bGlow = Cue.Cue == ECombatCue::WeaponGlow;
-    USceneComponent* Carrier = bGlow ? Blade.Get() : bOwn && bLasting && RootComponent->GetAttachParent() ? RootComponent.Get() : nullptr;
-    FCombatPlace Place = bGlow ? FCombatPlace{ FVector::ZeroVector, Carrier->GetComponentRotation(), BladeCm } : PlaceOf(Cue, Fight, GroundZ);
+    const FWorn* Worn = bGlow ? Weapons.Find(Cue.SourceId) : nullptr;
+    USceneComponent* Carrier = bGlow ? Worn->Blade.Get() : bOwn && bLasting && RootComponent->GetAttachParent() ? RootComponent.Get() : nullptr;
+    FCombatPlace Place = bGlow ? FCombatPlace{ FVector::ZeroVector, Carrier->GetComponentRotation(), Worn->BladeCm } : PlaceOf(Cue, Fight, GroundZ);
     if (Carrier)
     {
         // The figure glides after the server's steps; what it carries starts at the figure, not at the step ahead.

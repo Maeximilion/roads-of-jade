@@ -24,13 +24,13 @@ The plugin file lists `Niagara` under `Plugins`. `-LogCmds="LogCombatEffects Ver
 | `HeavyWindUp` | Any enemy starts a heavy attack | At the enemy, +X to its target | To the impact |
 | `DangerArea` | The same for a Unique only (decision 87) | The locked area on the ground | To the impact |
 | `HeavyImpact` | The impact, also when it hits nobody | The locked area on the ground | A moment |
-| `WeaponGlow` | The player wears a weapon that glows | On the blade: origin at its base, +X to the tip, +Z to the edge; moves with it | Until it is put away, death or leaving |
+| `WeaponGlow` | A player wears a weapon that glows | On the blade: origin at its base, +X to the tip, +Z to the edge; moves with it | Until it is put away, death or leaving |
 
 A lane starts at its beginning with +X along it, a circle at its centre. Everything except `Hit` and `WeaponGlow` stands on the ground. Light enemy attacks have no cue before their hit.
 
 ### The glow of a weapon
 
-`Subject` is the reason: an element (`Fire`, `Ice`, `Lightning`) or an upgrade (`Plus3`, `Plus5`, `Plus7`). Each reason starts its own entry, so an element and an upgrade glow together. When the unleashing begins or ends the glow ends and starts anew, so an entry with `bUnleashed` can hold another version for that time. A weapon without a reason glows only while its player is unleashed, with an empty `Subject`. A new fight and another effect level for the player also start it anew.
+`Subject` is the reason: an element (`Fire`, `Ice`, `Lightning`) or an upgrade (`Plus3`, `Plus5`, `Plus7`). Each reason starts its own entry, so an element and an upgrade glow together. When the unleashing begins or ends the glow ends and starts anew, so an entry with `bUnleashed` can hold another version for that time. A weapon without a reason glows only while its player is unleashed, with an empty `Subject`. A new fight and another effect level, for the player or for others, also start it anew.
 
 The blade belongs to the [local stand-in](combat-arena.md#local-stand-ins-optional) of the arena. The server knows neither elements nor upgrades of a weapon yet, so a switch names the reasons:
 
@@ -57,7 +57,7 @@ A system gets four numbers, all optional: `User.Seconds` to the impact or the en
 
 - **Remote clients:** the events are read where the authority runs, as the HUD does. A client on a server needs them replicated first.
 - **Start of a cast and critical hits:** the server reports neither, so neither has a cue.
-- **The glow of others' weapons, elements and upgrades from the server:** the arena shows only the player's own weapon, with the reasons of the switch.
+- **Elements and upgrades from the server:** the arena gives every weapon the reasons of the switch, also those of the [other players](combat-arena.md#other-players-optional).
 - **Groups:** nobody is in a group before [#142](https://github.com/Maeximilion/roads-of-jade/issues/142); until then everyone else counts as others.
 - **Cooking:** effects inside the project would need their folder in the client's cook; none are there yet.
 - **Measured:** picture and sound at most 50 ms apart, ten unleashed players side by side, and frame times wait for the real assets.
@@ -71,5 +71,5 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `Cues` | Every cue of the event log from real fights: the unleashing with success, abort by death and by leaving, a cut and a spell, light and heavy attacks of a bandit and the Ershu, an impact into the void and an enemy removed during its wind-up |
 | `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
-| `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, and its end when put away, at death and its new start in the next fight |
+| `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
 | `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |
