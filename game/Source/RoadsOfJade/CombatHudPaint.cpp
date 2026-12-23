@@ -271,7 +271,7 @@ void SCombatHud::PaintScreenEdge(FCombatHudPainter& Paint) const
         const float Age = static_cast<float>(Now - (Self->UnleashEndsMs - GetBaseCombatRules().Unleash.DurationMs));
         Edge(Rgb(0x0a3b2b, 0.6f * FMath::Clamp(Age / 1200.0f, 0.0f, 1.0f)));
         // The flash over the whole screen is decoration; the cord and the ring show the start at every level.
-        const bool bFlash = ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0) != EEffectShow::Hidden;
+        const bool bFlash = ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0);
         if (Age < FlashMs && !bReducedMotion && bFlash)
         {
             const float Share = Age / FlashMs;
@@ -1030,8 +1030,7 @@ void SCombatHud::PaintSettings(FCombatHudPainter& Paint) const
     // One click goes to the next level; the three follow EEffectSource.
     Paint.Text(At + FVector2D(0.0, 248.0 * U), LOCTEXT("EffectLevels", "Effects"), 13.0f, Dim);
     const FText Sources[] = { LOCTEXT("EffectsOwn", "Own"), LOCTEXT("EffectsGroup", "Group"), LOCTEXT("EffectsOthers", "Others") };
-    const FText Levels[] = { LOCTEXT("EffectSignals", "Signals only"), LOCTEXT("EffectReduced", "Reduced"), LOCTEXT("EffectStandard", "Standard"),
-        LOCTEXT("EffectUltra", "Ultra") };
+    const FText Levels[] = { LOCTEXT("EffectSignals", "Signals only"), LOCTEXT("EffectStandard", "Standard"), LOCTEXT("EffectUltra", "Ultra") };
     static_assert(UE_ARRAY_COUNT(Levels) == static_cast<int32>(EEffectLevel::Count));
     const FVector2D LevelSize((Width - 16.0 * U) / 3.0, 21.0 * U);
     for (int32 Source = 0; Source < UE_ARRAY_COUNT(Sources); ++Source)

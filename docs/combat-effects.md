@@ -47,7 +47,7 @@ The blade belongs to the [local stand-in](combat-arena.md#local-stand-ins-option
 - **`Surfaces`:** enemy family to surface, for example `FieldRat` to `Fur`. The server knows no materials.
 - **`Danger`, `Own`, `Group`, `Others`, `Decor`:** sound class, attenuation, concurrency and volume. `Danger` carries `HeavyWindUp`, `DangerArea` and `HeavyImpact`, `Decor` the layers `Decor` and `Extra`; otherwise it depends on who causes the cue.
 
-A system gets four numbers, all optional: `User.Seconds` to the impact or the end, `User.Length` and `User.Width` in centimetres (a lane's length and full width, a circle's diameter twice) and `User.Small` (1 for `Body` at the level Reduced, else 0). **For a moment without an area the first three are 0,** so a system has to fall back to its own values, or it stays invisible. The sound of a small layer plays at half volume. A lasting sound fades out within 30 ms. A lasting system has to fade by itself after its deactivation, a moment has to end by itself. If the entry that plays for `DangerArea` has an effect in `Signal`, it replaces the arena's yellow lane.
+A system gets three numbers, all optional: `User.Seconds` to the impact or the end, and `User.Length` and `User.Width` in centimetres (a lane's length and full width, a circle's diameter twice). **For a moment without an area all three are 0,** so a system has to fall back to its own values, or it stays invisible. A lasting sound fades out within 30 ms. A lasting system has to fade by itself after its deactivation, a moment has to end by itself. If the entry that plays for `DangerArea` has an effect in `Signal`, it replaces the arena's yellow lane.
 
 ## Server
 

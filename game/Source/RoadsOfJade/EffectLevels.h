@@ -6,11 +6,10 @@
 // server, hits, ranges and timing never depend on it.
 namespace RoadsOfJade
 {
-// Saved as its number.
+// Three levels, owner decision 130.
 enum class EEffectLevel : uint8
 {
     SignalsOnly,
-    Reduced,
     Standard,
     Ultra,
     Count,
@@ -37,15 +36,7 @@ enum class EEffectSource : uint8
     Count,
 };
 
-enum class EEffectShow : uint8
-{
-    Hidden,
-    // Smaller and shorter than authored.
-    Small,
-    Full,
-};
-
-// The player's choice per source. The defaults wait for the owner's comparison (#27).
+// The player's choice per source.
 struct FEffectLevels
 {
     EEffectLevel Levels[static_cast<int32>(EEffectSource::Count)] = { EEffectLevel::Standard, EEffectLevel::Standard, EEffectLevel::Standard };
@@ -54,17 +45,17 @@ struct FEffectLevels
     EEffectLevel operator[](const EEffectSource Source) const { return Levels[static_cast<int32>(Source)]; }
 };
 
-// Where decoration of the group and others ends. Start values for measurements, not decided.
+// Where decoration of the group and others ends. The ranges are start values, not decided.
 struct FEffectLimits
 {
     int32 DecorRangeCm = 3000;
     int32 ExtraRangeCm = 1500;
-    // Effects of the group and others that already play.
-    int32 DecorBudget = 24;
-    int32 ExtraBudget = 8;
+    // Effects of the group and others that already play, at Standard and at Ultra (measured, docs/combat-signals.md).
+    int32 StandardBudget = 24;
+    int32 UltraBudget = 120;
 };
 
-// DistanceCm is from the camera to the effect; PlayingForeign counts the running effects of the group and others.
-EEffectShow ShowEffectLayer(EEffectLayer Layer, EEffectSource Source, const FEffectLevels& Levels, double DistanceCm,
+// Whether a layer is drawn. DistanceCm is from the camera to the effect; PlayingForeign counts the running effects of the group and others.
+bool ShowEffectLayer(EEffectLayer Layer, EEffectSource Source, const FEffectLevels& Levels, double DistanceCm,
     int32 PlayingForeign, const FEffectLimits& Limits = FEffectLimits());
 }
