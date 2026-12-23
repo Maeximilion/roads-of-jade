@@ -385,11 +385,9 @@ ETravelResult FRegionTravel::CancelReturnScroll(const int32 PlayerId, const int6
     return ETravelResult::Accepted;
 }
 
-int32 GetCaravanSpeedPercent(const ECaravanBuild Build, const int32 Tier, const FCaravanSpeedRules& Rules)
+int32 GetCaravanSpeedPercent(const ECaravanBuild Build)
 {
-    const int64 Base = Build == ECaravanBuild::Fast ? Rules.FastPercent : Rules.HeavyPercent;
-    const int64 TierFactor = 100 + int64{Rules.TierBonusPercent} * (FMath::Max(Tier, 1) - 1);
-    return static_cast<int32>(FMath::Min<int64>(100, Base * TierFactor / 100));
+    return Build == ECaravanBuild::Fast ? 96 : 72;
 }
 
 FRouteMeasure MeasureRoute(const FTravelMap& Map, const FName Zone, const TArray<FIntVector>& Points,
