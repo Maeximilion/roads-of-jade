@@ -507,7 +507,7 @@ bool FUnleashOrbsTest::RunTest(const FString& Parameters)
         const int32 Grazer = Fight.AddPlayer(NewCharacter(Hengdao), { 0, -50 });
         const int32 Full = Fight.AddPlayer(NewCharacter(Hengdao), { 0, 20 });
         const int32 Enemy = Fight.AddSpawnZone(Zone(Target, 12))[0];
-        TestTrue(TEXT("The bar of one fighter is full"), Fight.SetOrbs(Full, 5));
+        TestTrue(TEXT("The bar of one fighter is full, that of another partly"), Fight.SetOrbs(Full, 5) && Fight.SetOrbs(B, 3));
         for (const int32 Member : { A, B, Grazer, Full })
         {
             Fight.SelectTarget(Member, Enemy, 0);
@@ -522,7 +522,7 @@ bool FUnleashOrbsTest::RunTest(const FString& Parameters)
         }
         TestEqual(TEXT("The enemy falls"), Fight.GetKills().Num(), 1);
         TestEqual(TEXT("The first fighter gets an orb"), Fight.Find(A)->Orbs, 1);
-        TestEqual(TEXT("The second fighter gets an orb"), Fight.Find(B)->Orbs, 1);
+        TestEqual(TEXT("The second fighter gets one more"), Fight.Find(B)->Orbs, 4);
         TestEqual(TEXT("Below 10% of the hate there is none"), Fight.Find(Grazer)->Orbs, 0);
         TestEqual(TEXT("A full bar stays full"), Fight.Find(Full)->Orbs, 5);
     }
@@ -559,6 +559,8 @@ bool FUnleashOrbsTest::RunTest(const FString& Parameters)
         const int32 Fighter = Fight.AddPlayer(NewCharacter(Hengdao, 40), { 0, 0 });
         const int32 Healer = Fight.AddPlayer(NewCharacter(Bow), { -500, 0 });
         const int32 Visitor = Fight.AddPlayer(NewCharacter(Bow), { -500, 50 });
+        const int32 Protector = Fight.AddPlayer(NewCharacter(Bow), { -500, 100 });
+        Fight.SetOrbs(Protector, 2);
         const int32 Unique = Fight.AddSpawnZone(Zone(Ershu, 1, true))[0];
         Fight.SelectTarget(Fighter, Unique, 0);
         for (int64 AtMs = 0; AtMs < 120000 && !Fight.Find(Unique)->IsDefeated(); AtMs += 1000)
@@ -568,6 +570,8 @@ bool FUnleashOrbsTest::RunTest(const FString& Parameters)
             {
                 Same(*this, TEXT("Four points of healing"), Fight.RecordSupport({ TEXT("fixture-heal"),
                     EContributionKind::Healing, Healer, Fighter, Unique, 4 }, AtMs), ECombatResult::Accepted);
+                Same(*this, TEXT("Four points of protection"), Fight.RecordSupport({ TEXT("fixture-shield"),
+                    EContributionKind::ShieldConsumed, Protector, Fighter, Unique, 4 }, AtMs), ECombatResult::Accepted);
                 Same(*this, TEXT("Three points of healing"), Fight.RecordSupport({ TEXT("fixture-visit"),
                     EContributionKind::Healing, Visitor, Fighter, Unique, 3 }, AtMs), ECombatResult::Accepted);
             }
@@ -575,6 +579,7 @@ bool FUnleashOrbsTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("The Unique falls"), Fight.GetKills().Num(), 1);
         TestEqual(TEXT("The fighter's bar is full"), Fight.Find(Fighter)->Orbs, 5);
         TestEqual(TEXT("Exactly 1% is enough"), Fight.Find(Healer)->Orbs, 5);
+        TestEqual(TEXT("Protection counts as healing does, and fills a partly full bar"), Fight.Find(Protector)->Orbs, 5);
         TestEqual(TEXT("Less than 1% gives nothing"), Fight.Find(Visitor)->Orbs, 0);
     }
     return true;
