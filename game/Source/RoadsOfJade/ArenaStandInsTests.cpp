@@ -6,6 +6,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 
@@ -33,6 +34,35 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     Figures->Show(*StandIns);
     TestTrue(TEXT("Both models"), Figures->HasPlayer() && Figures->HasOpponent());
 
+    // A weapon in the hand: the cone is 1 m high around its origin, so 50 cm of it stand above the grip.
+    StandIns->WeaponMesh = DuplicateObject(StandIns->OpponentMesh.Get(), nullptr);
+    StandIns->WeaponPlacement = FTransform(FRotator(30.0, 40.0, 50.0), FVector(1.0, 2.0, 3.0), FVector(2.0));
+    AddExpectedMessage(TEXT("No weapon in the arena"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    StandIns->WeaponBone = TEXT("FixtureNoBone");
+    Figures->Show(*StandIns);
+    TestNull(TEXT("No bone, no blade"), Figures->GetBlade());
+    StandIns->WeaponBone = StandIns->PlayerMesh->GetRefSkeleton().GetBoneName(0);
+    Figures->Show(*StandIns);
+    if (!TestNotNull(TEXT("A blade"), Figures->GetBlade()))
+    {
+        return false;
+    }
+    const USceneComponent* Blade = Figures->GetBlade();
+    const USceneComponent* Weapon = Blade->GetAttachParent();
+    TestEqual(TEXT("The blade from the origin to the top"), Figures->GetBladeCm(), 100.0f, 0.1f);
+    TestTrue(TEXT("It points to the tip and its top to the edge"), Blade->GetForwardVector().Equals(Weapon->GetUpVector(), 0.001)
+        && Blade->GetUpVector().Equals(Weapon->GetForwardVector(), 0.001));
+    for (const TPair<FName, double>& End : { TPair<FName, double>(TEXT("BladeBase"), 6.0), TPair<FName, double>(TEXT("BladeTip"), 70.0) })
+    {
+        UStaticMeshSocket* Socket = NewObject<UStaticMeshSocket>(StandIns->WeaponMesh);
+        Socket->SocketName = End.Key;
+        Socket->RelativeLocation = FVector(0.0, 0.0, End.Value);
+        StandIns->WeaponMesh->AddSocket(Socket);
+    }
+    Figures->Show(*StandIns);
+    TestEqual(TEXT("The sockets name its ends"), Figures->GetBladeCm(), 128.0f, 0.1f);
+    TestTrue(TEXT("It starts at its base"), Blade->GetComponentLocation().Equals(Weapon->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 6.0)), 0.01));
+
     // Standing, the player faces the opponent; running, the way ahead.
     const FVector Foe(0.0, 500.0, -90.0);
     for (int32 Frame = 0; Frame < 60; ++Frame)
@@ -47,6 +77,7 @@ bool FArenaStandInsTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Running where the player runs"), FMath::Abs(Yaw(Figures->GetPlayer())), 180.0, 1.0);
     TestEqual(TEXT("Exactly where the player is"), Figures->GetPlayer()->GetComponentLocation(), FVector(-480.0, 0.0, -90.0));
     TestEqual(TEXT("In the size of the fight, from the ground up"), Figures->GetPlayer()->GetComponentScale(), FVector(1.12), 0.001f);
+    TestEqual(TEXT("The blade's effects grow with the figure, not with the model's own scale"), Blade->GetComponentScale(), FVector(1.12), 0.001f);
 
     // The opponent appears in place, then slides to each step of the rules and disappears when defeated.
     TestFalse(TEXT("No opponent yet"), Figures->GetOpponent()->IsVisible());

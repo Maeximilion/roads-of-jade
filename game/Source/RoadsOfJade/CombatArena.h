@@ -94,6 +94,7 @@ public:
     FVector GetCombatantLocation(int32 Id) const;
     // Shows local models instead of the cylinder and the box; the fight does not change.
     void ShowStandIns(const UArenaStandIns& StandIns);
+    const AArenaFigures* GetFigures() const { return Figures; }
     // The yellow lane steps back when the client's effects draw the area themselves.
     void HideDangerPlaceholder() { bDangerPlaceholder = false; }
 

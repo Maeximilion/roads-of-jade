@@ -29,7 +29,8 @@ bool IsDanger(const ECombatCue Cue)
 
 bool IsLasting(const ECombatCue Cue)
 {
-    return Cue == ECombatCue::UnleashChannel || Cue == ECombatCue::UnleashAura || Cue == ECombatCue::HeavyWindUp || Cue == ECombatCue::DangerArea;
+    return Cue == ECombatCue::UnleashChannel || Cue == ECombatCue::UnleashAura || Cue == ECombatCue::HeavyWindUp || Cue == ECombatCue::DangerArea
+        || Cue == ECombatCue::WeaponGlow;
 }
 }
 
@@ -225,6 +226,7 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
             Stop(Lasting);
         }
         Running.Reset();
+        Glow = FGlow();
     }
     for (const FCombatCue& Cue : New)
     {
@@ -233,19 +235,63 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
             Start(Cue, Fight, OwnId, Levels, CameraAt, GroundZ);
             continue;
         }
-        for (int32 Index = Running.Num() - 1; Index >= 0; --Index)
-        {
-            if (Running[Index].Cue == Cue.Cue && Running[Index].SourceId == Cue.SourceId)
-            {
-                Stop(Running[Index]);
-                Running.RemoveAt(Index);
-            }
-        }
+        StopAll(Cue.Cue, Cue.SourceId);
     }
     // Who leaves the zone takes the aura along, although the unleashing goes on.
     for (int32 Index = Running.Num() - 1; Index >= 0; --Index)
     {
         if (const FCombatant* Source = Fight.Find(Running[Index].SourceId); !Source || Source->bGone)
+        {
+            Stop(Running[Index]);
+            Running.RemoveAt(Index);
+        }
+    }
+    FollowWeapon(Fight, OwnId, Levels, CameraAt, GroundZ);
+}
+
+void ACombatEffects::SetWeapon(USceneComponent* InBlade, const float InBladeCm, const TArray<FName>& Reasons)
+{
+    Blade = InBlade;
+    BladeCm = InBladeCm;
+    GlowReasons = Reasons;
+}
+
+void ACombatEffects::FollowWeapon(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt, const double GroundZ)
+{
+    FGlow Wanted;
+    const FCombatant* Own = Fight.Find(OwnId);
+    if (Blade.IsValid() && Own && !Own->Weapon.IsNone() && !Own->bGone && !Own->IsDefeated())
+    {
+        Wanted.Reasons = GlowReasons;
+        Wanted.bUnleashed = Own->UnleashState == EUnleashState::Active;
+        Wanted.Level = Levels[EEffectSource::Own];
+        if (Wanted.Reasons.IsEmpty() && Wanted.bUnleashed)
+        {
+            Wanted.Reasons.Add(NAME_None);
+        }
+    }
+    if (Wanted == Glow)
+    {
+        return;
+    }
+    Glow = Wanted;
+    StopAll(ECombatCue::WeaponGlow, OwnId);
+    for (const FName Reason : Glow.Reasons)
+    {
+        FCombatCue Cue;
+        Cue.Cue = ECombatCue::WeaponGlow;
+        Cue.SourceId = OwnId;
+        Cue.Subject = Reason;
+        Cue.bUnleashed = Glow.bUnleashed;
+        Start(Cue, Fight, OwnId, Levels, CameraAt, GroundZ);
+    }
+}
+
+void ACombatEffects::StopAll(const ECombatCue Cue, const int32 SourceId)
+{
+    for (int32 Index = Running.Num() - 1; Index >= 0; --Index)
+    {
+        if (Running[Index].Cue == Cue && Running[Index].SourceId == SourceId)
         {
             Stop(Running[Index]);
             Running.RemoveAt(Index);
@@ -295,8 +341,9 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
     const bool bOwn = Cue.SourceId == OwnId;
     const bool bLasting = IsLasting(Cue.Cue);
     // What lasts on the own character moves with it; everything else stays where it happened.
-    USceneComponent* Carrier = bOwn && bLasting && RootComponent->GetAttachParent() ? RootComponent.Get() : nullptr;
-    FCombatPlace Place = PlaceOf(Cue, Fight, GroundZ);
+    const bool bGlow = Cue.Cue == ECombatCue::WeaponGlow;
+    USceneComponent* Carrier = bGlow ? Blade.Get() : bOwn && bLasting && RootComponent->GetAttachParent() ? RootComponent.Get() : nullptr;
+    FCombatPlace Place = bGlow ? FCombatPlace{ FVector::ZeroVector, Carrier->GetComponentRotation(), BladeCm } : PlaceOf(Cue, Fight, GroundZ);
     if (Carrier)
     {
         // The figure glides after the server's steps; what it carries starts at the figure, not at the step ahead.
@@ -307,7 +354,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
     {
         return;
     }
-    FRunning Lasting{ Cue.Cue, Cue.SourceId };
+    FRunning Lasting{ Cue.Cue, Cue.SourceId, Cue.Subject };
     for (const FCombatPart& Part : Parts)
     {
         if (Part.Sound)
@@ -350,6 +397,11 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             UNiagaraComponent* Effect = Carrier
                 ? UNiagaraFunctionLibrary::SpawnSystemAttached(System, Carrier, NAME_None, Place.At, Place.Facing, EAttachLocation::KeepWorldPosition, true, false, Pool)
                 : UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, Place.At, Place.Facing, FVector::OneVector, true, false, Pool);
+            if (Effect && bGlow)
+            {
+                // It grows and shrinks with the figure, also when it starts while the figure is large.
+                Effect->SetRelativeScale3D(FVector::OneVector);
+            }
             if (Effect)
             {
                 Effect->SetVariableFloat(TEXT("User.Seconds"), Cue.Seconds);
@@ -404,7 +456,10 @@ bool ACombatEffects::ShowsDangerArea(const FName Attack) const
 #endif
 }
 
-bool ACombatEffects::IsRunning(const ECombatCue Cue, const int32 SourceId) const
+bool ACombatEffects::IsRunning(const ECombatCue Cue, const int32 SourceId, const TOptional<FName>& Subject) const
 {
-    return Running.ContainsByPredicate([&](const FRunning& Lasting) { return Lasting.Cue == Cue && Lasting.SourceId == SourceId; });
+    return Running.ContainsByPredicate([&](const FRunning& Lasting)
+    {
+        return Lasting.Cue == Cue && Lasting.SourceId == SourceId && (!Subject || Lasting.Subject == *Subject);
+    });
 }

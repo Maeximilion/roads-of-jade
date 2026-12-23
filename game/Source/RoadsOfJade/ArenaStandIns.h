@@ -32,6 +32,18 @@ public:
     UPROPERTY(EditAnywhere, Category = "Player")
     FTransform PlayerPlacement;
 
+    // Its origin is the middle of the grip, the blade runs along +Z and the edge looks to +X. The sockets BladeBase and
+    // BladeTip name the blade's ends; without them it runs from the origin to the top of the mesh.
+    UPROPERTY(EditAnywhere, Category = "Player")
+    TObjectPtr<UStaticMesh> WeaponMesh;
+
+    // A bone or socket of PlayerMesh.
+    UPROPERTY(EditAnywhere, Category = "Player")
+    FName WeaponBone = TEXT("hand_r");
+
+    UPROPERTY(EditAnywhere, Category = "Player")
+    FTransform WeaponPlacement;
+
     UPROPERTY(EditAnywhere, Category = "Opponent")
     TObjectPtr<UStaticMesh> OpponentMesh;
 
@@ -59,6 +71,10 @@ public:
 
     const USceneComponent* GetPlayer() const { return PlayerRoot; }
     const USceneComponent* GetOpponent() const { return OpponentRoot; }
+    // Rides on the blade: at its base, +X to the tip, +Z to the edge, in the size of the figure. Null without a weapon.
+    USceneComponent* GetBlade() const { return BladeCm > 0.0f ? Blade.Get() : nullptr; }
+    // At the normal size of the figure.
+    float GetBladeCm() const { return BladeCm; }
 
 private:
     UPROPERTY()
@@ -66,6 +82,14 @@ private:
 
     UPROPERTY()
     TObjectPtr<USkeletalMeshComponent> Player;
+
+    UPROPERTY()
+    TObjectPtr<UStaticMeshComponent> Weapon;
+
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Blade;
+
+    float BladeCm = 0.0f;
 
     UPROPERTY()
     TObjectPtr<USceneComponent> OpponentRoot;

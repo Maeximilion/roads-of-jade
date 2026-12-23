@@ -398,6 +398,64 @@ bool FCombatEffectLastingTest::RunTest(const FString& Parameters)
     World->DestroyWorld(false);
     return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectWeaponTest, "RoadsOfJade.CombatEffects.WeaponGlow", TestFlags)
+
+bool FCombatEffectWeaponTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    const FName Fire(TEXT("Fire"));
+    const FName Plus7(TEXT("Plus7"));
+    ACombatEffects* Effects = World->SpawnActor<ACombatEffects>();
+    UCombatEffectSet* Set = NewObject<UCombatEffectSet>();
+    // Fire only has a version for the unleashed blade, so whether it runs tells which version is asked for.
+    Set->Effects = { Entry(ECombatCue::WeaponGlow, Fire, NAME_None, true), Entry(ECombatCue::WeaponGlow, Plus7) };
+    Effects->SetUp(Set);
+    AActor* Figure = World->SpawnActor<AActor>();
+    USceneComponent* Blade = NewObject<USceneComponent>(Figure);
+    Figure->SetRootComponent(Blade);
+    Blade->RegisterComponent();
+
+    TUniquePtr<FScene> Scene = MakeUnique<FScene>(RoadBandit, 0);
+    const auto Glows = [&]
+    {
+        Effects->Follow(Scene->Fight, Scene->Player, FEffectLevels(), Blade, FVector::ZeroVector, -90.0);
+        const auto Runs = [&](const FName Reason) { return Effects->IsRunning(ECombatCue::WeaponGlow, Scene->Player, Reason); };
+        return FString(Runs(Fire) ? TEXT("Fire ") : TEXT("")) + (Runs(Plus7) ? TEXT("Plus7 ") : TEXT("")) + (Runs(NAME_None) ? TEXT("Bare") : TEXT(""));
+    };
+    TestEqual(TEXT("No weapon in the hand"), Glows(), TEXT(""));
+    Effects->SetWeapon(Blade, 64.0f, { Fire, Plus7 });
+    TestEqual(TEXT("Worn"), Glows(), TEXT("Plus7 "));
+    Scene->Fight.SetOrbs(Scene->Player, 5);
+    Scene->Fight.Unleash(Scene->Player, 0);
+    TestEqual(TEXT("The channel changes nothing"), Glows(), TEXT("Plus7 "));
+    Scene->Fight.AdvanceTo(1500);
+    TestEqual(TEXT("Unleashed: both reasons at once"), Glows(), TEXT("Fire Plus7 "));
+    Effects->SetWeapon(nullptr, 0.0f, {});
+    TestEqual(TEXT("Put away"), Glows(), TEXT(""));
+    // Without an element or an upgrade only the unleashing makes the blade glow.
+    Set->Effects.Add(Entry(ECombatCue::WeaponGlow, NAME_None, NAME_None, true));
+    Effects->SetWeapon(Blade, 64.0f, {});
+    TestEqual(TEXT("A plain unleashed blade"), Glows(), TEXT("Bare"));
+    Scene->Fight.AdvanceTo(61500);
+    TestEqual(TEXT("and after the end"), Glows(), TEXT(""));
+
+    Effects->SetWeapon(Blade, 64.0f, { Plus7 });
+    TestEqual(TEXT("Worn again"), Glows(), TEXT("Plus7 "));
+    TUniquePtr<FScene> First = MoveTemp(Scene);
+    Scene = MakeUnique<FScene>(RoadBandit, 0);
+    TestEqual(TEXT("It glows on in the next fight"), Glows(), TEXT("Plus7 "));
+    const int32 Brute = Scene->Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 100 }, 1000, 100000, 250, 1000 });
+    Scene->Fight.SelectTarget(Scene->Player, Brute, 0);
+    Scene->Fight.StartAbility(Scene->Player, Cut, 0);
+    Scene->Fight.AdvanceTo(1000);
+    TestTrue(TEXT("The player is defeated"), Scene->Fight.Find(Scene->Player)->IsDefeated());
+    TestEqual(TEXT("Death ends it"), Glows(), TEXT(""));
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
 }
 
 #endif
