@@ -229,8 +229,9 @@ void ACombatEffects::Tick(const float DeltaSeconds)
         {
             Worn.Force = 0.0f;
         }
-        else if (ClipSeconds > UE_KINDA_SMALL_NUMBER)
+        else if (ClipSeconds > 0.5f * DeltaSeconds)
         {
+            // While the clip almost stands, a turn of the figure or a blend would count many times over: the last value stays.
             Worn.Force = static_cast<float>(FMath::SmoothStep(TrailFrom, TrailFull, (Tip - Worn.Last->Tip - (Figure - Worn.Last->Figure)).Size() / ClipSeconds));
         }
         Worn.Shown = Strike;

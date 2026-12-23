@@ -48,9 +48,9 @@ Three more describe the strike of a [figure](combat-arena.md#strikes-and-flinche
 
 | Value | Meaning |
 | --- | --- |
-| `User.Hieb` | A number above 0 while the blade cuts, another one for every strike; -1 outside of a cut; 0 when the stand-ins name no cuts, then an effect has to go by the speed of the blade |
-| `User.Kraft` | 0 to 1, smoothly from 3 to 11 m/s of the tip against the figure. It counts in the time of the clip, so the stop at the hit does not tear the trail |
-| `User.Gross` | 1 during the big strike, else 0 |
+| `User.Hieb` | A number above 0 while the blade cuts, another one for every strike; -1 outside of a cut; 0 when the stand-ins name no cut for this strike, then an effect has to go by the speed of the blade |
+| `User.Kraft` | While `User.Hieb` is above 0: 0 to 1, smoothly from 3 to 11 m/s of the tip against the figure, in the time of the clip; it keeps its value while the movement almost stands at the hit, so the trail does not tear. Otherwise 0 |
+| `User.Gross` | 1 while `User.Hieb` is above 0 and the strike is the big one, else 0 |
 
 ## The set
 

@@ -33,7 +33,8 @@ struct FArenaStrike
     UPROPERTY(EditAnywhere, Category = "Strike")
     float HoldSeconds = 0.0f;
 
-    // The part in which the blade cuts, for the trail behind it; without it the effect goes by the speed of the blade.
+    // The part in which the blade cuts, for the trail behind it; without it the effect goes by the speed of the blade
+    // during this strike.
     UPROPERTY(EditAnywhere, Category = "Strike")
     float SwingStart = 0.0f;
 

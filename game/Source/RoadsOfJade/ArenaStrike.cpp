@@ -122,11 +122,13 @@ void FArenaStrikes::Begin(const int32 Strike, const float Time, const float InBl
 
 FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
 {
-    if (!Strikes.ContainsByPredicate([](const FArenaStrike& Strike) { return Strike.SwingEnd > Strike.SwingStart; }))
+    const auto HasCut = [](const FArenaStrike& Strike) { return Strike.SwingEnd > Strike.SwingStart; };
+    const bool bPlays = Strikes.IsValidIndex(Current);
+    if (bPlays ? !HasCut(Strikes[Current]) : !Strikes.ContainsByPredicate(HasCut))
     {
         return {};
     }
-    const bool bCuts = Strikes.IsValidIndex(Current) && Pose.Time >= Strikes[Current].SwingStart && Pose.Time < Strikes[Current].SwingEnd;
+    const bool bCuts = bPlays && Pose.Time >= Strikes[Current].SwingStart && Pose.Time < Strikes[Current].SwingEnd;
     return { bCuts ? Number : FBladeStrike::None, bCuts && Current == Strikes.Num() - 1, Pose.Time };
 }
 

@@ -593,6 +593,11 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("with the speed of the tip, not of the runner"), Cuts.Force, 0.5f, 0.01f);
     TestEqual(TEXT("The stop at the hit does not weaken it"), Go(Frame * 0.06f, 700.0).Force, 0.5f, 0.02f);
     TestEqual(TEXT("nor does a clip that waits"), Go(0.0f, 700.0).Force, 0.5f, 0.02f);
+    Figure->AddWorldRotation(FRotator(0.0, 10.0, 0.0));
+    TestEqual(TEXT("nor does a figure that turns meanwhile strengthen it"), Go(Frame * 0.06f, 700.0).Force, 0.5f, 0.02f);
+    // Around its base: only the tip goes 700 cm/s, the middle 420 and the base not at all.
+    Blade->AddLocalRotation(FRotator(0.0, FMath::RadiansToDegrees(700.0 / 60.0 * Frame), 0.0));
+    TestEqual(TEXT("It is the tip that counts"), Go(Frame, 0.0).Force, 0.5f, 0.02f);
     TestEqual(TEXT("A slow tip has none"), Go(Frame, 200.0).Force, 0.0f, 0.01f);
     Now.Number = FBladeStrike::None;
     TestEqual(TEXT("It ends with the cut"), Go(Frame, 1500.0).Force, 0.0f);
