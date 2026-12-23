@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "Algo/Transform.h"
+#include "ArenaPortrait.h"
 #include "ArenaStandIns.h"
 #include "Camera/CameraComponent.h"
 #include "CombatEffects.h"
@@ -765,6 +766,11 @@ void ACombatArenaController::EndPlay(const EEndPlayReason::Type Reason)
     Super::EndPlay(Reason);
 }
 
+UTextureRenderTarget2D* ACombatArenaController::GetPortrait() const
+{
+    return Portrait ? Portrait->GetPicture() : nullptr;
+}
+
 void ACombatArenaController::FirstLayout()
 {
     for (int32 Index = 0; Index < FActionBars::MainSlots; ++Index)
@@ -831,6 +837,11 @@ void ACombatArenaController::PlayerTick(const float DeltaTime)
             return (IsInputKeyDown(Plus) ? 1.0 : 0.0) - (IsInputKeyDown(Minus) ? 1.0 : 0.0);
         };
         Body->MoveInput = bCheckRuns ? FVector2D(0.0, 1.0) : FVector2D(Axis(EKeys::W, EKeys::S), Axis(EKeys::D, EKeys::A));
+    }
+    if (const AArenaFigures* Figures = GetArena() ? GetArena()->GetFigures() : nullptr; Figures && Figures->HasPlayer())
+    {
+        Portrait = Portrait ? Portrait : TObjectPtr<AArenaPortrait>(GetWorld()->SpawnActor<AArenaPortrait>());
+        Portrait->Follow(*Figures->GetPlayerMesh());
     }
     if (const ACombatArenaMode* Arena = GetArena(); Effects && Arena && Arena->GetEncounter() && PlayerCameraManager)
     {

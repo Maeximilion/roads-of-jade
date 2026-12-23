@@ -102,6 +102,7 @@ public:
     void FollowOpponent(const TOptional<FVector>& Ground, FVector LookAt, float DeltaSeconds);
 
     const USceneComponent* GetPlayer() const { return PlayerRoot; }
+    const USkeletalMeshComponent* GetPlayerMesh() const { return Player; }
     const USceneComponent* GetOpponent() const { return OpponentRoot; }
     // Rides on the blade: at its base, +X to the tip, +Z to the edge, in the size of the figure. Null without a weapon.
     USceneComponent* GetBlade() const { return BladeCm > 0.0f ? Blade.Get() : nullptr; }

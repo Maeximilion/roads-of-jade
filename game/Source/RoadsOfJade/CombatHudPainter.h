@@ -82,6 +82,26 @@ struct FCombatHudPainter
         Fan(Centre, Color, Ellipse(Centre, Radius, Radius), Color);
     }
 
+    // A square picture cut to a disc.
+    void Picture(const FVector2D Centre, const double Radius, const FSlateBrush& Brush)
+    {
+        const TArray<FVector2D> Edge = Ellipse(FVector2D(0.5), 0.5, 0.5, 48);
+        TArray<FSlateVertex> Vertices;
+        TArray<SlateIndex> Indices;
+        const auto Add = [&](const FVector2D Place)
+        {
+            Vertices.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Geometry.GetAccumulatedRenderTransform(),
+                FVector2f(Centre + (Place * 2.0 - FVector2D(1.0)) * Radius), FVector2f(Place), FColor::White));
+        };
+        Add(FVector2D(0.5));
+        for (int32 Index = 0; Index < Edge.Num(); ++Index)
+        {
+            Add(Edge[Index]);
+            Indices.Append({ 0, static_cast<SlateIndex>(Index + 1), static_cast<SlateIndex>((Index + 1) % Edge.Num() + 1) });
+        }
+        FSlateDrawElement::MakeCustomVerts(Out, ++Layer, FSlateApplication::Get().GetRenderer()->GetResourceHandle(Brush), Vertices, Indices, nullptr, 0, 0);
+    }
+
     // Soft light or shade that fades out to its edge.
     void Glow(const FVector2D Centre, const double RadiusX, const double RadiusY, const FLinearColor& Color)
     {
