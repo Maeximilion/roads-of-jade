@@ -49,6 +49,16 @@ python -m unittest discover -s tests -p 'test_*.py'
 
 The README starts with `# Roads of Jade`. A fresh checkout reports no changed files. The hook should exit successfully and the test suite should end with `OK`. If a required command is missing, install the corresponding tool and open a new PowerShell session before retrying. An editor is optional for the repository checks.
 
+### Building with an engine that several projects share
+
+Every module list (`UnrealEditor.modules`) carries the build ID of the engine. A build that writes engine files anew can give the engine another ID, and then no other project loads its modules before it is rebuilt.
+
+- Pass `-NoEngineChanges` to every build. It stops with a list of files instead of rebuilding engine modules. The header tool runs before that check and may still rewrite generated files of the engine; if one of them changes, the next full build refuses. `-Module=RoadsOfJade` then still builds the game module, which is enough for the automation tests.
+- `Build.bat` holds a lock of its own while it runs, and `-NoMutex` does not release it: every other `Build.bat` of the same engine waits until it ends. A first build of the server or client target takes several hundred steps, so start it when nobody else needs to build.
+- If the engine itself has to be repaired, close every editor and build first, back up the files that the refusal lists, and set `BuildId` in `Engine/Build/Build.version` to the ID in `Engine/Binaries/Win64/UnrealEditor.version`, so that the ID stays. `-WriteOutdatedActions=<file>` lists the steps, but it already deletes outdated outputs. Go on only if the list holds nothing unexpected.
+
+On 2026-12-23 the shared engine was repaired this way: one engine module was rebuilt, the ID stayed, two other projects started without a module error and the full editor build passed with `-NoEngineChanges`. Twenty minutes later it refused again, because the header tool had written `NetCore.init.gen.cpp` with another checksum; why the checksum varies is not known.
+
 ### Optional Linux check in WSL
 
 With an existing Ubuntu distribution that provides `git` and `python3`, enter WSL from the Windows checkout in PowerShell using `wsl -d Ubuntu --cd "$($PWD.Path)"`. Substitute your distribution name if needed. Run these commands in the Linux shell:

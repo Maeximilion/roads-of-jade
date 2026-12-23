@@ -10,8 +10,6 @@ Build the editor once as in [target combat](target-combat.md#reproduce-the-check
 & (Join-Path $engine 'Engine/Binaries/Win64/UnrealEditor.exe') (Resolve-Path 'game/RoadsOfJade.uproject').Path '/Engine/Maps/Entry?game=/Script/RoadsOfJade.CombatArenaMode' -game -windowed -ResX=1920 -ResY=1080
 ```
 
-Add `-RojArenaWalkToCast` to compare the open question of #27: an ability out of range then walks up to the target and acts, as the basic attack does; without it the server refuses it with "Too far away". With auto attack off both refuse.
-
 Close the window to end. Slot content, page, the own bar's position and options, the size and arrangement of the HUD, the auto attack option and the effect levels are saved to `game/Saved/CombatArena/ActionBars.json` (untracked); delete the file to get the first layout back. A damaged file is reset part by part and the log names it.
 
 ## Local stand-ins (optional)
@@ -40,7 +38,7 @@ The player turns to where it runs and at rest to the opponent; the opponent face
 
 | Input | Action |
 | --- | --- |
-| 1 to 0 | Use the slot of the shown main page |
+| 1 to 0 | Use the slot of the shown main page; out of reach the server first walks the player up to the target |
 | Alt with 1 to 0 | Use the slot of the own bar |
 | F1 to F4, or the arrows beside the slots | Show page 1 to 4 of the main bar |
 | Attack slot (key 1 in the first layout), or left click on the targeted enemy | Attack; with auto attack the server repeats it and walks the player up to the target |

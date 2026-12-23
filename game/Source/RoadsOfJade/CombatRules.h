@@ -136,8 +136,6 @@ struct FCombatRules
     int32 AttackRetryMs = 100;
     // Speed on foot, a prototype value; GetMoveSpeedPercent scales it.
     int32 WalkCmPerSecond = 500;
-    // Open owner decision (#27): an ability out of reach walks up like the basic attack, or is refused.
-    bool bWalkToCast = false;
 
     const FCombatAbility* FindAbility(FName Id) const;
     const FBasicAttack* FindBasicAttack(FName Weapon) const;
@@ -393,7 +391,8 @@ struct FCombatant
     bool bCasting = false;
     // The one ability that starts when the running action and the shared cooldown are over, none if empty.
     FName QueuedAbility;
-    // Its next try on the way to a target out of reach.
+    // On the way to a target out of reach: the target, 0 while the ability only waits, and the next try.
+    int32 QueueTargetId = 0;
     int64 QueueRetryMs = 0;
     int64 NextRegenMs = 0;
     bool bSeated = false;
@@ -560,9 +559,9 @@ private:
     // When the running action and the shared cooldown are over.
     static int64 GetFreeMs(const FCombatant& Player);
     int64 GetQueueDueMs(const FCombatant& Player) const;
-    // Starts the ability now, or with bWalkToCast takes a step towards its target and keeps it queued.
-    ECombatResult UseAbility(FCombatant& Caster, const FCombatAbility& Ability);
-    ECombatResult BeginAbility(FCombatant& Caster, const FCombatAbility& Ability);
+    // Starts the ability now, or takes a step towards a target out of reach and keeps it queued.
+    ECombatResult UseAbility(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
+    ECombatResult BeginAbility(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);
     void StartQueued(FCombatant& Player);
     void StepIntoReach(FCombatant& Player, int32 TargetId, int32 RangeCm);
     void ResolveCast(FCombatant& Caster, const FCombatAbility& Ability, int32 TargetId);

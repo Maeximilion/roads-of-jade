@@ -81,18 +81,6 @@ FCharacterProfile ArenaCharacter()
     return Character;
 }
 
-// -RojArenaWalkToCast compares the two answers to an ability out of reach (#27); the owner decides, then one goes.
-const FCombatRules& ArenaRules()
-{
-    static const FCombatRules Rules = []
-    {
-        FCombatRules Base = GetBaseCombatRules();
-        Base.bWalkToCast = FParse::Param(FCommandLine::Get(), TEXT("RojArenaWalkToCast"));
-        return Base;
-    }();
-    return Rules;
-}
-
 FIntPoint ToCm(const FVector& Location)
 {
     return FIntPoint(FMath::RoundToInt(Location.X), FMath::RoundToInt(Location.Y));
@@ -265,7 +253,7 @@ void ACombatArenaMode::StartPlay()
 void ACombatArenaMode::StartFight(const int32 Orbs)
 {
     // Each fight draws its own attacks; only the scripted check repeats the same one.
-    Encounter = MakeUnique<FCombatEncounter>(ArenaRules(), GetChinaEncounterContent(),
+    Encounter = MakeUnique<FCombatEncounter>(GetBaseCombatRules(), GetChinaEncounterContent(),
         IsCheckRun() ? OpponentFamily == Ershu ? CheckSeed : OrdinaryCheckSeed : static_cast<int32>(FPlatformTime::Cycles()));
     Encounter->AdvanceTo(GetNowMs());
     PlayerId = Encounter->AddPlayer(ArenaCharacter(), FIntPoint::ZeroValue);

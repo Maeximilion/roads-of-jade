@@ -169,7 +169,7 @@ bool FChinaSoloTest::RunTest(const FString& Parameters)
     const int32 CloseOpponent = Close.AddNonPlayer(Opponent);
     Close.SelectTarget(Blade, CloseOpponent, 0);
     TestTrue(TEXT("The same 12 metres is too far for Rising Slash"),
-        Close.StartAbility(Blade, RisingSlash, 0) == ECombatResult::TargetOutOfRange);
+        Close.GetTargetStatus(Blade, RisingSlash) == ECombatResult::TargetOutOfRange);
     Close.MoveCombatant(Blade, { 950, 0 }, 1000);
     TestTrue(TEXT("At 2.5 metres the blade commits to a half-second heavy cut"),
         Close.StartAbility(Blade, RisingSlash, 1000) == ECombatResult::Accepted);
