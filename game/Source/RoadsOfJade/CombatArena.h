@@ -171,6 +171,9 @@ public:
     // Tells the server the option of the HUD settings.
     void StateAutoAttack();
     void SaveBars() const;
+    // The attack and the abilities on page F1, potions and guards on the own bar, as in the approved draft; all other
+    // slots are empty.
+    void FirstLayout();
     // Tab or the round button at the cord.
     void Unleash();
 

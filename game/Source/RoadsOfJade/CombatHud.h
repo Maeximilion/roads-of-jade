@@ -62,6 +62,25 @@ public:
     virtual FReply OnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
     virtual void OnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 
+    // What a slot shows about its content.
+    struct FSlotView
+    {
+        float CooldownShare = 0.0f;
+        int32 CooldownSeconds = 0;
+        bool bLowFocus = false;
+        bool bFar = false;
+        // The selected target cannot be struck: defeated, gone, out of sight or not hostile.
+        bool bInvalidTarget = false;
+        bool bGuardCue = false;
+        bool bActive = false;
+        // Starts next.
+        bool bQueued = false;
+        int32 Count = INDEX_NONE;
+    };
+    FSlotView ViewOf(FName Content) const;
+    // The cast whose interruption is on screen, none if there is none.
+    FName GetInterruptedCast() const;
+
 private:
     enum class EHit : uint8
     {
@@ -80,6 +99,7 @@ private:
         WindowItem,
         SizeTrack,
         SizeReset,
+        SlotsReset,
         // Value is the EHudArrangement.
         Arrangement,
         // Value is the row of ToggleOption.
@@ -143,19 +163,6 @@ private:
         int32 HudPercent = 100;
     };
 
-    struct FSlotView
-    {
-        float CooldownShare = 0.0f;
-        int32 CooldownSeconds = 0;
-        bool bLowFocus = false;
-        bool bFar = false;
-        bool bGuardCue = false;
-        bool bActive = false;
-        // Starts next.
-        bool bQueued = false;
-        int32 Count = INDEX_NONE;
-    };
-
     // Pixels of the template per local unit, with and without the player's HUD size.
     float Unit() const;
     float WorldUnit() const;
@@ -165,7 +172,6 @@ private:
     const RoadsOfJade::FCombatant* Player() const;
     const RoadsOfJade::FCombatant* Target() const;
     bool Project(const FVector& World, FVector2D& OutLocal) const;
-    FSlotView ViewOf(FName Content) const;
     const FHit* HitAt(FVector2D Local) const;
     void Save() const;
     void ToggleOption(int32 Option);
@@ -214,6 +220,11 @@ private:
     int64 RefusedMs = 0;
     FName PressedContent;
     int64 PressedMs = 0;
+    // The player's cast that ended without its effect.
+    FName InterruptedCast;
+    int64 InterruptedMs = 0;
+    // The first click on the reset of the slots asks, the second one does it.
+    bool bSlotsResetAsked = false;
     int32 EventCursor = 0;
     // Orbs already shown or on their way, so a new count sends only the missing ones.
     int32 OrbsSeen = 0;

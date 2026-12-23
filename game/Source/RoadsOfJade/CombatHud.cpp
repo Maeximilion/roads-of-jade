@@ -19,6 +19,14 @@ constexpr double DragThresholdPx = 6.0;
 constexpr int64 NoticeMs = 1600;
 constexpr int64 NumberMs = 1000;
 constexpr int64 FlightStaggerMs = 170;
+constexpr int64 InterruptedShownMs = 700;
+
+// Without any target nothing is marked: that is the normal state between two fights.
+bool IsInvalidTarget(const ECombatResult Status)
+{
+    return Status == ECombatResult::TargetDefeated || Status == ECombatResult::TargetGone || Status == ECombatResult::TargetHidden
+        || Status == ECombatResult::TargetNotHostile;
+}
 
 bool IsMotionReduced()
 {
@@ -246,6 +254,13 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
                 Refused(Event.AbilityId, Event.Reason);
             }
             break;
+        case ECombatEventType::CastInterrupted:
+            if (Event.SourceId == Self->Id)
+            {
+                InterruptedCast = Event.AbilityId;
+                InterruptedMs = Now;
+            }
+            break;
         case ECombatEventType::Unleashed:
             OrbsSeen = Event.SourceId == Self->Id ? 0 : OrbsSeen;
             break;
@@ -269,6 +284,12 @@ int32 SCombatHud::GetDisplayFocus(const FCombatant& Self, const int64 Now)
     const FCombatRules& Rules = GetBaseCombatRules();
     // The server's own regeneration rule; the next command syncs the same value.
     return static_cast<int32>(FMath::Min<int64>(Rules.MaxFocus, Self.Focus + (Now - Self.FocusUpdatedMs) / Rules.FocusRegenIntervalMs));
+}
+
+FName SCombatHud::GetInterruptedCast() const
+{
+    const FCombatant* Self = Player();
+    return Self && !Self->bCasting && NowMs() - InterruptedMs < InterruptedShownMs ? InterruptedCast : NAME_None;
 }
 
 SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
@@ -295,7 +316,9 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
             View.CooldownShare = static_cast<float>(Self->GlobalReadyMs - Now) / Rules.GlobalCooldownMs;
         }
         View.bLowFocus = GetDisplayFocus(*Self, Now) < Ability->FocusCost;
-        View.bFar = !Ability->IsSelfBuff() && Fight->GetTargetStatus(Self->Id, Content) == ECombatResult::TargetOutOfRange;
+        const ECombatResult Status = Ability->IsSelfBuff() ? ECombatResult::Accepted : Fight->GetTargetStatus(Self->Id, Content);
+        View.bFar = Status == ECombatResult::TargetOutOfRange;
+        View.bInvalidTarget = IsInvalidTarget(Status);
         View.bActive = Self->bCasting && Self->CastAbility == Content;
         View.bQueued = Self->QueuedAbility == Content;
         // While the player stands in the announced area, every guard that can still be raised is outlined.
@@ -323,7 +346,9 @@ SCombatHud::FSlotView SCombatHud::ViewOf(const FName Content) const
     {
         // Outlined while the server repeats it; the sweep runs from swing to swing.
         View.bActive = Self->AttackTargetId != 0;
-        View.bFar = Fight->GetAttackStatus(Self->Id) == ECombatResult::TargetOutOfRange;
+        const ECombatResult Status = Fight->GetAttackStatus(Self->Id);
+        View.bFar = Status == ECombatResult::TargetOutOfRange;
+        View.bInvalidTarget = IsInvalidTarget(Status);
         const FBasicAttack* Attack = Rules.FindBasicAttack(Self->Weapon);
         View.CooldownShare = Attack ? FMath::Max(0.0f, static_cast<float>(Self->SwingReadyMs - Now) / Attack->IntervalMs) : 0.0f;
     }
@@ -396,6 +421,13 @@ void SCombatHud::Click(const FHit& Hit)
     case EHit::SizeReset:
         Bars.HudPercent = 100;
         break;
+    case EHit::SlotsReset:
+        if (bSlotsResetAsked)
+        {
+            Controller->FirstLayout();
+        }
+        bSlotsResetAsked = !bSlotsResetAsked && !Bars.Options.bLockSlots;
+        break;
     case EHit::Arrangement:
         Bars.Arrangement = static_cast<EHudArrangement>(Hit.Value);
         break;
@@ -412,6 +444,8 @@ FReply SCombatHud::OnMouseButtonDown(const FGeometry& Geometry, const FPointerEv
 {
     const FVector2D Local = Geometry.AbsoluteToLocal(Event.GetScreenSpacePosition());
     const FHit* Found = Event.GetEffectingButton() == EKeys::LeftMouseButton ? HitAt(Local) : nullptr;
+    // Any other click takes the question back.
+    bSlotsResetAsked = bSlotsResetAsked && Found && Found->Kind == EHit::SlotsReset;
     if (!Controller.IsValid() || !Found)
     {
         bMenuOpen = false;
