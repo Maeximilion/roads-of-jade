@@ -253,7 +253,7 @@ public:
     bool IsRunning(ECombatCue Cue, int32 SourceId, const TOptional<FName>& Subject = {}) const;
     int32 GetAwaited() const { return Awaited.Num(); }
     // How many sounds of this route may play at once, and which one gives way.
-    USoundConcurrency* GetVoices(const FCombatSoundRoute& Route, bool bLasting) const;
+    USoundConcurrency* GetVoices(const FCombatSoundRoute& Route, bool bOwn, bool bLasting) const;
     int32 CountPlaying() const;
 
 private:
@@ -286,11 +286,12 @@ private:
     UPROPERTY()
     TObjectPtr<UCombatEffectSet> Set;
 
-    // Limits for the routes without one: danger, own, all others, decoration, and what lasts except danger. Each counts
-    // for itself, so a crowd never takes a voice from a warning or from the player's own blows, and no blow ends an aura,
-    // which would not start again.
+    // Limits for the routes without one: danger, own, all others, decoration, and what lasts except danger, own and of
+    // all others. Each counts for itself, so a crowd never takes a voice from a warning or from the player, and no blow
+    // ends an aura, which would not start again. Distance does not protect the player: the camera listens, and somebody
+    // else may stand nearer to it.
     UPROPERTY()
-    TObjectPtr<USoundConcurrency> Voices[5];
+    TObjectPtr<USoundConcurrency> Voices[6];
 
     RoadsOfJade::FCombatCueReader Cues;
     TArray<FRunning> Running;

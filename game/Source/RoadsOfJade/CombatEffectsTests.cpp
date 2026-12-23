@@ -531,20 +531,26 @@ bool FCombatEffectVoicesTest::RunTest(const FString& Parameters)
     TSet<USoundConcurrency*> Limits;
     for (const FCombatSoundRoute* Route : { &Set->Danger, &Set->Own, &Set->Others, &Set->Decor })
     {
-        for (const bool bLasting : { false, true })
+        for (const bool bOwn : { false, true })
         {
-            USoundConcurrency* Voices = Effects->GetVoices(*Route, bLasting);
-            Sum += Limits.Contains(Voices) ? 0 : Voices ? Voices->Concurrency.GetMaxCount() : 1000;
-            Limits.Add(Voices);
+            for (const bool bLasting : { false, true })
+            {
+                USoundConcurrency* Voices = Effects->GetVoices(*Route, bOwn, bLasting);
+                Sum += Limits.Contains(Voices) ? 0 : Voices ? Voices->Concurrency.GetMaxCount() : 1000;
+                Limits.Add(Voices);
+            }
         }
     }
-    TestEqual(TEXT("Warnings, own blows, those of others, decoration and what lasts count apart"), Limits.Num(), 5);
-    TestTrue(TEXT("A lasting warning stays with the warnings"), Effects->GetVoices(Set->Danger, true) == Effects->GetVoices(Set->Danger, false));
-    TestTrue(TEXT("No blow ends an aura"), Effects->GetVoices(Set->Own, true) != Effects->GetVoices(Set->Own, false) && Effects->GetVoices(Set->Own, true) == Effects->GetVoices(Set->Others, true));
+    TestEqual(TEXT("Warnings, own blows, those of others, decoration and what lasts, own and of others, count apart"), Limits.Num(), 6);
     TestTrue(TEXT("and fit together into the engine's 32 voices"), Sum > 0 && Sum < 32);
-    TestTrue(TEXT("The group shares with the others"), Effects->GetVoices(Set->Group, false) == Effects->GetVoices(Set->Others, false));
+    const auto Voices = [&](const FCombatSoundRoute& Route, const bool bOwn, const bool bLasting) { return Effects->GetVoices(Route, bOwn, bLasting); };
+    TestTrue(TEXT("The group shares with the others"), Voices(Set->Group, false, false) == Voices(Set->Others, false, false));
+    TestTrue(TEXT("A lasting warning stays with the warnings"), Voices(Set->Danger, false, true) == Voices(Set->Danger, false, false));
+    TestTrue(TEXT("No blow ends the own aura"), Voices(Set->Own, true, true) != Voices(Set->Own, true, false));
+    TestTrue(TEXT("nor does anything of the others, its decoration included"), Voices(Set->Own, true, true) != Voices(Set->Others, false, true)
+        && Voices(Set->Decor, true, true) == Voices(Set->Own, true, true) && Voices(Set->Decor, false, true) == Voices(Set->Others, false, true));
     Set->Own.Concurrency = NewObject<USoundConcurrency>();
-    TestTrue(TEXT("The set may bring its own limit"), Effects->GetVoices(Set->Own, true) == Set->Own.Concurrency);
+    TestTrue(TEXT("The set may bring its own limit"), Voices(Set->Own, true, true) == Set->Own.Concurrency);
 
     // The level of a recording: a tone at half scale, then one sample too loud.
     TArray<float> Samples;

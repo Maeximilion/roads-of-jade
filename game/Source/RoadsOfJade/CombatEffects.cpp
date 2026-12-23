@@ -200,8 +200,8 @@ ACombatEffects::ACombatEffects()
     PrimaryActorTick.TickGroup = TG_PostPhysics;
     // Together less than the 32 voices the engine has.
     const TPair<int32, EMaxConcurrentResolutionRule::Type> Limits[] = { { 6, EMaxConcurrentResolutionRule::StopFarthestThenOldest }, { 6, EMaxConcurrentResolutionRule::StopOldest },
-        { 6, EMaxConcurrentResolutionRule::StopFarthestThenOldest }, { 4, EMaxConcurrentResolutionRule::StopQuietest }, { 8, EMaxConcurrentResolutionRule::StopFarthestThenOldest } };
-    const TCHAR* Names[] = { TEXT("DangerVoices"), TEXT("OwnVoices"), TEXT("OtherVoices"), TEXT("DecorVoices"), TEXT("LastingVoices") };
+        { 6, EMaxConcurrentResolutionRule::StopFarthestThenOldest }, { 4, EMaxConcurrentResolutionRule::StopQuietest }, { 6, EMaxConcurrentResolutionRule::StopOldest }, { 3, EMaxConcurrentResolutionRule::StopFarthestThenOldest } };
+    const TCHAR* Names[] = { TEXT("DangerVoices"), TEXT("OwnVoices"), TEXT("OtherVoices"), TEXT("DecorVoices"), TEXT("OwnLastingVoices"), TEXT("OtherLastingVoices") };
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(Voices); ++Index)
     {
         Voices[Index] = CreateDefaultSubobject<USoundConcurrency>(Names[Index]);
@@ -210,9 +210,9 @@ ACombatEffects::ACombatEffects()
     }
 }
 
-USoundConcurrency* ACombatEffects::GetVoices(const FCombatSoundRoute& Route, const bool bLasting) const
+USoundConcurrency* ACombatEffects::GetVoices(const FCombatSoundRoute& Route, const bool bOwn, const bool bLasting) const
 {
-    return Route.Concurrency ? Route.Concurrency.Get() : Set && &Route == &Set->Danger ? Voices[0].Get() : bLasting ? Voices[4].Get() : Set && &Route == &Set->Own ? Voices[1].Get()
+    return Route.Concurrency ? Route.Concurrency.Get() : Set && &Route == &Set->Danger ? Voices[0].Get() : bLasting ? Voices[bOwn ? 4 : 5].Get() : Set && &Route == &Set->Own ? Voices[1].Get()
         : Set && &Route == &Set->Decor ? Voices[3].Get() : Voices[2].Get();
 }
 
@@ -516,7 +516,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             Sound->SetSound(Part.Sound);
             Sound->SoundClassOverride = Part.Route->Class;
             Sound->AttenuationSettings = Part.Route->Attenuation;
-            Sound->ConcurrencySet.Add(GetVoices(*Part.Route, bLasting));
+            Sound->ConcurrencySet.Add(GetVoices(*Part.Route, bOwn, bLasting));
             Sound->SetVolumeMultiplier(Part.Volume);
             Sound->SetWorldLocation(Place.At);
             Sound->RegisterComponent();
