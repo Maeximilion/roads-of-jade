@@ -81,7 +81,7 @@ A client draws the effects of the player, of the group and of all others at one 
 - Enemies, and a group member who has become hostile, count as others.
 - An effect asks once per layer when it starts, and each layer that plays counts as one effect.
 
-The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard. There was a fourth level, Reduced, between Signals only and Standard until the owner had compared them on 2026-12-23; a save that still holds it gives Standard. The [sounds and effects](combat-effects.md) of a fight ask this rule. Without them the only decoration is the short flash over the screen at the start of the unleashing: it plays from Standard on.
+The player sets the levels in the HUD settings; they are saved with the other options. All three start at Standard. There was a fourth level, Reduced, between Signals only and Standard until the owner had compared them on 2026-12-23; a save that still holds it gives Standard. The [sounds and effects](combat-effects.md) of a fight ask this rule. Without them the only decoration is in the HUD: the short flash over the screen at the start of the unleashing, and the vapour and glow around portrait and beads while it lasts. They play from Standard on.
 
 ## Not yet
 

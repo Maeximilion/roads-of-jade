@@ -46,12 +46,12 @@ The default is small, as in a classic MMO, so that the picture stays free and gr
 
 ## The cord
 
-Five jade beads on a red silk cord are the bar of the unleashing. Rings are fine lines, and everything that glows dies away softly; no hard circles side by side (owner, 2026-12-23). They fill from the bottom up; an empty socket is dark with a dashed ring.
+Five jade beads on a red silk cord are the bar of the unleashing. They fill from the bottom up; an empty socket is dark with a dashed ring. Rings in the HUD are fine lines, and everything that glows dies away softly; no hard circles side by side (owner, 2026-12-23).
 
 - `OrbGained`: an orb flies from the enemy to the next empty bead. A Unique sends all five, one after the other.
 - **Full:** every bead holds a small ember, and a round button appears at the top of the cord. A click on it or Tab starts the unleashing.
 - `UnleashChannel`: the channel shows as the player's own cast.
-- `Unleashed`: every bead burns with its own flame, and over 3 s the portrait takes on the unleashing: light on hair and shoulders, an aura behind the figure, rising vapour, and around the fine ring a soft light that breathes slowly (owner, 2026-12-23). A short flash and a faint tint at the edge of the screen mark the start. **No text appears in the middle of the screen** (decision 60) and no line or buff at the frame (decision 63); only the cord shows the time left.
+- `Unleashed`: every bead burns with its own flame, and over 3 s the portrait takes on the unleashing: light on hair and shoulders, an aura behind the figure, rising vapour, and around the fine ring a soft light that breathes slowly; it leaves within the last second (owner, 2026-12-23). A short flash and a faint tint at the edge of the screen mark the start. **No text appears in the middle of the screen** (decision 60) and no line or buff at the frame (decision 63); only the cord shows the time left.
 - **The cord is the clock.** Each bead stands for a fifth of the duration; the top-most bead that still burns goes out over 1 s, so the cord burns down from top to bottom.
 - Flames are jade; light for the Yang path and violet for the Yin path later (decision 48).
 

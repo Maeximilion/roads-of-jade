@@ -324,10 +324,9 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
 
     const double R = PortraitPx * U;
     Paint.Ball(Portrait, R, Ink, Ink, FVector2D::ZeroVector);
-    // The unleashing comes over the figure and its ring within three seconds and leaves within one.
+    // A defeat ends the unleashing at once, and its light with it.
     const float Lit = Self->UnleashState == EUnleashState::Active
-        ? FMath::SmoothStep(0.0f, 3000.0f, static_cast<float>(Now - (Self->UnleashEndsMs - Rules.Unleash.DurationMs)))
-            * FMath::SmoothStep(0.0f, 1000.0f, static_cast<float>(Self->UnleashEndsMs - Now)) : 0.0f;
+        ? GetUnleashLight(Self->UnleashEndsMs - Now, Rules.Unleash.DurationMs) : 0.0f;
     const double Seconds = bReducedMotion ? 0.0 : Now / 1000.0;
     const float Breath = bReducedMotion ? 1.0f : 0.8f + 0.2f * static_cast<float>(FMath::Sin(Seconds * UE_DOUBLE_TWO_PI / 3.6));
     const auto Face = [&](const bool bUnleashed, const float Opacity)
@@ -347,14 +346,15 @@ void SCombatHud::PaintOwnFrame(FCombatHudPainter& Paint) const
         PaintNoFace(Paint, Portrait, R);
     }
     Face(true, Lit);
-    if (Lit > 0.0f)
+    // Vapour and glow are decoration; the picture and the bright ring show the unleashing at every level.
+    if (Lit > 0.0f && ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0))
     {
         PaintVapour(Paint, Portrait, R, Lit, Seconds);
         Paint.Halo(Portrait, R + 1.0 * U, 13.0 * U, 26.0 * U, Rgb(0x3fd6a2, 0.3f * Lit * Breath));
         Paint.Halo(Portrait, R + 1.0 * U, 4.0 * U, 6.0 * U, Rgb(0xbdf2da, 0.28f * Lit * Breath));
     }
     // One fine ring; the dark edge beneath it lifts it from a bright ground.
-    Paint.Ring(Portrait, R + 1.0 * U, 3.0 * U, Ink.CopyWithNewOpacity(0.55f * (1.0f - Lit)));
+    Paint.Ring(Portrait, R + 1.0 * U, 3.0 * U, Ink.CopyWithNewOpacity(0.55f - 0.3f * Lit));
     Paint.Ring(Portrait, R + 1.0 * U, 0.6 * U, FMath::Lerp(Gold.CopyWithNewOpacity(0.85f), Rgb(0xe6fff5), Lit));
     const FVector2D Badge = Portrait + FVector2D(0.0, 44.0) * U;
     Paint.Ball(Badge, 12.5 * U, Rgb(0x26332e), Rgb(0x050706), FVector2D(-3.0, -4.0) * U);
@@ -467,7 +467,7 @@ void SCombatHud::PaintCord(FCombatHudPainter& Paint) const
             Paint.SoftGlow(Centre + FVector2D(0.0, 0.1) * R, R * 1.1 * Breath, Rgb(0xfff3c4, 0.22f));
         }
         Paint.SoftGlow(Centre + FVector2D(-0.35, -0.42) * R, R * 0.36, FLinearColor(1.0f, 1.0f, 1.0f, 0.9f * Filled));
-        if (Burn > 0.0f)
+        if (Burn > 0.0f && ShowEffectLayer(EEffectLayer::Decor, EEffectSource::Own, Controller->Bars.Effects, 0.0, 0))
         {
             Paint.Halo(Centre, R, R * 0.5, R * 1.1, Rgb(0x3fd6a2, 0.25f * Burn));
         }
