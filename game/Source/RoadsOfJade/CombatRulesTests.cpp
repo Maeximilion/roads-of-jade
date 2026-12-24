@@ -571,7 +571,7 @@ bool FCombatWalkToCastTest::RunTest(const FString& Parameters)
         Same(*this, TEXT("An attack on the way"), Fight.StartAttack(Player, 500), ECombatResult::Accepted);
         Fight.AdvanceTo(2500);
         TestTrue(TEXT("Only the attack strikes"), HitTimes(Fight, Opponent, HengdaoCut).IsEmpty()
-            && HitTimes(Fight, Opponent, FName(TEXT("HengdaoBasic"))).Num() == 1);
+            && HitTimes(Fight, Opponent, FName(TEXT("HengdaoBasic"))).Num() == 2);
 
         FCombatEncounter Again;
         const int32 Fighter = Setup(Again, Opponent);

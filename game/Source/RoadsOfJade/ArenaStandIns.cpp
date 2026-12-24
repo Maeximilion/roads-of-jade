@@ -140,7 +140,7 @@ void AArenaFigures::Show(const UArenaStandIns& StandIns, const bool bLight)
         Blade->SetRelativeLocationAndRotation(From, FRotationMatrix::MakeFromXZ(Along, FVector::ForwardVector).ToQuat());
         BladeCm = static_cast<float>((Along * Weapon->GetComponentScale() / PlayerRoot->GetComponentScale()).Size());
     }
-    Strikes = {};
+    Strikes = RoadsOfJade::FArenaStrikes();
     Stance = {};
     StanceLoopSeconds = StandIns.PlayerStance ? StandIns.PlayerStance->GetPlayLength() : 0.0f;
     StrikeTimes = StandIns.PlayerStrikes ? StandIns.Strikes : TArray<FArenaStrike>();
@@ -171,7 +171,7 @@ void AArenaFigures::React(const TArray<RoadsOfJade::FCombatCue>& Cues, const int
         if (Cue.Cue == ECombatCue::Swing && Cue.SourceId == PlayerId && Blow != Cue.Subject)
         {
             Blow = Cue.Subject;
-            bBig = Strikes.Land(StrikeTimes, RoadsOfJade::GetBaseCombatRules().FindAbility(Cue.Subject) != nullptr);
+            bBig = Cue.HitIndex > 0 ? Strikes.LandAgain(StrikeTimes) : Strikes.Land(StrikeTimes, RoadsOfJade::GetBaseCombatRules().FindAbility(Cue.Subject) != nullptr);
         }
         else if (Cue.Cue == ECombatCue::Hit && Cue.TargetId == OpponentId)
         {

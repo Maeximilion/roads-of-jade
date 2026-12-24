@@ -93,6 +93,7 @@ bool FCombatCueReader::Read(const FCombatEncounter& Fight, TArray<FCombatCue>& O
         Cue.SourceId = Event.SourceId;
         Cue.TargetId = Event.TargetId;
         Cue.Subject = Event.AbilityId;
+        Cue.HitIndex = Event.HitIndex;
         Cue.TargetFamily = Target ? Target->Family : NAME_None;
         Cue.bUnleashed = Unleashed.Contains(Event.SourceId);
         const auto Add = [&OutCues, &Cue](const ECombatCue Kind, const float Seconds = 0.0f)

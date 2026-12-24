@@ -164,6 +164,8 @@ struct FCombatCue
     bool bUnleashed = false;
     // Until the impact or the end; 0 for a moment.
     float Seconds = 0.0f;
+    // Which hit of one blow, 0 for the first.
+    int32 HitIndex = 0;
 };
 
 // Reads the server's event log once, with a cursor of its own like the HUD's.

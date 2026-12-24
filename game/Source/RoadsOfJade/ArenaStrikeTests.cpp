@@ -26,12 +26,105 @@ TArray<FArenaStrike> ThreeStrikes()
     return { Strike(0.0f, 0.5f, 0.7f, 0.04f), Strike(0.7f, 0.9f, 1.2f, 0.04f), Strike(1.2f, 1.7f, 2.9f, 0.1f) };
 }
 
+// The order is random; the tests that follow single strikes take one in which they happen to come in turn.
+FArenaStrikes InTurn(const TArray<FArenaStrike>& Strikes)
+{
+    for (int32 Seed = 0;; ++Seed)
+    {
+        FArenaStrikes Try(Seed);
+        bool bInTurn = true;
+        for (int32 Blow = 0; Blow < 9 && bInTurn; ++Blow)
+        {
+            Try.Land(Strikes, false);
+            const FArenaStrike& Wanted = Strikes[Blow % Strikes.Num()];
+            bInTurn = Try.GetPose().Time >= Wanted.Start && Try.GetPose().Time < Wanted.Hit;
+        }
+        if (bInTurn)
+        {
+            return FArenaStrikes(Seed);
+        }
+    }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaStrikeOrderTest, "RoadsOfJade.CombatArena.StrikeOrder", TestFlags)
+
+bool FArenaStrikeOrderTest::RunTest(const FString& Parameters)
+{
+    const TArray<FArenaStrike> Strikes = ThreeStrikes();
+    const auto Shown = [&Strikes](const FArenaStrikes& Player)
+    {
+        return Strikes.IndexOfByPredicate([&](const FArenaStrike& Strike) { return Player.GetPose().Time >= Strike.Start && Player.GetPose().Time < Strike.Hit; });
+    };
+    FArenaStrikes Player(5);
+    FRandomStream When(1);
+    TSet<TPair<int32, int32>> Pairs;
+    int32 Last = INDEX_NONE;
+    bool bRepeats = false;
+    bool bAbilityIsBig = true;
+    for (int32 Blow = 0; Blow < 400; ++Blow)
+    {
+        const bool bAbility = When.RandHelper(4) == 0;
+        const bool bBig = Player.Land(Strikes, bAbility);
+        const int32 Now = Shown(Player);
+        bAbilityIsBig &= !bAbility || (bBig && Now == 2);
+        bRepeats |= !bAbility && Now == Last;
+        Pairs.Add({ Last, Now });
+        Last = Now;
+    }
+    TestFalse(TEXT("The attack never shows the same strike twice in a row, also not after an ability"), bRepeats);
+    TestTrue(TEXT("An ability is always the big one"), bAbilityIsBig);
+    TestTrue(TEXT("Otherwise any strike follows any other"), Pairs.Contains({ 0, 1 }) && Pairs.Contains({ 0, 2 }) && Pairs.Contains({ 1, 0 })
+        && Pairs.Contains({ 1, 2 }) && Pairs.Contains({ 2, 0 }) && Pairs.Contains({ 2, 1 }));
+    TSet<int32> Firsts;
+    for (int32 Seed = 0; Seed < 50; ++Seed)
+    {
+        FArenaStrikes Fresh(Seed);
+        Fresh.Land(Strikes, false);
+        Firsts.Add(Shown(Fresh));
+    }
+    TestEqual(TEXT("and any can be the first"), Firsts.Num(), 3);
+    FArenaStrikes Single(1);
+    const TArray<FArenaStrike> One = { Strikes[0] };
+    Single.Land(One, false);
+    TestFalse(TEXT("A single strike has to repeat"), !Single.Land(One, false));
+
+    // The second hit of a blow waits for the second cut, as the first one waits for the first.
+    TArray<FArenaStrike> Twice = Strikes;
+    for (FArenaStrike& Strike : Twice)
+    {
+        Strike.SecondHit = Strike.Hit + 0.1f;
+    }
+    FArenaStrikes Again = InTurn(Strikes);
+    Again.Land(Twice, false);
+    TestTrue(TEXT("The first hit waits for the blade"), Again.GetToHit(Twice) > 0.0f && Again.GetToHit(Twice) < 0.1f);
+    for (int32 Step = 0; Step < 7; ++Step)
+    {
+        Again.Advance(Twice, {}, Frame);
+    }
+    TestEqual(TEXT("It has landed"), Again.GetToHit(Twice), 0.0f);
+    TestFalse(TEXT("A small strike stays small"), Again.LandAgain(Twice));
+    TestTrue(TEXT("The second hit waits for its own cut"), Again.GetToHit(Twice) > 0.0f && Again.GetToHit(Twice) <= 0.1f);
+    for (int32 Step = 0; Step < 14; ++Step)
+    {
+        Again.Advance(Twice, {}, Frame);
+    }
+    TestEqual(TEXT("and lands too"), Again.GetToHit(Twice), 0.0f);
+    Again.Land(Twice, true);
+    for (int32 Step = 0; Step < 7; ++Step)
+    {
+        Again.Advance(Twice, {}, Frame);
+    }
+    TestFalse(TEXT("After an ability took the blade"), Again.LandAgain(Twice));
+    TestEqual(TEXT("the second hit waits for nothing"), Again.GetToHit(Twice), 0.0f);
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaStrikeTimeTest, "RoadsOfJade.CombatArena.StrikeMeetsHit", TestFlags)
 
 bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
 {
     const TArray<FArenaStrike> Strikes = ThreeStrikes();
-    FArenaStrikes Player;
+    FArenaStrikes Player = InTurn(Strikes);
     const FArenaStrikePose& Pose = Player.GetPose();
     const auto Wait = [&](const float From, const float To, const bool bAbility = false)
     {
@@ -77,7 +170,7 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
 
     // The server's clock cuts the milliseconds, so a foreseen blade stands a little short when its hit is reported.
     {
-        FArenaStrikes Short;
+        FArenaStrikes Short = InTurn(Strikes);
         Short.Advance(Strikes, FComingBlow{ 0.017f }, 1.0f / 60.0f);
         Short.Land(Strikes, false);
         FArenaFlinch Foe;
@@ -129,7 +222,7 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     Cutting[0].SwingEnd = 0.6f;
     Cutting[2].SwingStart = 1.5f;
     Cutting[2].SwingEnd = 1.8f;
-    FArenaStrikes Cutter;
+    FArenaStrikes Cutter = InTurn(Cutting);
     TestEqual(TEXT("Without windows nothing is known"), Cutter.GetBlade(Strikes).Number, FBladeStrike::Unknown);
     TestEqual(TEXT("At rest it does not cut"), Cutter.GetBlade(Cutting).Number, FBladeStrike::None);
     const auto Play = [&](const float Seconds, const TOptional<FComingBlow>& Blow, const float From, const float To, const bool bBig)
@@ -230,6 +323,7 @@ bool FArenaNextSwingTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("The attack starts"), Fight.StartAttack(Player, 0), ECombatResult::Accepted);
     TestEqual(TEXT("One interval to the next"), Coming(0).Seconds, Attack.IntervalMs / 1000.0f, 0.001f);
 
+    Fight.AdvanceTo(Attack.HitGapMs);
     const int32 Health = Fight.Find(Target)->Health;
     Fight.AdvanceTo(Attack.IntervalMs - 1);
     TestEqual(TEXT("Not yet"), Fight.Find(Target)->Health, Health);

@@ -156,6 +156,12 @@ void FArenaStrikes::Begin(const int32 Strike, const float Time, const float InBl
     Number = Number % 1000000 + 1;
     BlendSeconds = InBlendSeconds;
     HoldLeft = 0.0f;
+    bAgain = false;
+}
+
+int32 FArenaStrikes::PickOther(const int32 Strike, const int32 Count)
+{
+    return Strike == INDEX_NONE ? Random.RandHelper(Count) : (Strike + 1 + Random.RandHelper(FMath::Max(Count - 1, 1))) % Count;
 }
 
 FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
@@ -177,7 +183,7 @@ FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
 
 float FArenaStrikes::GetToHit(const TArray<FArenaStrike>& Strikes) const
 {
-    const float Left = Strikes.IsValidIndex(Current) && !bWaiting ? Strikes[Current].Hit - Pose.Time : 0.0f;
+    const float Left = Strikes.IsValidIndex(Current) && !bWaiting ? (bAgain ? Strikes[Current].SecondHit : Strikes[Current].Hit) - Pose.Time : 0.0f;
     return Left > FBladeStrike::LandedSeconds ? Left : 0.0f;
 }
 
@@ -187,14 +193,24 @@ bool FArenaStrikes::Land(const TArray<FArenaStrike>& Strikes, const bool bAbilit
     {
         return bAbility;
     }
-    const int32 Strike = bAbility ? Strikes.Num() - 1 : Next % Strikes.Num();
+    Next = Strikes.IsValidIndex(Next) ? Next : PickOther(INDEX_NONE, Strikes.Num());
+    const int32 Strike = bAbility ? Strikes.Num() - 1 : Next;
     if (!bWaiting || Current != Strike || Strikes[Strike].Hit - Pose.Time > LateSeconds)
     {
         Begin(Strike, FMath::Max(Strikes[Strike].Start, Strikes[Strike].Hit - LateSeconds), LateBlendSeconds);
     }
     bWaiting = false;
-    Next = bAbility ? Next : (Current + 1) % Strikes.Num();
+    bAbilityStrikes = bAbility;
+    // Never the same one twice in a row, also not after an ability.
+    Next = Next == Current ? PickOther(Current, Strikes.Num()) : Next;
     return Current == Strikes.Num() - 1;
+}
+
+bool FArenaStrikes::LandAgain(const TArray<FArenaStrike>& Strikes)
+{
+    // The strike of an ability that came in between has a hit of its own; nothing waits for its blade then.
+    bAgain = Strikes.IsValidIndex(Current) && !bWaiting && !bAbilityStrikes;
+    return bAgain && Current == Strikes.Num() - 1;
 }
 
 void FArenaStrikes::Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, const float DeltaSeconds)
@@ -203,7 +219,8 @@ void FArenaStrikes::Advance(const TArray<FArenaStrike>& Strikes, const TOptional
     {
         return;
     }
-    const int32 Coming = !Blow ? INDEX_NONE : Blow->bAbility ? Strikes.Num() - 1 : Next % Strikes.Num();
+    Next = Strikes.IsValidIndex(Next) ? Next : PickOther(INDEX_NONE, Strikes.Num());
+    const int32 Coming = !Blow ? INDEX_NONE : Blow->bAbility ? Strikes.Num() - 1 : Next;
     const bool bDue = Blow && Blow->Seconds <= Strikes[Coming].Hit - Strikes[Coming].Start;
     if (bWaiting && (!bDue || Current != Coming))
     {
