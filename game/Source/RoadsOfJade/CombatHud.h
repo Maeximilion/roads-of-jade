@@ -138,6 +138,8 @@ private:
         int64 StartMs;
         float Jitter;
         bool bOthers;
+        // From the combatant's place, where the hit met the body.
+        FVector Offset = FVector(0.0, 0.0, 60.0);
     };
 
     static constexpr int64 FlightMs = 750;

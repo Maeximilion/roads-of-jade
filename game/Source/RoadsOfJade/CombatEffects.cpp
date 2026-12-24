@@ -29,6 +29,8 @@ constexpr double FullSwing = 1100.0;
 // The speed of the tip in cm/s at which the trail begins and at which it is full.
 constexpr double TrailFrom = 300.0;
 constexpr double TrailFull = 1100.0;
+// Below this speed of the tip in cm/s the blade stands, and the way it came is the way it cuts.
+constexpr double CutFrom = 300.0;
 // A longer step in one frame is a restart, not a swing.
 constexpr double JumpCm = 200.0;
 
@@ -70,6 +72,12 @@ FCombatPlace RoadsOfJade::PlaceOf(const FCombatCue& Cue, const FCombatEncounter&
         }
     }
     return Place;
+}
+
+FName RoadsOfJade::GetStrikingWeapon(const FCombatant* Source, const FName AbilityId)
+{
+    const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(AbilityId);
+    return Source && Source->Kind == ECombatantKind::Player && (!Ability || Ability->Element.IsNone()) ? Source->Weapon : NAME_None;
 }
 
 bool FCombatCueReader::Read(const FCombatEncounter& Fight, TArray<FCombatCue>& OutCues)
@@ -141,11 +149,7 @@ bool FCombatCueReader::Read(const FCombatEncounter& Fight, TArray<FCombatCue>& O
             }
             break;
         case ECombatEventType::Hit:
-            if (Source && Source->Kind == ECombatantKind::Player)
-            {
-                const FCombatAbility* Ability = GetBaseCombatRules().FindAbility(Event.AbilityId);
-                Cue.Weapon = Ability && !Ability->Element.IsNone() ? NAME_None : Source->Weapon;
-            }
+            Cue.Weapon = GetStrikingWeapon(Source, Event.AbilityId);
             if (!Cue.Weapon.IsNone())
             {
                 Add(ECombatCue::Swing);
@@ -271,6 +275,10 @@ void ACombatEffects::Tick(const float DeltaSeconds)
             // While the clip almost stands, a turn of the figure or a blend would count many times over: the last value stays.
             Worn.Force = static_cast<float>(FMath::SmoothStep(TrailFrom, TrailFull, (Tip - Worn.Last->Tip - (Figure - Worn.Last->Figure)).Size() / ClipSeconds));
         }
+        if (const FVector Way = Tip - Worn.Last->Tip - (Figure - Worn.Last->Figure); Way.Size() > CutFrom * DeltaSeconds)
+        {
+            Worn.Cut = Way.GetSafeNormal();
+        }
         Worn.Shown = Strike;
         Worn.Last = { Middle, Base, Tip, Figure };
 #if !UE_SERVER
@@ -295,6 +303,31 @@ void ACombatEffects::Tick(const float DeltaSeconds)
         }
 #endif
     }
+    PlaceHits();
+}
+
+void ACombatEffects::PlaceHits()
+{
+    for (const FFreshHit& Fresh : FreshHits)
+    {
+        const TOptional<FVector> Point = HitPoints ? HitPoints(Fresh.SourceId, Fresh.TargetId, Fresh.bWeapon) : TOptional<FVector>();
+        const FVector Cut = Fresh.bWeapon ? GetBladeMotion(Fresh.SourceId).Cut : FVector::ZeroVector;
+        for (const TWeakObjectPtr<UFXSystemComponent>& Effect : Fresh.Effects)
+        {
+            if (Effect.IsValid() && Point)
+            {
+                Effect->SetWorldLocation(*Point);
+            }
+#if !UE_SERVER
+            if (UNiagaraComponent* Sparks = Cast<UNiagaraComponent>(Effect.Get()))
+            {
+                // Always set, because the systems of hits come from the pool.
+                Sparks->SetVariableVec3(TEXT("User.Schlag"), Cut.IsZero() ? Sparks->GetForwardVector() : Cut);
+            }
+#endif
+        }
+    }
+    FreshHits.Reset();
 }
 
 void ACombatEffects::SetUp(UCombatEffectSet* InSet)
@@ -402,7 +435,7 @@ void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, con
 FBladeMotion ACombatEffects::GetBladeMotion(const int32 PlayerId) const
 {
     const FWorn* Worn = Weapons.Find(PlayerId);
-    return Worn ? FBladeMotion{ Worn->Tempo, static_cast<float>(FMath::Min(Worn->Speed.Size() / FullSwing, 1.0)), Worn->Shown, Worn->Force } : FBladeMotion();
+    return Worn ? FBladeMotion{ Worn->Tempo, static_cast<float>(FMath::Min(Worn->Speed.Size() / FullSwing, 1.0)), Worn->Shown, Worn->Force, Worn->Cut } : FBladeMotion();
 }
 
 TOptional<FVector> ACombatEffects::GetBodyOffset(const int32 PlayerId, const FVector From) const
@@ -577,10 +610,10 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 // It grows and shrinks with the figure, also when it starts while the figure is large.
                 Effect->SetRelativeScale3D(FVector::OneVector);
             }
-            if (Effect && (bGlow || Cue.Cue == ECombatCue::UnleashAura))
+            if (Effect && (bGlow || Cue.Cue == ECombatCue::UnleashAura || Cue.Cue == ECombatCue::Hit))
             {
-                // After the pose of the figure and Tick; before them the flames would trail the blade by a frame, and the
-                // aura the body.
+                // After the pose of the figure and Tick; before them the flames would trail the blade by a frame, the aura
+                // the body, and a hit would begin in the middle of its target.
                 Effect->SetTickBehavior(ENiagaraTickBehavior::UseComponentTickGroup);
                 Effect->SetTickGroup(TG_PostUpdateWork);
             }
@@ -601,6 +634,10 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             }
         }
 #endif
+    }
+    if (Cue.Cue == ECombatCue::Hit)
+    {
+        FreshHits.Add({ Cue.SourceId, Cue.TargetId, !Cue.Weapon.IsNone(), Lasting.Effects });
     }
     if (bLasting)
     {

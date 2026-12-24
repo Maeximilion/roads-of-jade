@@ -168,6 +168,9 @@ struct FCombatCue
     int32 HitIndex = 0;
 };
 
+// The weapon a player struck with; none for a spell, an enemy or nobody.
+FName GetStrikingWeapon(const FCombatant* Source, FName AbilityId);
+
 // Reads the server's event log once, with a cursor of its own like the HUD's.
 class FCombatCueReader
 {
@@ -219,6 +222,9 @@ struct FBladeMotion
     FBladeStrike Strike;
     // How strongly the tip cuts, 0 to 1, in the time of the clip: the stop at the hit does not tear the trail.
     float Force = 0.0f;
+    // The direction in the world in which the tip cuts, against the figure; at a hit, where the blade stands, the one it
+    // came from. Zero before it has ever moved.
+    FVector Cut = FVector::ZeroVector;
 };
 }
 
@@ -247,6 +253,9 @@ public:
     void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
         const USkeletalMeshComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
     RoadsOfJade::FBladeMotion GetBladeMotion(int32 PlayerId) const;
+    // Tells where a hit of the first on the second shows, struck with the weapon or not. Without it, or where it is unset,
+    // a hit shows in the middle of its target.
+    void SetHitPoints(TFunction<TOptional<FVector>(int32, int32, bool)> InHitPoints) { HitPoints = MoveTemp(InHitPoints); }
     // From this place on the ground to the body of who holds the weapon, level and in the world's axes: a lunge takes the
     // body away from the feet's place. Unset without a figure that has a pelvis.
     TOptional<FVector> GetBodyOffset(int32 PlayerId, FVector From) const;
@@ -328,8 +337,21 @@ private:
         TOptional<FPlaces> Last;
         FVector Speed = FVector::ZeroVector;
         FVector Tempo = FVector::ZeroVector;
+        FVector Cut = FVector::ZeroVector;
         RoadsOfJade::FBladeStrike Shown;
         float Force = 0.0f;
     };
     TMap<int32, FWorn> Weapons;
+
+    // Hits of this frame. They begin before the figures have their pose, and move to the blade once it is there.
+    struct FFreshHit
+    {
+        int32 SourceId;
+        int32 TargetId;
+        bool bWeapon;
+        TArray<TWeakObjectPtr<UFXSystemComponent>> Effects;
+    };
+    TArray<FFreshHit> FreshHits;
+    TFunction<TOptional<FVector>(int32, int32, bool)> HitPoints;
+    void PlaceHits();
 };

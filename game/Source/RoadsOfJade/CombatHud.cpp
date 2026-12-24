@@ -291,6 +291,11 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
             Numbers.Add({ Event.TargetId, FText::AsNumber(bOnPlayer ? -Event.Amount : Event.Amount),
                 bOthers ? OthersNumber : bOnPlayer ? FLinearColor(1.0f, 0.34f, 0.2f) : bUnleashed ? FLinearColor(1.0f, 0.74f, 0.25f) : FLinearColor(0.95f, 0.92f, 0.85f),
                 Now, FMath::FRandRange(-12.0f, 12.0f), bOthers });
+            if (const ACombatArenaMode* Arena = Controller->GetArena())
+            {
+                const TOptional<FVector> Point = Arena->FindHitPoint(Event.SourceId, Event.TargetId, !GetStrikingWeapon(Source, Event.AbilityId).IsNone());
+                Numbers.Last().Offset = Point ? *Point - Arena->GetCombatantLocation(Event.TargetId) : Numbers.Last().Offset;
+            }
             break;
         }
         case ECombatEventType::Healed:

@@ -670,7 +670,7 @@ void SCombatHud::PaintWorld(FCombatHudPainter& Paint) const
     {
         const FCombatant* Hurt = Fight->Find(Number.CombatantId);
         FVector2D At;
-        if (Hurt && (!Number.bOthers || Controller->Bars.bOthersNumbers) && Project(FVector(Hurt->PositionCm.X, Hurt->PositionCm.Y, 60.0), At))
+        if (Hurt && (!Number.bOthers || Controller->Bars.bOthersNumbers) && Project(FVector(Hurt->PositionCm.X, Hurt->PositionCm.Y, 0.0) + Number.Offset, At))
         {
             const float Age = static_cast<float>(Now - Number.StartMs) / 1000.0f;
             Paint.Text(At + FVector2D(40.0 + Number.Jitter, -60.0 * Age) * W, Number.Text, Number.bOthers ? 20.0f : 30.0f,

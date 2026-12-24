@@ -10,6 +10,7 @@
 #include "CombatEffects.h"
 #include "CombatHud.h"
 #include "CombatHudText.h"
+#include "HitPoint.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -369,6 +370,45 @@ FVector ACombatArenaMode::GetCombatantLocation(const int32 Id) const
     return Combatant ? FVector(Combatant->PositionCm.X, Combatant->PositionCm.Y, 0.0) : FVector::ZeroVector;
 }
 
+const AArenaFigures* ACombatArenaMode::FindFigures(const int32 Id) const
+{
+    const int32 Index = Others.Get().IndexOfByPredicate([Id](const FArenaOthers::FOther& Other) { return Other.PlayerId == Id; });
+    return Id == PlayerId ? Figures.Get() : OtherFigures.IsValidIndex(Index) ? OtherFigures[Index].Get() : nullptr;
+}
+
+const USceneComponent* ACombatArenaMode::FindBody(const int32 Id) const
+{
+    if (const AArenaFigures* Player = FindFigures(Id); Player && Player->HasPlayer())
+    {
+        return Player->GetPlayerMesh();
+    }
+    if (Id == OpponentId)
+    {
+        // Another family than the local model's keeps the box.
+        return Figures && Figures->HasOpponent() && OpponentFamily == Ershu ? Figures->GetOpponent() : Opponent ? Opponent->GetRootComponent() : nullptr;
+    }
+    const int32 Index = Others.Get().IndexOfByPredicate([Id](const FArenaOthers::FOther& Other) { return Other.TargetId == Id; });
+    if (!OtherFigures.IsValidIndex(Index))
+    {
+        return nullptr;
+    }
+    return OtherFigures[Index]->HasOpponent() ? OtherFigures[Index]->GetOpponent() : OtherShapes[2 * Index + 1]->GetRootComponent();
+}
+
+TOptional<FVector> ACombatArenaMode::FindHitPoint(const int32 SourceId, const int32 TargetId, const bool bWeapon) const
+{
+    const AArenaFigures* Attacker = bWeapon ? FindFigures(SourceId) : nullptr;
+    const USceneComponent* Blade = Attacker ? Attacker->GetBlade() : nullptr;
+    TOptional<FBladeLine> Line;
+    if (Blade)
+    {
+        // The outer half cuts.
+        const FTransform& Place = Blade->GetComponentTransform();
+        Line = FBladeLine{ Place.TransformPosition(FVector(0.55 * Attacker->GetBladeCm(), 0.0, 0.0)), Place.TransformPosition(FVector(Attacker->GetBladeCm(), 0.0, 0.0)) };
+    }
+    return RoadsOfJade::FindHitPoint(FindBody(TargetId), GetCombatantLocation(SourceId), Line);
+}
+
 void ACombatArenaMode::Tick(const float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
@@ -570,6 +610,10 @@ void ACombatArenaController::BeginPlay()
         if (Effects)
         {
             Effects->SetUp(Set);
+            Effects->SetHitPoints([Arena = TWeakObjectPtr<const ACombatArenaMode>(GetArena())](const int32 SourceId, const int32 TargetId, const bool bWeapon)
+            {
+                return Arena.IsValid() ? Arena->FindHitPoint(SourceId, TargetId, bWeapon) : TOptional<FVector>();
+            });
             AddTickPrerequisiteActor(GetWorld()->GetAuthGameMode());
         }
         if (ACombatArenaMode* Mode = Effects && Effects->ShowsDangerArea(TEXT("ErshuGlideStrike")) ? GetWorld()->GetAuthGameMode<ACombatArenaMode>() : nullptr)

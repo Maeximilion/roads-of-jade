@@ -100,6 +100,9 @@ public:
     // Everything the ability window offers: the character's abilities, its potions, attacking and sitting.
     TArray<FName> GetWindowContent() const;
     FVector GetCombatantLocation(int32 Id) const;
+    // Where a hit shows on its target (RoadsOfJade::FindHitPoint), with the poses of this moment. Unset for a target
+    // without a mesh. bWeapon: struck with the attacker's weapon, not with a spell.
+    TOptional<FVector> FindHitPoint(int32 SourceId, int32 TargetId, bool bWeapon) const;
     // Shows local models instead of the cylinder and the box; the fight does not change.
     void ShowStandIns(const UArenaStandIns& StandIns);
     const AArenaFigures* GetFigures() const { return Figures; }
@@ -112,6 +115,9 @@ public:
 private:
     void StartFight(int32 Orbs);
     void SpawnOpponent();
+    // The figure of a player and which one they are; null for anybody else.
+    const AArenaFigures* FindFigures(int32 Id) const;
+    const USceneComponent* FindBody(int32 Id) const;
     void PlaceFigures(float DeltaSeconds);
     // A killed opponent stands until the blade that killed it has landed.
     bool StandsOpponent() const;
