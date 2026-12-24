@@ -738,6 +738,7 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("A full swing of the arm"), Thrusts.Swing, 1.0f, 0.01f);
     TestTrue(TEXT("does not turn the blade against its base"), Thrusts.Tempo.IsNearlyZero(1.0));
     TestEqual(TEXT("Nobody without a blade swings"), Effects->GetBladeMotion(3).Swing, 0.0f);
+    TestTrue(TEXT("or cuts anywhere"), Effects->GetBladeMotion(3).Cut.IsZero());
     TestEqual(TEXT("Nobody told what the blade does"), Effects->GetBladeMotion(Own).Strike.Number, FBladeStrike::Unknown);
 
     // The trail: the tip at 700 cm/s is halfway between its first and its full speed.
@@ -759,7 +760,9 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     const FBladeMotion Cuts = Go(Frame, 700.0);
     TestTrue(TEXT("The cut does"), Cuts.Strike.Number == 7 && Cuts.Strike.bBig);
     TestEqual(TEXT("with the speed of the tip, not of the runner"), Cuts.Force, 0.5f, 0.01f);
+    TestTrue(TEXT("upwards, whoever runs meanwhile"), Cuts.Cut.Equals(FVector::UpVector, 0.01));
     TestEqual(TEXT("The stop at the hit does not weaken it"), Go(Frame * 0.06f, 700.0).Force, 0.5f, 0.02f);
+    TestTrue(TEXT("nor does it lose its direction"), Go(Frame * 0.06f, -700.0).Cut.Equals(FVector::UpVector, 0.01));
     TestEqual(TEXT("nor does a clip that waits"), Go(0.0f, 700.0).Force, 0.5f, 0.02f);
     Figure->AddWorldRotation(FRotator(0.0, 10.0, 0.0));
     TestEqual(TEXT("nor does a figure that turns meanwhile strengthen it"), Go(Frame * 0.06f, 700.0).Force, 0.5f, 0.02f);
