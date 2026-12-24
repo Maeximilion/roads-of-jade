@@ -3,6 +3,8 @@
 #include "CombatEffects.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -11,8 +13,6 @@ constexpr int32 MostOthers = 3;
 // Until the light has gone out after the end, and after an abort.
 constexpr double EndSeconds = 0.8;
 constexpr double AbortSeconds = 0.3;
-// So long hair needs until it is drawn after it was hidden.
-constexpr int32 HairPictures = 3;
 
 float Smooth(const double From, const double To, const double At)
 {
@@ -23,6 +23,24 @@ float Smooth(const double From, const double To, const double At)
 bool IsStrands(const UMeshComponent& Mesh)
 {
     return Mesh.GetClass()->GetFName() == TEXT("GroomComponent");
+}
+
+// For the player's view alone. To switch the component itself builds the strands anew, which takes 25 ms each time.
+void ShowStrands(UMeshComponent& Hair, const bool bShown)
+{
+    APlayerController* Viewer = Hair.GetWorld()->GetFirstPlayerController();
+    if (!Viewer)
+    {
+        return;
+    }
+    if (bShown)
+    {
+        Viewer->HiddenPrimitiveComponents.Remove(&Hair);
+    }
+    else
+    {
+        Viewer->HiddenPrimitiveComponents.AddUnique(&Hair);
+    }
 }
 }
 
@@ -132,12 +150,13 @@ void RoadsOfJade::FUnleashSkin::PutOn(USkeletalMeshComponent& Figure, const UCom
         {
             if (Set.SkinHair)
             {
-                // Strands take no overlay, and another material builds them anew, bald for a picture. So a lit copy waits.
+                // Strands take no overlay, and another material builds them anew, bald for a picture. So a lit copy waits from the
+                // channel on, where the 25 ms it takes to make fall on a figure that stands still.
                 UMeshComponent* Lit = DuplicateObject<UMeshComponent>(Mesh, Mesh->GetOwner());
                 Lit->SetupAttachment(Mesh->GetAttachParent(), Mesh->GetAttachSocketName());
-                Lit->SetVisibility(false);
                 Lit->SetCastShadow(false);
                 Lit->RegisterComponent();
+                ShowStrands(*Lit, false);
                 for (int32 Slot = 0; Slot < Lit->GetNumMaterials(); ++Slot)
                 {
                     Lit->SetMaterial(Slot, Share(Set.SkinHair));
@@ -172,14 +191,14 @@ void RoadsOfJade::FUnleashSkin::Show(const FSkinLight& Light)
             Material->SetScalarParameterValue(TEXT("Rest"), Light.Rest);
         }
     }
-    LitPictures = Light.On > 0.001f ? LitPictures + 1 : 0;
+    const bool bLit = Light.On > 0.001f;
     for (const FHair& Hair : Hairs)
     {
         if (Hair.Own.IsValid() && Hair.Lit.IsValid())
         {
-            // Both for a moment at either end, so that the figure is never bald.
-            Hair.Lit->SetVisibility(LitPictures > 0);
-            Hair.Own->SetVisibility(LitPictures <= HairPictures || Light.Rest < 0.6f);
+            ShowStrands(*Hair.Lit, bLit);
+            // Both while the light fades, so that the colour does not jump.
+            ShowStrands(*Hair.Own, !bLit || Light.Rest < 0.6f);
         }
     }
 }
@@ -197,10 +216,11 @@ void RoadsOfJade::FUnleashSkin::TakeOff()
     {
         if (Hair.Own.IsValid())
         {
-            Hair.Own->SetVisibility(true);
+            ShowStrands(*Hair.Own, true);
         }
         if (Hair.Lit.IsValid())
         {
+            ShowStrands(*Hair.Lit, true);
             Hair.Lit->DestroyComponent();
         }
     }

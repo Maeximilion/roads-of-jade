@@ -68,8 +68,6 @@ private:
     TArray<TPair<TWeakObjectPtr<UMeshComponent>, int32>> Slots;
     TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Lights;
     TArray<FHair> Hairs;
-    // Pictures since the lit hair is shown.
-    int32 LitPictures = 0;
     bool bOn = false;
 };
 }
