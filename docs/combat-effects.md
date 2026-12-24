@@ -20,13 +20,20 @@ The plugin file lists `Niagara` under `Plugins`. `-LogCmds="LogCombatEffects Ver
 | `UnleashAura` | From the success | At the character, moves with the player's own | To the end |
 | `UnleashEnd` | The unleashing ends, also at death | At the character | A moment |
 | `Swing` | A player's weapon hits, for each hit of a blow | At the attacker | A moment, together with `Hit` or up to 0.1 s before it, when the blade comes later |
-| `Hit` | Every hit; one with the blade of a figure that strikes [waits for the blade](combat-arena.md#strikes-and-flinches) | 1 m above the ground at the target, +X along the blow | A moment |
+| `Hit` | Every hit; one with the blade of a figure that strikes [waits for the blade](combat-arena.md#strikes-and-flinches) | Where it meets the [surface of the target](#where-a-hit-shows), +X along the blow | A moment |
 | `HeavyWindUp` | Any enemy starts a heavy attack | At the enemy, +X to its target | To the impact |
 | `DangerArea` | The same for a Unique only (decision 87) | The locked area on the ground | To the impact |
 | `HeavyImpact` | The impact, also when it hits nobody | The locked area on the ground | A moment |
 | `WeaponGlow` | A player wears a weapon that glows | On the blade: origin at its base, +X to the tip, +Z to the edge; moves with it | Until it is put away, death or leaving |
 
 A lane starts at its beginning with +X along it, a circle at its centre. Everything except `Hit` and `WeaponGlow` stands on the ground. Light enemy attacks have no cue before their hit.
+
+### Where a hit shows
+
+A hit with the weapon shows at the point of the target's surface nearest to the outer half of the blade, in the picture in which the hit plays. Without a blade, for a spell or a bite, it is the side that faces the attacker at half height. The damage number starts at the same point. This is show only: reach and hits stay with the server, so the blade may be a step away from that point.
+
+- The arena looks for it on the mesh as it is posed now (`FindHitPoint` in `HitPoint.cpp`), on at most 600 points of the lowest level of detail, 0.1 ms for a hit. A mesh with few points, such as the arena's box, or one whose points cannot be read counts as its bounding box. Without a mesh a hit shows 1 m above the ground at the target.
+- A system gets `User.Schlag`, optional: the direction in the world in which the tip of the blade cuts, against the figure; without a blade the direction of the blow.
 
 ### The glow of a weapon
 

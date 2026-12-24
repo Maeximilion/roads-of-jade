@@ -11,8 +11,8 @@ namespace
 {
 // Below that the points are only the corners of a primitive.
 constexpr uint32 FewestPoints = 500;
-// Enough to be a few centimetres off on an enemy, and cheap enough for a blow of everybody around.
-constexpr uint32 MostPoints = 2000;
+// Always on the surface, a few centimetres beside the nearest point at most, and cheap enough for the blows of a crowd.
+constexpr uint32 MostPoints = 600;
 
 const UMeshComponent* FindMesh(const USceneComponent& Body)
 {
