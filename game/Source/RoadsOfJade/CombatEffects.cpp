@@ -650,10 +650,6 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 // It grows and shrinks with the figure, also when it starts while the figure is large.
                 Effect->SetRelativeScale3D(FVector::OneVector);
             }
-            if (Effect && !Bone.IsNone())
-            {
-                HoldOn(*Effect, *Carrier, Place.Facing);
-            }
             if (Effect && (bGlow || !Bone.IsNone() || Cue.Cue == ECombatCue::UnleashAura || Cue.Cue == ECombatCue::Hit))
             {
                 // After the pose of the figure and Tick; before them the flames would trail the blade by a frame, the aura
@@ -671,6 +667,11 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 // Always, also 0: moments come from the pool and may still carry the stage of somebody else.
                 Effect->SetVariableFloat(TEXT("User.Stufe"), Part.Stage);
                 Effect->Activate();
+                if (!Bone.IsNone())
+                {
+                    // Only now: the system attaches itself again when it is activated and takes the turn of the bone.
+                    HoldOn(*Effect, *Carrier, Place.Facing);
+                }
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
                 Lasting.Effects.Add(Effect);
                 if (!bOwn)
