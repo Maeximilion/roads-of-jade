@@ -40,6 +40,13 @@ struct FArenaStrike
 
     UPROPERTY(EditAnywhere, Category = "Strike")
     float SwingEnd = 0.0f;
+
+    // The same for a second cut in this strike, optional. Hit stays the one moment of the server's damage.
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float SecondSwingStart = 0.0f;
+
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float SecondSwingEnd = 0.0f;
 };
 
 // The clips over the running figure: the fighting stance, over it the strike and, until it covers it, the one it takes
@@ -100,7 +107,7 @@ struct FBladeStrike
 {
     // A foreseen blade can stand this far before its hit when the server reports it: its clock counts whole milliseconds.
     static constexpr float LandedSeconds = 0.0015f;
-    // Another one for every strike while the blade cuts, None outside of that and Unknown when the strikes do not tell.
+    // Another one for every cut while the blade cuts, None outside of that and Unknown when the strikes do not tell.
     static constexpr int32 None = -1;
     static constexpr int32 Unknown = 0;
     int32 Number = Unknown;

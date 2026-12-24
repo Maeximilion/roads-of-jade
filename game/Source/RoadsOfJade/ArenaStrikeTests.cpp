@@ -166,6 +166,39 @@ bool FArenaStrikeTimeTest::RunTest(const FString& Parameters)
     Cutter.Advance(Cutting, {}, Frame);
     TestEqual(TEXT("A strike without a window of its own is unknown"), Cutter.GetBlade(Cutting).Number, FBladeStrike::Unknown);
 
+    // Two cuts in one strike: a trail each, nothing on the way back between them, and still one hit.
+    FArenaStrike Double;
+    Double.Hit = 0.37f;
+    Double.End = 1.2f;
+    Double.SwingStart = 0.3f;
+    Double.SwingEnd = 0.45f;
+    Double.SecondSwingStart = 0.65f;
+    Double.SecondSwingEnd = 0.8f;
+    const TArray<FArenaStrike> Doubles = { Double };
+    FArenaStrikes Twice;
+    TArray<int32> Seen;
+    const auto Run = [&](const float Seconds)
+    {
+        for (float Left = Seconds; Left > 0.0f; Left -= Frame)
+        {
+            Twice.Advance(Doubles, FComingBlow{ Left }, Frame);
+            if (const int32 Now = Twice.GetBlade(Doubles).Number; Seen.IsEmpty() || Seen.Last() != Now)
+            {
+                Seen.Add(Now);
+            }
+        }
+        Twice.Land(Doubles, false);
+    };
+    Run(0.37f);
+    // At the pace of the attack the next strike follows without a gap.
+    Run(1.2f);
+    constexpr int32 None = FBladeStrike::None;
+    TestTrue(TEXT("Cut, back, cut, back, and the next strike cuts again"), Seen.Num() == 6 && Seen[0] == None && Seen[2] == None && Seen[4] == None);
+    TestTrue(TEXT("Every cut has a number of its own"), Seen.Num() == 6 && Seen[1] > 0 && Seen[3] > 0 && Seen[5] > 0
+        && Seen[1] != Seen[3] && Seen[3] != Seen[5] && Seen[1] != Seen[5]);
+    Twice.Land(Doubles, true);
+    TestEqual(TEXT("A sudden blow waits for the hit only"), Twice.GetToHit(Doubles), Double.Hit - Twice.GetPose().Time);
+
     FArenaStrikes Bare;
     TestTrue(TEXT("Without a clip an ability still throws the opponent back"), Bare.Land({}, true));
     TestFalse(TEXT("and the attack does not"), Bare.Land({}, false));

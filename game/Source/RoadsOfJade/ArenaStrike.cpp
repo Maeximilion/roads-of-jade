@@ -160,7 +160,7 @@ void FArenaStrikes::Begin(const int32 Strike, const float Time, const float InBl
 
 FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
 {
-    const auto HasCut = [](const FArenaStrike& Strike) { return Strike.SwingEnd > Strike.SwingStart; };
+    const auto HasCut = [](const FArenaStrike& Strike) { return Strike.SwingEnd > Strike.SwingStart || Strike.SecondSwingEnd > Strike.SecondSwingStart; };
     const bool bPlays = Strikes.IsValidIndex(Current);
     if (bPlays ? !HasCut(Strikes[Current]) : !Strikes.ContainsByPredicate(HasCut))
     {
@@ -168,8 +168,11 @@ FBladeStrike FArenaStrikes::GetBlade(const TArray<FArenaStrike>& Strikes) const
         Untold.ToHit = GetToHit(Strikes);
         return Untold;
     }
-    const bool bCuts = bPlays && Pose.Time >= Strikes[Current].SwingStart && Pose.Time < Strikes[Current].SwingEnd;
-    return { bCuts ? Number : FBladeStrike::None, bCuts && Current == Strikes.Num() - 1, Pose.Time, GetToHit(Strikes) };
+    const bool bFirst = bPlays && Pose.Time >= Strikes[Current].SwingStart && Pose.Time < Strikes[Current].SwingEnd;
+    const bool bSecond = bPlays && Pose.Time >= Strikes[Current].SecondSwingStart && Pose.Time < Strikes[Current].SecondSwingEnd;
+    const bool bCuts = bFirst || bSecond;
+    // Two numbers for each strike, so that the second cut draws a trail of its own.
+    return { bCuts ? 2 * Number + (bSecond ? 1 : 0) : FBladeStrike::None, bCuts && Current == Strikes.Num() - 1, Pose.Time, GetToHit(Strikes) };
 }
 
 float FArenaStrikes::GetToHit(const TArray<FArenaStrike>& Strikes) const
