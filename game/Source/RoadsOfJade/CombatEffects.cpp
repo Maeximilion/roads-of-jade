@@ -254,13 +254,13 @@ void ACombatEffects::Tick(const float DeltaSeconds)
         }
         return Names;
     }();
-    for (int32 Index = Jointed.Num() - 1; Index >= 0; --Index)
+    for (auto Entry = Jointed.CreateIterator(); Entry; ++Entry)
     {
-        UNiagaraComponent* Effect = Cast<UNiagaraComponent>(Jointed[Index].Value.Get());
-        const FWorn* Worn = Weapons.Find(Jointed[Index].Key);
+        UNiagaraComponent* Effect = Cast<UNiagaraComponent>(Entry.Key().Get());
+        const FWorn* Worn = Weapons.Find(Entry.Value());
         if (!Effect || !Effect->IsActive() || !Worn || !Worn->Figure.IsValid())
         {
-            Jointed.RemoveAtSwap(Index);
+            Entry.RemoveCurrent();
             continue;
         }
         const TArray<FVector> Joints = GetJoints(*Worn->Figure, Effect->GetComponentLocation());
@@ -758,9 +758,10 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 }
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
                 Lasting.Effects.Add(Effect);
+                Jointed.Remove(Effect);
                 if (bJointed)
                 {
-                    Jointed.Emplace(Cue.SourceId, Effect);
+                    Jointed.Add(Effect, Cue.SourceId);
                 }
                 if (!bOwn)
                 {

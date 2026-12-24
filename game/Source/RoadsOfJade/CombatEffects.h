@@ -421,8 +421,9 @@ private:
     };
     TMap<int32, FUnleashing> Unleashings;
     void FollowSkins(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt);
-    // Effects of the unleashing that follow the joints of a figure.
-    TArray<TPair<int32, TWeakObjectPtr<UFXSystemComponent>>> Jointed;
+    // Effects of the unleashing, and whose joints they follow. One entry each, because the pool may give an effect to
+    // somebody else before it is seen to have ended.
+    TMap<TWeakObjectPtr<UFXSystemComponent>, int32> Jointed;
     TFunction<TOptional<FVector>(int32, int32, bool)> HitPoints;
     void PlaceHits();
 };
