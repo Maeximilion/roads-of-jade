@@ -53,7 +53,11 @@ struct FBasicAttack
     int32 RangeCm;
     // From swing to swing; stopping and starting again does not shorten it.
     int32 IntervalMs;
+    // Of each hit.
     int32 Damage;
+    // One blow can strike more than once; all its hits land before the next blow is due.
+    int32 Hits = 1;
+    int32 HitGapMs = 0;
 };
 
 enum class EPotionKind : uint8
@@ -256,12 +260,14 @@ struct FCombatEvent
     FName AbilityId;
     int32 Amount;
     ECombatResult Reason;
+    // Which hit of one blow, 0 for the first.
+    int32 HitIndex = 0;
 
     bool operator==(const FCombatEvent& Other) const
     {
         return TimeMs == Other.TimeMs && Type == Other.Type && SourceId == Other.SourceId
             && TargetId == Other.TargetId && AbilityId == Other.AbilityId && Amount == Other.Amount
-            && Reason == Other.Reason;
+            && Reason == Other.Reason && HitIndex == Other.HitIndex;
     }
 };
 
@@ -434,6 +440,12 @@ struct FCombatant
     int32 AttackTargetId = 0;
     int64 NextSwingMs = 0;
     int64 SwingReadyMs = 0;
+    // The blow that still has hits to land, null for none. It goes on when the attack ends: a stop or another action only
+    // keeps the next blow from coming, as in Silkroad Online.
+    const FBasicAttack* Blow = nullptr;
+    int32 BlowTargetId = 0;
+    int32 BlowHits = 0;
+    int64 NextHitMs = 0;
     // The earliest next step towards a target out of reach; it counts across a stop and a new start too.
     int64 StepReadyMs = 0;
 
@@ -593,6 +605,7 @@ private:
     void BeginAttack(FCombatant& Player, int32 TargetId);
     void Swing(FCombatant& Player);
     void EndAttack(FCombatant& Player, ECombatResult Reason);
+    void LandHit(FCombatant& Player);
     void StartEnemyAttack(FCombatant& Enemy);
     const FEnemyAttack* ChooseAttack(const FCombatant& Enemy) const;
     void ResolveEnemyStrike(FCombatant& Enemy);
@@ -605,7 +618,7 @@ private:
     // Seeded by the key: a replayed decision rolls the same result.
     int32 Roll(const FString& Key, int32 OutOf) const;
     bool RollChance(const FString& Key, int32 Chance, int32 OutOf) const { return Roll(Key, OutOf) < Chance; }
-    void ApplyDamage(FCombatant& Source, FCombatant& Target, FName AbilityId, int32 Amount, int32 Intended);
+    void ApplyDamage(FCombatant& Source, FCombatant& Target, FName AbilityId, int32 Amount, int32 Intended, int32 HitIndex = 0);
     void Interrupt(FCombatant& Caster, ECombatResult Reason);
 
     const FCombatRules& Rules;

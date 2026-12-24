@@ -90,10 +90,10 @@ namespace
 {
 FCombatRules WithBaseAttacks(FCombatRules Rules)
 {
-    // Id, weapon, range cm, interval ms, damage
+    // Id, weapon, range cm, interval ms, damage of a hit, hits, ms between them
     Rules.BasicAttacks = {
         { FName(TEXT("BowBasic")), FName(TEXT("Bow")), 3000, 2000, 9 },
-        { FName(TEXT("HengdaoBasic")), FName(TEXT("Hengdao")), 300, 1200, 8 },
+        { FName(TEXT("HengdaoBasic")), FName(TEXT("Hengdao")), 300, 1200, 4, 2, 350 },
     };
     // As in Silkroad Online the melee weapon skills hand over to the basic attack; arrows, bolts and buffs do not.
     for (FCombatAbility& Ability : Rules.Abilities)
@@ -451,6 +451,14 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         }
         for (FCombatant& Combatant : Combatants)
         {
+            if (Combatant.Blow && Combatant.NextHitMs < NextMs)
+            {
+                Next = &Combatant;
+                NextMs = Combatant.NextHitMs;
+            }
+        }
+        for (FCombatant& Combatant : Combatants)
+        {
             if (Combatant.AttackTargetId != 0 && Combatant.NextSwingMs < NextMs)
             {
                 Next = &Combatant;
@@ -507,6 +515,10 @@ void FCombatEncounter::AdvanceTo(int64 TargetMs)
         else if (!Next->QueuedAbility.IsNone() && GetQueueDueMs(*Next) == NextMs)
         {
             StartQueued(*Next);
+        }
+        else if (Next->Blow && Next->NextHitMs == NextMs)
+        {
+            LandHit(*Next);
         }
         else if (Next->AttackTargetId != 0 && Next->NextSwingMs == NextMs)
         {
@@ -983,11 +995,33 @@ void FCombatEncounter::Swing(FCombatant& Player)
     }
     Player.LastActiveMs = NowMs;
     Player.SwingReadyMs = Player.NextSwingMs = NowMs + Attack->IntervalMs;
-    const int32 Damage = ScaleWeaponDamage(Player, Attack->Damage);
-    ApplyDamage(Player, *FindMutable(Player.AttackTargetId), Attack->Id, Damage, Damage);
+    Player.Blow = Attack;
+    Player.BlowTargetId = Player.AttackTargetId;
+    Player.BlowHits = 0;
+    LandHit(Player);
     if (!Player.bAutoAttack)
     {
         EndAttack(Player, ECombatResult::Accepted);
+    }
+}
+
+void FCombatEncounter::LandHit(FCombatant& Player)
+{
+    const FBasicAttack& Attack = *Player.Blow;
+    const int32 HitIndex = Player.BlowHits++;
+    Player.NextHitMs = NowMs + Attack.HitGapMs;
+    if (Player.BlowHits >= Attack.Hits)
+    {
+        Player.Blow = nullptr;
+    }
+    // Reach was checked when the blow began. Who fell or disappeared since then is struck no more.
+    const ECombatResult Status = CheckTarget(Player, Player.BlowTargetId, Attack.RangeCm, true);
+    if (Status == ECombatResult::Accepted || Status == ECombatResult::TargetOutOfRange)
+    {
+        // Each hit counts for itself, with the buffs of its own moment.
+        const int32 Damage = ScaleWeaponDamage(Player, Attack.Damage);
+        Player.LastActiveMs = NowMs;
+        ApplyDamage(Player, *FindMutable(Player.BlowTargetId), Attack.Id, Damage, Damage, HitIndex);
     }
 }
 
@@ -1554,6 +1588,7 @@ void FCombatEncounter::RemoveFromZone(const int32 Id, const int64 AtMs)
         CancelWindUp(*Combatant, ECombatResult::CastCancelled);
     }
     EndAttack(*Combatant, ECombatResult::CastCancelled);
+    Combatant->Blow = nullptr;
     Combatant->QueuedAbility = NAME_None;
     // Leaving breaks the channel and keeps the orbs; a running unleashing runs out on the server clock.
     if (Combatant->UnleashState == EUnleashState::Channel)
@@ -1867,12 +1902,12 @@ void FCombatEncounter::CancelWindUp(FCombatant& Enemy, const ECombatResult Reaso
 }
 
 void FCombatEncounter::ApplyDamage(
-    FCombatant& Source, FCombatant& Target, const FName AbilityId, const int32 Amount, const int32 Intended)
+    FCombatant& Source, FCombatant& Target, const FName AbilityId, const int32 Amount, const int32 Intended, const int32 HitIndex)
 {
     SyncHealth(Target, NowMs);
     const int32 Dealt = FMath::Min(Amount, Target.Health);
     Target.Health -= Dealt;
-    Events.Add({ NowMs, ECombatEventType::Hit, Source.Id, Target.Id, AbilityId, Dealt, ECombatResult::Accepted });
+    Events.Add({ NowMs, ECombatEventType::Hit, Source.Id, Target.Id, AbilityId, Dealt, ECombatResult::Accepted, HitIndex });
     if (Target.Kind == ECombatantKind::Player && Target.bSeated)
     {
         // A hit stands a sitting player up.
@@ -1906,6 +1941,7 @@ void FCombatEncounter::ApplyDamage(
             }
         }
         EndAttack(Target, ECombatResult::CasterDefeated);
+        Target.Blow = nullptr;
         Target.QueuedAbility = NAME_None;
         Target.AggroId.Reset();
         Target.ActiveBuff.Reset();

@@ -33,13 +33,13 @@ struct FDuel
         Fight.SetAutoAttack(Player, bAutoAttack, 0);
     }
 
-    // Times of the player's hits with one ability.
-    TArray<int64> Hits(const FName AbilityId) const
+    // Times of the player's blows with one ability: of their first hits, or of the further ones.
+    TArray<int64> Hits(const FName AbilityId, const int32 HitIndex = 0) const
     {
         TArray<int64> Times;
         for (const FCombatEvent& Event : Fight.GetEvents())
         {
-            if (Event.Type == ECombatEventType::Hit && Event.SourceId == Player && Event.AbilityId == AbilityId)
+            if (Event.Type == ECombatEventType::Hit && Event.SourceId == Player && Event.AbilityId == AbilityId && Event.HitIndex == HitIndex)
             {
                 Times.Add(Event.TimeMs);
             }
@@ -76,7 +76,7 @@ bool FAttackCadenceTest::RunTest(const FString& Parameters)
         Same(*this, TEXT("Start"), Duel.Fight.StartAttack(Duel.Player, 100), ECombatResult::Accepted);
         Duel.Fight.AdvanceTo(5000);
         TestTrue(TEXT("The first swing at once, then one per interval"), Duel.Hits(Basic) == TArray<int64>{ 100, 1300, 2500, 3700, 4900 });
-        TestEqual(TEXT("Each swing takes the basic damage"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 5 * 8);
+        TestEqual(TEXT("Each swing takes the basic damage twice, the last one so far once"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 9 * 4);
         TestEqual(TEXT("Swings cost no focus"), Duel.Fight.Find(Duel.Player)->Focus, 100);
 
         // Stopping and starting again never swings faster.
@@ -115,7 +115,9 @@ bool FAttackCadenceTest::RunTest(const FString& Parameters)
         Duel.Fight.Unleash(Duel.Player, 0);
         Same(*this, TEXT("No start during the channel"), Duel.Fight.StartAttack(Duel.Player, 1000), ECombatResult::AlreadyCasting);
         Duel.Fight.StartAttack(Duel.Player, 1500);
-        TestEqual(TEXT("Unleashed swings hit twice as hard"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 16);
+        TestEqual(TEXT("Unleashed swings hit twice as hard"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 8);
+        Duel.Fight.AdvanceTo(1850);
+        TestEqual(TEXT("with both hits"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 16);
     }
     {
         FDuel Duel;
@@ -267,7 +269,7 @@ bool FAttackEndTest::RunTest(const FString& Parameters)
         const int32 Other = Duel.Fight.AddNonPlayer({ ECombatantKind::Enemy, { 0, 200 }, 10000 });
         Duel.Fight.StartAttack(Duel.Player, 0);
         Duel.Fight.SelectTarget(Duel.Player, Other, 500);
-        Duel.Fight.AdvanceTo(1500);
+        Duel.Fight.AdvanceTo(1600);
         TestEqual(TEXT("The attack keeps its target"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 16);
         Same(*this, TEXT("Attack the other one"), Duel.Fight.StartAttack(Duel.Player, 2000), ECombatResult::Accepted);
         Duel.Fight.AdvanceTo(3000);
@@ -333,6 +335,88 @@ bool FAttackHandOverTest::RunTest(const FString& Parameters)
         Duel.Fight.StartAttack(Duel.Player, 5500);
         Duel.Fight.AdvanceTo(12000);
         TestTrue(TEXT("Off: one swing per command, at the interval"), Duel.Hits(Basic) == TArray<int64>{ 5000, 6200 });
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAttackTwoHitsTest, "RoadsOfJade.AutoAttack.TwoHits", TestFlags)
+
+bool FAttackTwoHitsTest::RunTest(const FString& Parameters)
+{
+    const auto Lost = [](const FDuel& Duel) { return 10000 - Duel.Fight.Find(Duel.Enemy)->Health; };
+    {
+        FDuel Duel;
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        TestEqual(TEXT("The first hit at once"), Lost(Duel), 4);
+        Duel.Fight.AdvanceTo(349);
+        TestEqual(TEXT("nothing before the blade comes back"), Lost(Duel), 4);
+        Duel.Fight.AdvanceTo(3000);
+        TestTrue(TEXT("Every swing hits twice, 0.35 s apart"), Duel.Hits(Basic) == TArray<int64>{ 0, 1200, 2400 } && Duel.Hits(Basic, 1) == TArray<int64>{ 350, 1550, 2750 });
+        TestEqual(TEXT("with 4 damage each"), Lost(Duel), 6 * 4);
+        FDuel Small;
+        Small.Fight.StartAttack(Small.Player, 0);
+        for (int64 NowMs = 0; NowMs <= 3000; NowMs += 7)
+        {
+            Small.Fight.AdvanceTo(NowMs);
+        }
+        Small.Fight.AdvanceTo(3000);
+        TestTrue(TEXT("Many small steps give the same fight as a long one"), Small.Fight.GetEvents() == Duel.Fight.GetEvents());
+    }
+    {
+        FDuel Duel(true, Bow, 10000, { 2500, 0 });
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        Duel.Fight.AdvanceTo(1900);
+        TestEqual(TEXT("An arrow hits once"), Lost(Duel), 9);
+    }
+
+    // What happens between the two hits, at 0.1 s; true if the second one still lands at its time.
+    const auto Lands = [&](TFunctionRef<void(FDuel&)> Between, const int32 EnemyHealth = 10000)
+    {
+        FDuel Duel(true, Hengdao, EnemyHealth);
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        Between(Duel);
+        Duel.Fight.AdvanceTo(1100);
+        return Duel.Hits(Basic, 1) == TArray<int64>{ 350 };
+    };
+    TestFalse(TEXT("The first hit kills: the second goes into the air"), Lands([](FDuel&) {}, 4));
+    TestTrue(TEXT("It barely lives: the second kills"), Lands([](FDuel&) {}, 5));
+    TestFalse(TEXT("The target leaves"), Lands([](FDuel& Duel) { Duel.Fight.RemoveFromZone(Duel.Enemy, 100); }));
+    TestFalse(TEXT("The target hides"), Lands([](FDuel& Duel) { Duel.Fight.SetHidden(Duel.Enemy, true, 100); }));
+    TestFalse(TEXT("The attacker leaves"), Lands([](FDuel& Duel) { Duel.Fight.RemoveFromZone(Duel.Player, 100); }));
+    TestTrue(TEXT("The target steps back: the blow has already begun"), Lands([](FDuel& Duel) { Duel.Fight.MoveCombatant(Duel.Enemy, { 400, 0 }, 100); }));
+    TestTrue(TEXT("Cancelling stops the next blow, not this one"), Lands([](FDuel& Duel) { Duel.Fight.CancelCast(Duel.Player, 100); }));
+    TestTrue(TEXT("nor does a step"), Lands([](FDuel& Duel) { Duel.Fight.MoveCombatant(Duel.Player, { 10, 0 }, 100); }));
+    TestTrue(TEXT("nor an ability"), Lands([this](FDuel& Duel) { Same(*this, TEXT("A cut between the hits"), Duel.Fight.StartAbility(Duel.Player, Cut, 100), ECombatResult::Accepted); }));
+    TestTrue(TEXT("nor a refused command"), Lands([this](FDuel& Duel)
+    {
+        Same(*this, TEXT("Again"), Duel.Fight.StartAttack(Duel.Player, 100), ECombatResult::AlreadyAttacking);
+        Same(*this, TEXT("Unknown"), Duel.Fight.StartAbility(Duel.Player, FName(TEXT("GoldenSword")), 100), ECombatResult::UnknownAbility);
+    }));
+    {
+        // Each hit counts with the state of its own moment.
+        FDuel Duel;
+        Duel.Fight.SetOrbs(Duel.Player, 5);
+        Duel.Fight.Unleash(Duel.Player, 0);
+        Duel.Fight.AdvanceTo(61400);
+        Duel.Fight.StartAttack(Duel.Player, 61400);
+        TestEqual(TEXT("The first hit still unleashed"), Lost(Duel), 8);
+        Duel.Fight.AdvanceTo(61800);
+        TestEqual(TEXT("the second no longer"), Lost(Duel), 8 + 4);
+    }
+    {
+        // Auto attack off: one command, one blow with both hits. The own death ends it at once.
+        FDuel Duel(false);
+        Duel.Fight.StartAttack(Duel.Player, 0);
+        Duel.Fight.AdvanceTo(5000);
+        TestEqual(TEXT("One blow"), Lost(Duel), 8);
+        FDuel Fatal;
+        const int32 Killer = Fatal.Fight.AddNonPlayer({ ECombatantKind::Enemy, { 100, 0 }, 10000, 100000, 300, 1000 });
+        Fatal.Fight.SelectTarget(Fatal.Player, Killer, 0);
+        Fatal.Fight.StartAttack(Fatal.Player, 0);
+        Fatal.Fight.AdvanceTo(5000);
+        const int64 Fell = Fatal.Fight.GetEvents().FindByPredicate([](const FCombatEvent& Event) { return Event.Type == ECombatEventType::Defeated; })->TimeMs;
+        TestTrue(TEXT("Nobody strikes after the own death"), !Fatal.Fight.GetEvents().ContainsByPredicate([&](const FCombatEvent& Event)
+            { return Event.Type == ECombatEventType::Hit && Event.SourceId == Fatal.Player && Event.TimeMs > Fell; }));
     }
     return true;
 }

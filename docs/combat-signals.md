@@ -30,15 +30,16 @@ The heavy wind-up follows the proposal of [#188](https://github.com/Maeximilion/
 
 Each weapon has a basic attack: no cast, no focus, no mastery, physical damage. As in Silkroad Online one command starts it and the server repeats it (decision 62). The values are prototypes, not a balance decision; only the pace of the hengdao follows Silkroad Online (decision 151).
 
-| Attack | Weapon | Damage | Interval | Reach |
-| --- | --- | ---: | ---: | ---: |
-| `HengdaoBasic` | Hengdao | 8 | 1.2 s | 3 m |
-| `BowBasic` | Bow | 9 | 2 s | 30 m |
+| Attack | Weapon | Damage per hit | Hits | Interval | Reach |
+| --- | --- | ---: | --- | ---: | ---: |
+| `HengdaoBasic` | Hengdao | 4 | 2, 0.35 s apart | 1.2 s | 3 m |
+| `BowBasic` | Bow | 9 | 1 | 2 s | 30 m |
 
 | Step | Rule |
 | --- | --- |
 | Start | `StartAttack` attacks the selected enemy. It is refused without a weapon, without a living, visible enemy, with auto attack off also out of reach, against a player, during a cast or the channel, while seated or changing posture, from a defeated or absent character, and while the same attack already runs. `AttackStarted` names attack, target and interval. |
 | Repeat | The first swing comes at once, then one per interval. The interval also counts across a stop and a new start, so clicking never attacks faster. A weapon buff and the unleashing scale a swing like a weapon ability. |
+| Two hits | As in Silkroad Online a blow with the hengdao hits twice. The second hit falls due at its own time and counts for itself, with the buffs of that moment; `Hit` carries its place in the blow as `HitIndex`. A blow that has begun runs to its end: cancelling, a step, sitting or an ability only keep the next one from coming, and reach is checked at its start. The second hit strikes nobody when the target has fallen, left or hidden since then, or when the attacker has fallen or left. |
 | Following | Out of reach, at the start or later, the server walks the character towards the target as soon as the next swing is due, until it is in reach (decision 64). It takes a step every 0.1 s at the speed on foot, 5 m/s as a prototype and double while unleashed, in a straight line like the enemies' chase. Whatever ends the attack ends the walk. Stopping and starting again walks no faster, and no client reports a position for it. With auto attack off the attack walks nobody; an ability out of reach [walks up either way](target-combat.md) (decision 114). |
 | Waiting | A hidden target is not lost, but gives no direction: the attack waits and goes on once it shows itself. The channel of the unleashing and the shared cooldown of an ability hold the next swing back. A swing starts no cooldown for abilities. |
 | End | `AttackEnded` carries the reason: the target or the player is defeated or gone, a step, sitting, `CancelCast`, no weapon any more, or an ability that took its place. Selecting another enemy changes nothing until it is attacked. |
@@ -48,7 +49,7 @@ Each weapon has a basic attack: no cast, no focus, no mastery, physical damage. 
 This is our reading of decisions 62 and 64. It differs from the original where the rules lack something or the answer left it open:
 
 - **No way around obstacles and no distance limit** while following; both come with the region map.
-- **An ability starts at once** and does not wait for the running swing, because a swing has no length yet.
+- **An ability starts at once** and does not wait for the running swing; the second hit of that swing still lands beside it. In the original the ability waits.
 - **A step ends the attack,** so the player presses attack again after moving.
 - **Off means** one swing per command; the original gives no model for it.
 
@@ -120,4 +121,4 @@ if ((Compare-Object $expected @($results.tests.fullTestPath)) -or
 
 The effect levels have one test, `RoadsOfJade.EffectLevels.Layers`: the table for every source, both limits at and beyond their edge, and that signals and the player's own decoration stay in any crowd.
 
-The basic attack has its own five tests; run the same command with the filter `RoadsOfJade.AutoAttack` and expect `Cadence`, `Ends`, `Follows`, `HandOver` and `RejectedCommands`. `Cadence` covers the interval, restarts in quick succession, waiting for a hidden target, the unleashing and its channel. `Ends` covers each end with its reason and that no swing follows. `Follows` covers the pace, also under repeated commands and unleashed, the strike on arrival, a start from afar and each end of the walk. `HandOver` covers abilities with and without the flag, an interrupted cast, a killing blow and the option switched off. `RejectedCommands` covers every refused start and a flood of repeated starts.
+The basic attack has its own six tests; run the same command with the filter `RoadsOfJade.AutoAttack` and expect `Cadence`, `Ends`, `Follows`, `HandOver`, `RejectedCommands` and `TwoHits`. `Cadence` covers the interval, restarts in quick succession, waiting for a hidden target, the unleashing and its channel. `Ends` covers each end with its reason and that no swing follows. `Follows` covers the pace, also under repeated commands and unleashed, the strike on arrival, a start from afar and each end of the walk. `HandOver` covers abilities with and without the flag, an interrupted cast, a killing blow and the option switched off. `RejectedCommands` covers every refused start and a flood of repeated starts. `TwoHits` covers the time and damage of both hits, the same fight in long and short steps, and what may happen between them: death, leaving and hiding of the target, a cancel, a step, an ability and refused commands of the player, the end of the unleashing and the own death.

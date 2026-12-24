@@ -44,7 +44,7 @@ public:
     UPROPERTY(EditAnywhere, Category = "Player")
     TObjectPtr<UAnimSequence> PlayerStrikes;
 
-    // The attack takes them in turn, an ability with the weapon takes the last one: the big strike.
+    // The attack takes them in random order, an ability with the weapon the last one: the big strike.
     UPROPERTY(EditAnywhere, Category = "Player")
     TArray<FArenaStrike> Strikes;
 

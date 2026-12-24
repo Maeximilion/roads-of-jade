@@ -12,7 +12,8 @@ constexpr int32 PassPercent = 80;
 constexpr int64 QuestionGapMs = 6000;
 constexpr int64 AnswerMs = 4000;
 // A hit of somebody else is only asked about when no own one was near it.
-constexpr int64 ApartMs = 700;
+// The two hits of an own blow leave half a second of each interval.
+constexpr int64 ApartMs = 350;
 }
 
 void FReadabilityLog::StartOwnHits(const int32 InQuestions, const int32 Seed)

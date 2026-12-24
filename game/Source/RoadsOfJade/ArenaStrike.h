@@ -41,7 +41,11 @@ struct FArenaStrike
     UPROPERTY(EditAnywhere, Category = "Strike")
     float SwingEnd = 0.0f;
 
-    // The same for a second cut in this strike, optional. Hit stays the one moment of the server's damage.
+    // The blade meets the opponent again, optional: the moment of the attack's second hit.
+    UPROPERTY(EditAnywhere, Category = "Strike")
+    float SecondHit = 0.0f;
+
+    // The part in which the second cut goes, for a trail of its own.
     UPROPERTY(EditAnywhere, Category = "Strike")
     float SecondSwingStart = 0.0f;
 
@@ -122,9 +126,12 @@ struct FBladeStrike
 class FArenaStrikes
 {
 public:
-    // The server reports a blow with the weapon. The attack takes the strikes in turn, an ability always the last one, the
-    // big strike. True for it.
+    explicit FArenaStrikes(const int32 Seed = FMath::Rand()) : Random(Seed) {}
+    // The server reports a blow with the weapon. The attack takes any strike but the last one seen, as in Silkroad Online
+    // a random pick and no chain; an ability always takes the last of the list, the big strike. True for it.
     bool Land(const TArray<FArenaStrike>& Strikes, bool bAbility);
+    // The server reports a further hit of the same blow. True during the big strike.
+    bool LandAgain(const TArray<FArenaStrike>& Strikes);
     void Advance(const TArray<FArenaStrike>& Strikes, const TOptional<FComingBlow>& Blow, float DeltaSeconds);
     const FArenaStrikePose& GetPose() const { return Pose; }
     FBladeStrike GetBlade(const TArray<FArenaStrike>& Strikes) const;
@@ -133,11 +140,17 @@ public:
 
 private:
     void Begin(int32 Strike, float Time, float InBlendSeconds);
+    int32 PickOther(int32 Strike, int32 Count);
 
+    FRandomStream Random;
     FArenaStrikePose Pose;
     // The strike that plays, none while it fades out.
     int32 Current = INDEX_NONE;
-    int32 Next = 0;
+    // Of the attack, chosen ahead because it winds up before its hit; none before the first.
+    int32 Next = INDEX_NONE;
+    bool bAbilityStrikes = false;
+    // The server has reported the second hit of this strike.
+    bool bAgain = false;
     // Counts every strike that begins; a float still tells the numbers apart.
     int32 Number = 0;
     // Winding up for a hit the server has not reported yet.
