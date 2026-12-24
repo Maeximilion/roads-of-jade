@@ -64,7 +64,7 @@ Balance proposal. Coins are integers in the smallest unit. A party tier pays eac
 
 ### Setup
 
-These fights use prototype values that today's kit can carry, not the scaling targets above; they are recomputed once player health by level and recovery exist. Each fight uses one enemy whose health, damage and interval are the prototype value for its tier. The enemy stands in melee contact: enemies do not move yet, and chasing belongs to MMO-G03-04. Players have the flat 100 health of today's rules and no healing. Each player uses the abilities below in priority order whenever the global cooldown is free. Self buffs are used only when none is active. Players never move, so no cast is interrupted.
+These fights use prototype values that today's kit can carry, not the scaling targets above; they are recomputed once player health by level and recovery exist. Each fight uses one enemy whose health, damage and interval are the prototype value for its tier. The enemy stands in melee contact: enemies do not move yet, and chasing belongs to MMO-G03-04. Players have the flat 100 health of today's rules and no healing. Each player uses the abilities below in priority order whenever the global cooldown is free. Self buffs are used only when none is active. Players never move, so no cast is interrupted. The [basic attack](combat-signals.md#the-players-basic-attack) came later and changes none of these results: an ability is free every second and goes before it. Used alone, the hengdao's, every 1.2 s, defeats a `Normal` in 8.4 s and never a `Champion`.
 
 | Build | Armor | Priority |
 | --- | --- | --- |

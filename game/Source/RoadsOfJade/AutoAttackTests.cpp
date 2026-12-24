@@ -75,8 +75,8 @@ bool FAttackCadenceTest::RunTest(const FString& Parameters)
         FDuel Duel;
         Same(*this, TEXT("Start"), Duel.Fight.StartAttack(Duel.Player, 100), ECombatResult::Accepted);
         Duel.Fight.AdvanceTo(5000);
-        TestTrue(TEXT("The first swing at once, then one per interval"), Duel.Hits(Basic) == TArray<int64>{ 100, 1600, 3100, 4600 });
-        TestEqual(TEXT("Each swing takes the basic damage"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 4 * 8);
+        TestTrue(TEXT("The first swing at once, then one per interval"), Duel.Hits(Basic) == TArray<int64>{ 100, 1300, 2500, 3700, 4900 });
+        TestEqual(TEXT("Each swing takes the basic damage"), Duel.Fight.Find(Duel.Enemy)->Health, 10000 - 5 * 8);
         TestEqual(TEXT("Swings cost no focus"), Duel.Fight.Find(Duel.Player)->Focus, 100);
 
         // Stopping and starting again never swings faster.
@@ -86,7 +86,7 @@ bool FAttackCadenceTest::RunTest(const FString& Parameters)
             Duel.Fight.StartAttack(Duel.Player, NowMs);
         }
         Duel.Fight.AdvanceTo(7600);
-        TestTrue(TEXT("Restarts keep the interval"), Duel.Hits(Basic) == TArray<int64>{ 100, 1600, 3100, 4600, 6100, 7600 });
+        TestTrue(TEXT("Restarts keep the interval"), Duel.Hits(Basic) == TArray<int64>{ 100, 1300, 2500, 3700, 4900, 6100, 7300 });
     }
     {
         FDuel Duel(true, Bow, 10000, { 2500, 0 });
@@ -132,7 +132,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAttackFollowTest, "RoadsOfJade.AutoAttack.Foll
 
 bool FAttackFollowTest::RunTest(const FString& Parameters)
 {
-    // The target runs 20 m off one second into the attack; the next swing is due at 1.5 s.
+    // The target runs 20 m off one second into the attack; the next swing is due at 1.2 s.
     const auto Chase = [](FDuel& Duel)
     {
         Duel.Fight.StartAttack(Duel.Player, 0);
@@ -143,25 +143,25 @@ bool FAttackFollowTest::RunTest(const FString& Parameters)
         FDuel Duel;
         Chase(Duel);
         Duel.Fight.AdvanceTo(2450);
-        TestEqual(TEXT("Walks at 5 m/s in steps of 0.1 s"), X(Duel), 500);
+        TestEqual(TEXT("Walks at 5 m/s in steps of 0.1 s"), X(Duel), 650);
         // Asking again and again changes neither the pace nor the attack.
         for (int64 NowMs = 2450; NowMs < 4800; NowMs += 10)
         {
             Same(*this, TEXT("A second start is refused on the way"), Duel.Fight.StartAttack(Duel.Player, NowMs), ECombatResult::AlreadyAttacking);
         }
         Duel.Fight.AdvanceTo(6000);
-        TestTrue(TEXT("Strikes as soon as it is in reach"), Duel.Hits(Basic) == TArray<int64>{ 0, 4900 });
+        TestTrue(TEXT("Strikes as soon as it is in reach"), Duel.Hits(Basic) == TArray<int64>{ 0, 4600, 5800 });
         TestEqual(TEXT("and stops there"), X(Duel), 1700);
     }
     {
         FDuel Duel;
         Chase(Duel);
-        for (int64 NowMs = 1500; NowMs < 2450; NowMs += 10)
+        for (int64 NowMs = 1200; NowMs < 2450; NowMs += 10)
         {
             Duel.Fight.CancelCast(Duel.Player, NowMs);
             Duel.Fight.StartAttack(Duel.Player, NowMs);
         }
-        TestEqual(TEXT("Stopping and starting again walks no faster"), X(Duel), 500);
+        TestEqual(TEXT("Stopping and starting again walks no faster"), X(Duel), 650);
     }
     {
         FDuel Duel;
@@ -170,7 +170,7 @@ bool FAttackFollowTest::RunTest(const FString& Parameters)
         Duel.Fight.StartAttack(Duel.Player, 1500);
         Duel.Fight.MoveCombatant(Duel.Enemy, { 2000, 0 }, 2000);
         Duel.Fight.AdvanceTo(6000);
-        TestTrue(TEXT("Twice as fast while unleashed"), Duel.Hits(Basic) == TArray<int64>{ 1500, 4700 });
+        TestTrue(TEXT("Twice as fast while unleashed"), Duel.Hits(Basic) == TArray<int64>{ 1500, 4400, 5600 });
     }
     const auto StopsBy = [&](const TCHAR* What, TFunctionRef<void(FDuel&)> Act)
     {
@@ -250,7 +250,7 @@ bool FAttackEndTest::RunTest(const FString& Parameters)
         Duel.Fight.StartAttack(Duel.Player, 0);
         Duel.Fight.AdvanceTo(10000);
         TestTrue(TEXT("The target's death ends it"), Duel.Fight.Find(Duel.Enemy)->IsDefeated() && Duel.End() == ECombatResult::TargetDefeated);
-        TestTrue(TEXT("Three swings kill it"), Duel.Hits(Basic) == TArray<int64>{ 0, 1500, 3000 });
+        TestTrue(TEXT("Three swings kill it"), Duel.Hits(Basic) == TArray<int64>{ 0, 1200, 2400 });
     }
     {
         // The attacker falls.
@@ -287,7 +287,7 @@ bool FAttackHandOverTest::RunTest(const FString& Parameters)
         Same(*this, TEXT("A swing does not lock abilities"), Duel.Fight.StartAbility(Duel.Player, Cut, 600), ECombatResult::Accepted);
         Duel.Fight.AdvanceTo(3200);
         TestTrue(TEXT("The cut lands at once"), Duel.Hits(Cut) == TArray<int64>{ 600 });
-        TestTrue(TEXT("The swings go on after it"), Duel.Hits(Basic) == TArray<int64>{ 0, 1600, 3100 });
+        TestTrue(TEXT("The swings go on after it"), Duel.Hits(Basic) == TArray<int64>{ 0, 1600, 2800 });
     }
     {
         FDuel Duel;
@@ -332,7 +332,7 @@ bool FAttackHandOverTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Off: the order is done with its swing"), Duel.End() == ECombatResult::Accepted);
         Duel.Fight.StartAttack(Duel.Player, 5500);
         Duel.Fight.AdvanceTo(12000);
-        TestTrue(TEXT("Off: one swing per command, at the interval"), Duel.Hits(Basic) == TArray<int64>{ 5000, 6500 });
+        TestTrue(TEXT("Off: one swing per command, at the interval"), Duel.Hits(Basic) == TArray<int64>{ 5000, 6200 });
     }
     return true;
 }
@@ -379,7 +379,7 @@ bool FAttackRefusedTest::RunTest(const FString& Parameters)
     {
         Same(*this, TEXT("A second start is refused"), Duel.Fight.StartAttack(Duel.Player, NowMs), ECombatResult::AlreadyAttacking);
     }
-    TestTrue(TEXT("and swings no faster"), Duel.Hits(Basic) == TArray<int64>{ 0, 1500 });
+    TestTrue(TEXT("and swings no faster"), Duel.Hits(Basic) == TArray<int64>{ 0, 1200, 2400 });
     Same(*this, TEXT("A refused ability"), Duel.Fight.StartAbility(Duel.Player, FName(TEXT("GoldenSword")), 3000), ECombatResult::UnknownAbility);
     TestTrue(TEXT("leaves the attack running"), Duel.IsAttacking());
 
