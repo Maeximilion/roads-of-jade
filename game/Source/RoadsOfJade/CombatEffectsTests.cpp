@@ -117,6 +117,15 @@ bool FCombatCueTest::RunTest(const FString& Parameters)
         Scene.Fight.AdvanceTo(61500);
         TestEqual(TEXT("End"), Scene.Next(), TEXT("-UnleashAura +UnleashEnd"));
     }
+    {
+        // One blow of the basic attack: sound, number and flinch come with each of its two hits.
+        FScene Scene(RoadBandit, 0);
+        Scene.Next();
+        Scene.Fight.StartAttack(Scene.Player, 0);
+        TestTrue(TEXT("The first hit"), Scene.Next() == TEXT("+Swing +Hit") && Scene.Last.HitIndex == 0);
+        Scene.Fight.AdvanceTo(350);
+        TestTrue(TEXT("The second one, and it says so"), Scene.Next() == TEXT("+Swing +Hit") && Scene.Last.HitIndex == 1);
+    }
     // Leaving and dying during the channel abort it; no success follows.
     for (const bool bDies : { false, true })
     {

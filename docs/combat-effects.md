@@ -19,7 +19,7 @@ The plugin file lists `Niagara` under `Plugins`. `-LogCmds="LogCombatEffects Ver
 | `UnleashSuccess` | `Unleashed` | At the character | A moment |
 | `UnleashAura` | From the success | At the character, moves with the player's own | To the end |
 | `UnleashEnd` | The unleashing ends, also at death | At the character | A moment |
-| `Swing` | A player's weapon hits | At the attacker | A moment, together with `Hit` or, at a sudden blow, up to 0.06 s before it |
+| `Swing` | A player's weapon hits, for each hit of a blow | At the attacker | A moment, together with `Hit` or up to 0.1 s before it, when the blade comes later |
 | `Hit` | Every hit; one with the blade of a figure that strikes [waits for the blade](combat-arena.md#strikes-and-flinches) | 1 m above the ground at the target, +X along the blow | A moment |
 | `HeavyWindUp` | Any enemy starts a heavy attack | At the enemy, +X to its target | To the impact |
 | `DangerArea` | The same for a Unique only (decision 87) | The locked area on the ground | To the impact |
@@ -85,7 +85,7 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 
 | Test | Covers |
 | --- | --- |
-| `Cues` | Every cue of the event log from real fights: the unleashing with success, abort by death and by leaving, a cut and a spell, light and heavy attacks of a bandit and the Ershu, an impact into the void and an enemy removed during its wind-up |
+| `Cues` | Every cue of the event log from real fights: both hits of a blow, the unleashing with success, abort by death and by leaving, a cut and a spell, light and heavy attacks of a bandit and the Ershu, an impact into the void and an enemy removed during its wind-up |
 | `Choice` | The order of entries by weapon, ability, surface and unleashing, takes without a repeat, and that a dedicated server starts nothing |
 | `Parts` | Volumes by source, danger, decoration and effect level, the takes in play, place, direction and size of hits, lanes and circles, and when the yellow lane steps back |
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
