@@ -93,7 +93,7 @@ FCombatRules WithBaseAttacks(FCombatRules Rules)
     // Id, weapon, range cm, interval ms, damage
     Rules.BasicAttacks = {
         { FName(TEXT("BowBasic")), FName(TEXT("Bow")), 3000, 2000, 9 },
-        { FName(TEXT("HengdaoBasic")), FName(TEXT("Hengdao")), 300, 1500, 8 },
+        { FName(TEXT("HengdaoBasic")), FName(TEXT("Hengdao")), 300, 1200, 8 },
     };
     // As in Silkroad Online the melee weapon skills hand over to the basic attack; arrows, bolts and buffs do not.
     for (FCombatAbility& Ability : Rules.Abilities)

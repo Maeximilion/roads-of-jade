@@ -28,11 +28,11 @@ The heavy wind-up follows the proposal of [#188](https://github.com/Maeximilion/
 
 ## The player's basic attack
 
-Each weapon has a basic attack: no cast, no focus, no mastery, physical damage. As in Silkroad Online one command starts it and the server repeats it (decision 62). The values are prototypes, not a balance decision.
+Each weapon has a basic attack: no cast, no focus, no mastery, physical damage. As in Silkroad Online one command starts it and the server repeats it (decision 62). The values are prototypes, not a balance decision; only the pace of the hengdao follows Silkroad Online (decision 151).
 
 | Attack | Weapon | Damage | Interval | Reach |
 | --- | --- | ---: | ---: | ---: |
-| `HengdaoBasic` | Hengdao | 8 | 1.5 s | 3 m |
+| `HengdaoBasic` | Hengdao | 8 | 1.2 s | 3 m |
 | `BowBasic` | Bow | 9 | 2 s | 30 m |
 
 | Step | Rule |
