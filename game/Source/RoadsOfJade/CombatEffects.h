@@ -11,6 +11,7 @@
 class UFXSystemAsset;
 class UFXSystemComponent;
 class UAudioComponent;
+class UNiagaraComponent;
 class USkeletalMeshComponent;
 class USoundAttenuation;
 class USoundBase;
@@ -57,6 +58,18 @@ struct FCombatEffectLayer
     TObjectPtr<UFXSystemAsset> Effect;
 };
 
+// What an effect holds on to.
+UENUM(BlueprintType)
+enum class ECombatAnchor : uint8
+{
+    // The place of its cue (docs/combat-effects.md).
+    Place,
+    // Of the figure that causes the cue; the effect moves with it.
+    Hip,
+    Hand,
+    Shield,
+};
+
 USTRUCT(BlueprintType)
 struct FCombatEffect
 {
@@ -81,6 +94,17 @@ struct FCombatEffect
     // For Hit: only with a weapon that glows for this reason, for example Fire; none for all.
     UPROPERTY(EditAnywhere, Category = "Effect")
     FName Reason;
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    ECombatAnchor Anchor = ECombatAnchor::Place;
+
+    // Values for the user parameters of the systems below, without the prefix User. One system with other values is
+    // another effect; what is not named here has the default of the system.
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    TMap<FName, float> Numbers;
+
+    UPROPERTY(EditAnywhere, Category = "Effect")
+    TMap<FName, FLinearColor> Colors;
 
     UPROPERTY(EditAnywhere, Category = "Effect")
     FCombatEffectLayer Signal;
@@ -210,7 +234,16 @@ struct FCombatPart
     UFXSystemAsset* Effect = nullptr;
     // The stage of the weapon's element, 1 to 5; 0 when it is unknown or the weapon has no part in it.
     float Stage = 0.0f;
+    const FCombatEffect* Entry = nullptr;
 };
+
+// The bone or socket of a figure for an anchor; none for Place or when the figure has none for it.
+FName FindAnchor(const USceneComponent* Figure, ECombatAnchor Anchor);
+// For an effect attached to such a bone: it moves with the bone and grows with the figure, but keeps its own direction
+// and size; the scale that fits the model into the world is not its own.
+void HoldOn(USceneComponent& Effect, const USceneComponent& Figure, FRotator Facing);
+// Gives the system the values of this entry and nothing else: systems are used again, also by other entries.
+void SetEffectValues(UNiagaraComponent& Effect, const FCombatEffect& Entry);
 
 // How a blade moves, for the effects on it.
 struct FBladeMotion
@@ -251,7 +284,7 @@ public:
     // of its element, 1 to 5 or 0 for unknown; Figure is the model of who holds it and
     // Strike tells what the blade does, both optional.
     void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
-        const USkeletalMeshComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
+        USkeletalMeshComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
     RoadsOfJade::FBladeMotion GetBladeMotion(int32 PlayerId) const;
     // Tells where a hit of the first on the second shows, struck with the weapon or not. Without it, or where it is unset,
     // a hit shows in the middle of its target.
@@ -321,7 +354,7 @@ private:
         float BladeCm = 0.0f;
         TArray<FName> Reasons;
         int32 Stage = 0;
-        TWeakObjectPtr<const USkeletalMeshComponent> Figure;
+        TWeakObjectPtr<USkeletalMeshComponent> Figure;
         TFunction<RoadsOfJade::FBladeStrike()> Strike;
         // What glows now.
         FGlow Glow;

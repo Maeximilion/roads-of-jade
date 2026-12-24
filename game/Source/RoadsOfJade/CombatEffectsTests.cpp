@@ -12,6 +12,7 @@
 #include "SoundLevel.h"
 #include "Particles/ParticleSystem.h"
 #if !UE_SERVER
+#include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #endif
 #include "Sound/SoundWave.h"
@@ -647,6 +648,73 @@ bool FCombatEffectWaitTest::RunTest(const FString& Parameters)
     World->DestroyWorld(false);
     return true;
 }
+
+#if !UE_SERVER
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectValuesTest, "RoadsOfJade.CombatEffects.Values", TestFlags)
+
+bool FCombatEffectValuesTest::RunTest(const FString& Parameters)
+{
+    // A system with a length and a colour of its own, used by two entries one after the other.
+    const FNiagaraVariable Seconds(FNiagaraTypeDefinition::GetFloatDef(), TEXT("User.Dauer"));
+    const FNiagaraVariable Color(FNiagaraTypeDefinition::GetColorDef(), TEXT("User.Farbe"));
+    UNiagaraSystem* System = NewObject<UNiagaraSystem>();
+    System->GetExposedParameters().SetParameterValue(2.0f, Seconds, true);
+    System->GetExposedParameters().SetParameterValue(FLinearColor::Red, Color, true);
+    UNiagaraComponent* Effect = NewObject<UNiagaraComponent>();
+    Effect->SetAsset(System);
+    const auto Has = [&](const float WantedSeconds, const FLinearColor WantedColor)
+    {
+        return Effect->GetOverrideParameters().GetParameterValueOrDefault(Seconds, -1.0f) == WantedSeconds
+            && Effect->GetOverrideParameters().GetParameterValueOrDefault(Color, FLinearColor::Black) == WantedColor;
+    };
+    FCombatEffect Steel;
+    Steel.Numbers = { { TEXT("Dauer"), 5.0f } };
+    Steel.Colors = { { TEXT("Farbe"), FLinearColor::Blue } };
+    FCombatEffect Bronze;
+    Bronze.Colors = { { TEXT("Farbe"), FLinearColor::Green } };
+    SetEffectValues(*Effect, Steel);
+    TestTrue(TEXT("Both values of the first"), Has(5.0f, FLinearColor::Blue));
+    SetEffectValues(*Effect, Bronze);
+    TestTrue(TEXT("The second keeps nothing of it"), Has(2.0f, FLinearColor::Green));
+    SetEffectValues(*Effect, FCombatEffect());
+    TestTrue(TEXT("An entry without values looks as the system was made"), Has(2.0f, FLinearColor::Red));
+
+    // Where it holds on to a figure.
+    USkeletalMesh* Body = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP"));
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    AActor* Actor = World->SpawnActor<AActor>();
+    USceneComponent* Root = NewObject<USceneComponent>(Actor);
+    Actor->SetRootComponent(Root);
+    Root->RegisterComponent();
+    USkeletalMeshComponent* Figure = NewObject<USkeletalMeshComponent>(Actor);
+    Figure->SetupAttachment(Root);
+    TestTrue(TEXT("Nobody has no hand"), FindAnchor(nullptr, ECombatAnchor::Hand).IsNone() && FindAnchor(Figure, ECombatAnchor::Hand).IsNone());
+    Figure->SetSkeletalMesh(Body);
+    Figure->SetRelativeScale3D(FVector(0.5));
+    Figure->RegisterComponent();
+    Figure->RefreshBoneTransforms();
+    TestTrue(TEXT("Hip, hand and, without a socket for it, the forearm with the shield"), FindAnchor(Figure, ECombatAnchor::Hip) == TEXT("pelvis")
+        && FindAnchor(Figure, ECombatAnchor::Hand) == TEXT("hand_r") && FindAnchor(Figure, ECombatAnchor::Shield) == TEXT("lowerarm_l"));
+    TestTrue(TEXT("The place of the cue is no bone"), FindAnchor(Figure, ECombatAnchor::Place).IsNone());
+
+    // Without a renderer no system can be started here, so this one is attached by hand as the engine would.
+    const FName Hand = FindAnchor(Figure, ECombatAnchor::Hand);
+    USceneComponent* Held = NewObject<USceneComponent>(Actor);
+    Held->SetupAttachment(Figure, Hand);
+    Held->RegisterComponent();
+    const FRotator Facing(0.0, 30.0, 0.0);
+    HoldOn(*Held, *Figure, Facing);
+    TestTrue(TEXT("In the hand, in its own size and direction"), Held->GetComponentLocation().Equals(Figure->GetSocketLocation(Hand), 0.1)
+        && Held->GetComponentScale().Equals(FVector::OneVector, 0.01) && Held->GetComponentRotation().Equals(Facing, 0.1));
+    Root->SetWorldTransform(FTransform(FRotator(0.0, 90.0, 0.0), FVector(300.0, 0.0, 0.0), FVector(1.12)));
+    TestTrue(TEXT("It moves and grows with the figure"), Held->GetComponentLocation().Equals(Figure->GetSocketLocation(Hand), 0.1) && Held->GetComponentScale().Equals(FVector(1.12), 0.01));
+    TestTrue(TEXT("but does not turn with it"), Held->GetComponentRotation().Equals(Facing, 0.1));
+    GEngine->DestroyWorldContext(World);
+    World->DestroyWorld(false);
+    return true;
+}
+#endif
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCombatEffectBladeTest, "RoadsOfJade.CombatEffects.Blade", TestFlags)
 
