@@ -38,7 +38,7 @@ The blade belongs to the [local stand-in](combat-arena.md#local-stand-ins-option
 '-RojArenaWeapon=Fire+Plus7' '-RojArenaWeaponStage=4'
 ```
 
-The second switch is optional: the stage of the weapon's element, 1 to 4. Every system of `WeaponGlow` and of a `Hit` with the weapon gets it as `User.Stufe`, so that the blade and its hits burn alike. It is 0 without the switch and for spells; a system then takes its own default.
+The second switch is optional: the stage of the weapon's element, 1 to 5 (decision 143). Every system of `WeaponGlow` and of a `Hit` with the weapon gets it as `User.Stufe`, so that the blade and its hits burn alike. It is 0 without the switch and for spells; a system then takes its own default.
 
 `User.Length` is the length of the blade at the figure's normal size and `User.Seconds` and `User.Width` are 0, because neither is known. The effect takes on the size of the figure, which grows while unleashed, and not the scale that fits the model into the hand.
 

@@ -686,7 +686,7 @@ bool FCombatEffectBladeTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("not one of a spell"), Stage(ECombatCue::Hit, Own, false), 0.0f);
     TestEqual(TEXT("nor another moment"), Stage(ECombatCue::Swing, Own, true), 0.0f);
     TestEqual(TEXT("nor somebody without a blade"), Stage(ECombatCue::Hit, 3, true), 0.0f);
-    TestEqual(TEXT("There is no stage above 4"), Stage(ECombatCue::Hit, Other, true), 4.0f);
+    TestEqual(TEXT("There is no stage above 5"), Stage(ECombatCue::Hit, Other, true), 5.0f);
     Effects->SetWeapon(Own, Blade, 60.0f, {}, 0, Figure);
     TestEqual(TEXT("Unknown stays 0"), Stage(ECombatCue::Hit, Own, true), 0.0f);
     // Its reasons choose the entry: only a burning weapon finds this one.

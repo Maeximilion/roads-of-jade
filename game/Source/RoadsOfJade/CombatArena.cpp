@@ -579,7 +579,7 @@ void ACombatArenaController::BeginPlay()
         // -RojArenaWeapon=Fire+Plus7: why the blade glows. The server knows neither elements nor upgrades of a weapon yet.
         FString Reasons;
         FParse::Value(FCommandLine::Get(), TEXT("RojArenaWeapon="), Reasons);
-        // -RojArenaWeaponStage=<1 to 4>: the stage of its element, for all players.
+        // -RojArenaWeaponStage=<1 to 5>: the stage of its element, for all players.
         int32 Stage = 0;
         FParse::Value(FCommandLine::Get(), TEXT("RojArenaWeaponStage="), Stage);
         const ACombatArenaMode* Place = GetArena();

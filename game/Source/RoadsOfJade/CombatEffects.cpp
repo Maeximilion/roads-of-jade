@@ -394,7 +394,7 @@ void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, con
     Worn.Blade = Blade;
     Worn.BladeCm = BladeCm;
     Worn.Reasons = Reasons;
-    Worn.Stage = FMath::Clamp(Stage, 0, 4);
+    Worn.Stage = FMath::Clamp(Stage, 0, 5);
     Worn.Figure = Figure;
     Worn.Strike = MoveTemp(Strike);
 }
