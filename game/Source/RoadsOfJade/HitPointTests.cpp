@@ -74,6 +74,26 @@ bool FHitPointTest::RunTest(const FString& Parameters)
     Weapon->SetRelativeLocation(FVector(0.0, -120.0, 0.0));
     TestTrue(TEXT("What somebody else hangs on it is not the body"), At(Root, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -151.0, 60.0), 12.0));
 
+    // Clothes may have a mesh for their root, and it may be hidden.
+    AActor* Clothes = World->SpawnActor<AActor>();
+    const auto Wear = [&](USceneComponent* On, const FVector Place)
+    {
+        UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(Clothes);
+        Part->SetStaticMesh(Shape->GetStaticMesh());
+        Part->SetupAttachment(On);
+        Part->SetRelativeLocation(Place);
+        Part->RegisterComponent();
+        return Part;
+    };
+    UStaticMeshComponent* Coat = Wear(nullptr, FVector(300.0, 0.0, 50.0));
+    Clothes->SetRootComponent(Coat);
+    UStaticMeshComponent* Belt = Wear(Coat, FVector(0.0, -200.0, 0.0));
+    TestTrue(TEXT("The parts on a root that is a mesh itself"), At(Coat, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -151.0, 60.0), 12.0));
+    Coat->SetVisibility(false);
+    TestTrue(TEXT("and only they when it is hidden"), At(Coat, FVector::ZeroVector, {}).Y < -140.0);
+    Wear(Belt, FVector(0.0, 200.0, 0.0));
+    TestTrue(TEXT("A mesh inside an actor is the body without what it carries"), At(Belt, FVector::ZeroVector, {}).Y < -140.0);
+
     // A body with bones, as it is posed now.
     USkeletalMeshComponent* Figure = NewObject<USkeletalMeshComponent>(Actor);
     Figure->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP")));

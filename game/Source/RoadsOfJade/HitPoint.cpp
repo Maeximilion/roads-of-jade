@@ -14,8 +14,9 @@ constexpr uint32 FewestPoints = 500;
 // Always on the surface, a few centimetres farther from the blade than the nearest point, and cheap enough for a crowd.
 constexpr uint32 MostPoints = 1200;
 
-// The meshes of what stands there: of the body itself or of everything its actor hangs on it. What is hidden, such as a
-// model under the clothes that replace it, counts only when nothing is seen, as for an opponent that has just fallen.
+// The meshes of what stands there. The root of an actor stands for the whole of it, and so does a body that is no mesh; a
+// mesh inside an actor is the body alone, because a player's model carries the weapon. What is hidden counts only when
+// nothing is seen, as for an opponent that has just fallen.
 TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
 {
     TArray<USceneComponent*> Parts;
@@ -31,7 +32,7 @@ TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
         }
     };
     Take(&Body);
-    if (Meshes.IsEmpty())
+    if (Meshes.IsEmpty() || Body.GetOwner()->GetRootComponent() == &Body)
     {
         for (const USceneComponent* Part : Parts)
         {
@@ -40,6 +41,13 @@ TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
     }
     const TArray<const UMeshComponent*> Seen = Meshes.FilterByPredicate([](const UMeshComponent* Mesh) { return Mesh->IsVisible(); });
     return Seen.IsEmpty() ? Meshes : Seen;
+}
+
+// A packaged game frees points once the graphics card has them, unless the mesh is set to keep them. The pointer to them
+// stays as it was, so only this tells whether they may be read.
+bool AreKept(const bool bCpuAccess)
+{
+    return bCpuAccess || !FPlatformProperties::RequiresCookedData();
 }
 
 // Calls Visit with about that many points of the surface in the world, as posed now; false when it has too few to read.
@@ -59,7 +67,7 @@ bool VisitSurface(const UMeshComponent& Mesh, const uint32 Most, const TFunction
             --Lod;
         }
         const FPositionVertexBuffer& Points = Data->LODResources[Lod].VertexBuffers.PositionVertexBuffer;
-        const uint32 Count = Points.GetVertexData() ? Points.GetNumVertices() : 0;
+        const uint32 Count = Points.GetVertexData() && AreKept(Points.GetAllowCPUAccess()) ? Points.GetNumVertices() : 0;
         for (uint32 Index = 0; Count >= FewestPoints && Index < Count; Index += 1 + Count / Most)
         {
             Visit(Place.TransformPosition(FVector(Points.VertexPosition(Index))));
@@ -80,7 +88,9 @@ bool VisitSurface(const UMeshComponent& Mesh, const uint32 Most, const TFunction
     }
     const FSkeletalMeshLODRenderData& Shape = Data->LODRenderData[Lod];
     FSkinWeightVertexBuffer* Weights = Boned->GetSkinWeightBuffer(Lod);
-    const uint32 Count = Weights && Shape.StaticVertexBuffers.PositionVertexBuffer.GetVertexData() ? Shape.GetNumVertices() : 0;
+    const FPositionVertexBuffer& Points = Shape.StaticVertexBuffers.PositionVertexBuffer;
+    const bool bReadable = Points.GetVertexData() && Weights && AreKept(Points.GetAllowCPUAccess() && Weights->GetNeedsCPUAccess());
+    const uint32 Count = bReadable ? Shape.GetNumVertices() : 0;
     if (Count < FewestPoints)
     {
         return false;
