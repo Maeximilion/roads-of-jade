@@ -13,6 +13,8 @@ constexpr int32 MostOthers = 3;
 // Until the light has gone out after the end, and after an abort.
 constexpr double EndSeconds = 0.8;
 constexpr double AbortSeconds = 0.3;
+// Strands that were hidden are drawn a picture later than they are shown; two more for safety.
+constexpr int32 HairPictures = 3;
 
 float Smooth(const double From, const double To, const double At)
 {
@@ -105,6 +107,14 @@ RoadsOfJade::FSkinLight RoadsOfJade::GetSkinLight(const FUnleashTimes& Times)
     return Light;
 }
 
+void RoadsOfJade::FHairView::Advance(const FSkinLight& Light, const bool bStrands)
+{
+    bLit = bStrands && Light.On > 0.001f;
+    LitPictures = bLit ? LitPictures + 1 : 0;
+    // Both at first, so that the figure is never bald, and while the light fades, so that the colour does not jump.
+    bOwn = LitPictures <= HairPictures || Light.Rest < 0.6f;
+}
+
 TArray<int32> RoadsOfJade::ChooseSkins(TArray<TPair<int32, double>> Unleashing, const int32 OwnId, const EEffectLevel OthersLevel)
 {
     Unleashing.StableSort([](const TPair<int32, double>& A, const TPair<int32, double>& B) { return A.Value < B.Value; });
@@ -161,7 +171,7 @@ void RoadsOfJade::FUnleashSkin::PutOn(USkeletalMeshComponent& Figure, const UCom
                 {
                     Lit->SetMaterial(Slot, Share(Set.SkinHair));
                 }
-                Hairs.Add({ Mesh, Lit });
+                Hairs.Add({ Mesh, Lit, {} });
             }
             continue;
         }
@@ -191,14 +201,13 @@ void RoadsOfJade::FUnleashSkin::Show(const FSkinLight& Light)
             Material->SetScalarParameterValue(TEXT("Rest"), Light.Rest);
         }
     }
-    const bool bLit = Light.On > 0.001f;
-    for (const FHair& Hair : Hairs)
+    for (FHair& Hair : Hairs)
     {
         if (Hair.Own.IsValid() && Hair.Lit.IsValid())
         {
-            ShowStrands(*Hair.Lit, bLit);
-            // Both while the light fades, so that the colour does not jump.
-            ShowStrands(*Hair.Own, !bLit || Light.Rest < 0.6f);
+            Hair.View.Advance(Light, Hair.Own->IsVisible());
+            ShowStrands(*Hair.Lit, Hair.View.bLit);
+            ShowStrands(*Hair.Own, Hair.View.bOwn);
         }
     }
 }

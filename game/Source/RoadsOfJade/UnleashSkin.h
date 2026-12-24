@@ -49,6 +49,19 @@ FSkinLight GetSkinLight(const FUnleashTimes& Times);
 // the three nearest others.
 TArray<int32> ChooseSkins(TArray<TPair<int32, double>> Unleashing, int32 OwnId, EEffectLevel OthersLevel);
 
+// Which of the two is seen where hair of strands has a lit copy.
+struct FHairView
+{
+    bool bOwn = true;
+    bool bLit = false;
+
+    // Once for every picture. bStrands is false while the figure wears other hair, as when it is far away.
+    void Advance(const FSkinLight& Light, bool bStrands);
+
+private:
+    int32 LitPictures = 0;
+};
+
 // The light on one figure: an overlay on what is seen of it. All slots of a kind share one material, because each costs
 // its values in every frame.
 class FUnleashSkin
@@ -64,6 +77,7 @@ private:
     {
         TWeakObjectPtr<UMeshComponent> Own;
         TWeakObjectPtr<UMeshComponent> Lit;
+        FHairView View;
     };
     TArray<TPair<TWeakObjectPtr<UMeshComponent>, int32>> Slots;
     TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Lights;
