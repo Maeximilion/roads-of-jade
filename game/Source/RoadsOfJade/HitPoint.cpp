@@ -14,24 +14,36 @@ constexpr uint32 FewestPoints = 500;
 // Always on the surface, a few centimetres beside the nearest point at most, and cheap enough for the blows of a crowd.
 constexpr uint32 MostPoints = 600;
 
-const UMeshComponent* FindMesh(const USceneComponent& Body)
+// The meshes of what stands there: of the body itself or of everything its actor hangs on it. What is hidden, such as a
+// model under the clothes that replace it, counts only when nothing is seen, as for an opponent that has just fallen.
+TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
 {
-    const auto HasMesh = [](const USceneComponent* Part) -> const UMeshComponent*
+    TArray<USceneComponent*> Parts;
+    Body.GetChildrenComponents(true, Parts);
+    TArray<const UMeshComponent*> Meshes;
+    const auto Take = [&](const USceneComponent* Part)
     {
         const UStaticMeshComponent* Still = Cast<UStaticMeshComponent>(Part);
         const USkinnedMeshComponent* Boned = Cast<USkinnedMeshComponent>(Part);
-        return Still && Still->GetStaticMesh() ? static_cast<const UMeshComponent*>(Still) : Boned && Boned->GetSkinnedAsset() ? Boned : nullptr;
+        if (Part->GetOwner() == Body.GetOwner() && ((Still && Still->GetStaticMesh()) || (Boned && Boned->GetSkinnedAsset())))
+        {
+            Meshes.Add(CastChecked<UMeshComponent>(Part));
+        }
     };
-    const UMeshComponent* Mesh = HasMesh(&Body);
-    for (int32 Index = 0; !Mesh && Index < Body.GetNumChildrenComponents(); ++Index)
+    Take(&Body);
+    if (Meshes.IsEmpty())
     {
-        Mesh = HasMesh(Body.GetChildComponent(Index));
+        for (const USceneComponent* Part : Parts)
+        {
+            Take(Part);
+        }
     }
-    return Mesh;
+    const TArray<const UMeshComponent*> Seen = Meshes.FilterByPredicate([](const UMeshComponent* Mesh) { return Mesh->IsVisible(); });
+    return Seen.IsEmpty() ? Meshes : Seen;
 }
 
-// Calls Visit with points of the surface in the world, as posed now.
-void VisitSurface(const UMeshComponent& Mesh, const TFunctionRef<void(const FVector&)> Visit)
+// Calls Visit with about that many points of the surface in the world, as posed now.
+void VisitSurface(const UMeshComponent& Mesh, const uint32 Most, const TFunctionRef<void(const FVector&)> Visit)
 {
     const FTransform& Place = Mesh.GetComponentTransform();
     if (const UStaticMeshComponent* Still = Cast<UStaticMeshComponent>(&Mesh))
@@ -43,7 +55,7 @@ void VisitSurface(const UMeshComponent& Mesh, const TFunctionRef<void(const FVec
         }
         const FPositionVertexBuffer& Points = Data->LODResources.Last().VertexBuffers.PositionVertexBuffer;
         const uint32 Count = Points.GetVertexData() ? Points.GetNumVertices() : 0;
-        for (uint32 Index = 0; Count >= FewestPoints && Index < Count; Index += 1 + Count / MostPoints)
+        for (uint32 Index = 0; Count >= FewestPoints && Index < Count; Index += 1 + Count / Most)
         {
             Visit(Place.TransformPosition(FVector(Points.VertexPosition(Index))));
         }
@@ -66,7 +78,7 @@ void VisitSurface(const UMeshComponent& Mesh, const TFunctionRef<void(const FVec
     }
     TArray<FMatrix44f> Pose;
     Boned->GetCurrentRefToLocalMatrices(Pose, Lod);
-    for (uint32 Index = 0; Index < Count; Index += 1 + Count / MostPoints)
+    for (uint32 Index = 0; Index < Count; Index += 1 + Count / Most)
     {
         Visit(Place.TransformPosition(FVector(USkinnedMeshComponent::GetSkinnedVertexPosition(Boned, Index, Shape, *Weights, Pose))));
     }
@@ -75,12 +87,16 @@ void VisitSurface(const UMeshComponent& Mesh, const TFunctionRef<void(const FVec
 
 TOptional<FVector> RoadsOfJade::FindHitPoint(const USceneComponent* Body, const FVector Attacker, const TOptional<FBladeLine>& Blade)
 {
-    const UMeshComponent* Mesh = Body ? FindMesh(*Body) : nullptr;
-    if (!Mesh)
+    const TArray<const UMeshComponent*> Meshes = Body ? FindMeshes(*Body) : TArray<const UMeshComponent*>();
+    if (Meshes.IsEmpty())
     {
         return {};
     }
-    const FBox Box = Mesh->Bounds.GetBox();
+    FBox Box(ForceInit);
+    for (const UMeshComponent* Mesh : Meshes)
+    {
+        Box += Mesh->Bounds.GetBox();
+    }
     const FVector Middle = Box.GetCenter();
     const FVector Front = (Attacker - Middle).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
     const double Height = Blade ? FMath::Clamp(0.5 * (Blade->From.Z + Blade->Tip.Z), Box.Min.Z, Box.Max.Z) : Middle.Z;
@@ -89,13 +105,16 @@ TOptional<FVector> RoadsOfJade::FindHitPoint(const USceneComponent* Body, const 
     const FBladeLine Line = Blade.Get({ Before, Before });
     TOptional<FVector> Nearest;
     double Least = TNumericLimits<double>::Max();
-    VisitSurface(*Mesh, [&](const FVector& Point)
+    for (const UMeshComponent* Mesh : Meshes)
     {
-        if (const double Distance = FMath::PointDistToSegmentSquared(Point, Line.From, Line.Tip); Distance < Least)
+        VisitSurface(*Mesh, FMath::Max<uint32>(MostPoints / Meshes.Num(), 1), [&](const FVector& Point)
         {
-            Least = Distance;
-            Nearest = Point;
-        }
-    });
+            if (const double Distance = FMath::PointDistToSegmentSquared(Point, Line.From, Line.Tip); Distance < Least)
+            {
+                Least = Distance;
+                Nearest = Point;
+            }
+        });
+    }
     return Nearest ? Nearest : Box.GetClosestPointTo(Before);
 }

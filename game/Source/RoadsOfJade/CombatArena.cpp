@@ -382,7 +382,9 @@ const USceneComponent* ACombatArenaMode::FindBody(const int32 Id) const
     const AActor* Shape = nullptr;
     if (const AArenaFigures* Player = FindFigures(Id); Player && Player->HasPlayer())
     {
-        return Player->GetPlayerMesh();
+        // Clothes that replace the model are the body then.
+        const AActor* Outfit = Player->GetPlayerMesh()->IsVisible() ? nullptr : Player->GetOutfit();
+        return Outfit ? Outfit->GetRootComponent() : Player->GetPlayerMesh();
     }
     if (Id == PlayerId)
     {
