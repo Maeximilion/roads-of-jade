@@ -56,6 +56,12 @@ bool FHitPointTest::RunTest(const FString& Parameters)
     Sleeve->RegisterComponent();
     const FBladeLine AtSleeve{ FVector(300.0, -120.0, 60.0), FVector(300.0, -140.0, 60.0) };
     TestTrue(TEXT("The nearest of several parts"), At(Root, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -151.0, 60.0), 12.0));
+    UStaticMesh* Plate = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Sleeve->SetStaticMesh(Plate);
+    TestTrue(TEXT("A part with few points counts as its box beside a finer one"), At(Root, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -150.0, 60.0), 1.0));
+    const FBladeLine InSleeve{ FVector(300.0, -120.0, 60.0), FVector(300.0, -200.0, 60.0) };
+    TestTrue(TEXT("and shows the corner to the attacker when the blade is inside"), At(Root, FVector::ZeroVector, InSleeve).Equals(FVector(250.0, -150.0, 60.0), 1.0));
+    Sleeve->SetStaticMesh(Shape->GetStaticMesh());
     Sleeve->SetVisibility(false);
     TestTrue(TEXT("but none that is hidden"), At(Root, FVector::ZeroVector, AtSleeve).Equals(Beside, 12.0));
     Shape->SetVisibility(false);
