@@ -205,7 +205,7 @@ struct FCombatPart
     const FCombatSoundRoute* Route = nullptr;
     float Volume = 1.0f;
     UFXSystemAsset* Effect = nullptr;
-    // The stage of the weapon's element, 1 to 4; 0 when it is unknown or the weapon has no part in it.
+    // The stage of the weapon's element, 1 to 5; 0 when it is unknown or the weapon has no part in it.
     float Stage = 0.0f;
 };
 
@@ -242,7 +242,7 @@ public:
         FVector CameraAt, double GroundZ);
 
     // The blade of a player's weapon (AArenaFigures::GetBlade) and why it glows; null when it is put away. Stage is that
-    // of its element, 1 to 4 or 0 for unknown; Figure is the model of who holds it and
+    // of its element, 1 to 5 or 0 for unknown; Figure is the model of who holds it and
     // Strike tells what the blade does, both optional.
     void SetWeapon(int32 PlayerId, USceneComponent* Blade, float BladeCm, const TArray<FName>& Reasons, int32 Stage = 0,
         const USkeletalMeshComponent* Figure = nullptr, TFunction<RoadsOfJade::FBladeStrike()> Strike = {});
