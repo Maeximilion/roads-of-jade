@@ -43,6 +43,13 @@ TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
     return Seen.IsEmpty() ? Meshes : Seen;
 }
 
+// A packaged game frees points once the graphics card has them, unless the mesh is set to keep them. The pointer to them
+// stays as it was, so only this tells whether they may be read.
+bool AreKept(const bool bCpuAccess)
+{
+    return bCpuAccess || !FPlatformProperties::RequiresCookedData();
+}
+
 // Calls Visit with about that many points of the surface in the world, as posed now; false when it has too few to read.
 bool VisitSurface(const UMeshComponent& Mesh, const uint32 Most, const TFunctionRef<void(const FVector&)> Visit)
 {
@@ -60,7 +67,7 @@ bool VisitSurface(const UMeshComponent& Mesh, const uint32 Most, const TFunction
             --Lod;
         }
         const FPositionVertexBuffer& Points = Data->LODResources[Lod].VertexBuffers.PositionVertexBuffer;
-        const uint32 Count = Points.GetVertexData() ? Points.GetNumVertices() : 0;
+        const uint32 Count = Points.GetVertexData() && AreKept(Points.GetAllowCPUAccess()) ? Points.GetNumVertices() : 0;
         for (uint32 Index = 0; Count >= FewestPoints && Index < Count; Index += 1 + Count / Most)
         {
             Visit(Place.TransformPosition(FVector(Points.VertexPosition(Index))));
@@ -81,7 +88,9 @@ bool VisitSurface(const UMeshComponent& Mesh, const uint32 Most, const TFunction
     }
     const FSkeletalMeshLODRenderData& Shape = Data->LODRenderData[Lod];
     FSkinWeightVertexBuffer* Weights = Boned->GetSkinWeightBuffer(Lod);
-    const uint32 Count = Weights && Shape.StaticVertexBuffers.PositionVertexBuffer.GetVertexData() ? Shape.GetNumVertices() : 0;
+    const FPositionVertexBuffer& Points = Shape.StaticVertexBuffers.PositionVertexBuffer;
+    const bool bReadable = Points.GetVertexData() && Weights && AreKept(Points.GetAllowCPUAccess() && Weights->GetNeedsCPUAccess());
+    const uint32 Count = bReadable ? Shape.GetNumVertices() : 0;
     if (Count < FewestPoints)
     {
         return false;
