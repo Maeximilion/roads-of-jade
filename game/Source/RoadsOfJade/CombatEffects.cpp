@@ -338,7 +338,7 @@ void ACombatEffects::PlaceHits()
 {
     for (const FFreshHit& Fresh : FreshHits)
     {
-        const TOptional<FVector> Point = HitPoints ? HitPoints(Fresh.SourceId, Fresh.TargetId, Fresh.bWeapon) : TOptional<FVector>();
+        const TOptional<FVector> Point = HitPoints && !Fresh.bHeld ? HitPoints(Fresh.SourceId, Fresh.TargetId, Fresh.bWeapon) : TOptional<FVector>();
         const FVector Cut = Fresh.bWeapon ? GetBladeMotion(Fresh.SourceId).Cut : FVector::ZeroVector;
         for (const TWeakObjectPtr<UFXSystemComponent>& Effect : Fresh.Effects)
         {
@@ -770,9 +770,9 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
         }
 #endif
     }
-    if (Cue.Cue == ECombatCue::Hit && Bone.IsNone())
+    if (Cue.Cue == ECombatCue::Hit)
     {
-        FreshHits.Add({ Cue.SourceId, Cue.TargetId, !Cue.Weapon.IsNone(), Lasting.Effects });
+        FreshHits.Add({ Cue.SourceId, Cue.TargetId, !Cue.Weapon.IsNone(), !Bone.IsNone(), Lasting.Effects });
     }
     if (bLasting)
     {

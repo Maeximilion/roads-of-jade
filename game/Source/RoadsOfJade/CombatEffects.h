@@ -407,6 +407,8 @@ private:
         int32 SourceId;
         int32 TargetId;
         bool bWeapon;
+        // An effect on the figure of who strikes stays there and only learns the direction of the blow.
+        bool bHeld;
         TArray<TWeakObjectPtr<UFXSystemComponent>> Effects;
     };
     TArray<FFreshHit> FreshHits;
