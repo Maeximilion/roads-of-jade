@@ -23,7 +23,7 @@ The arena can show models of your own computer instead of the cylinder and the b
 | --- | --- |
 | `PlayerMesh` | A skeletal mesh |
 | `PlayerMoves` | A blend space over the ground speed in cm/s: standing, walking, running. The arena walks at 500 and doubles that while unleashed. The feet stay on the ground when each clip runs at the pace of its speed; the arena already allows for the larger unleashed figure. |
-| `PlayerStrikes`, `Strikes` | A clip of [strikes](#strikes-and-flinches) without root motion, optional, and for each strike `Start`, `Hit`, `End` in seconds of the clip, `HoldSeconds` and, for a trail, the cut from `SwingStart` to `SwingEnd`. It needs `PlayerMoves` |
+| `PlayerStrikes`, `Strikes` | A clip of [strikes](#strikes-and-flinches) without root motion, optional, and for each strike `Start`, `Hit`, `End` in seconds of the clip, `HoldSeconds` and, for a trail, the cut from `SwingStart` to `SwingEnd`, with a second one from `SecondSwingStart` to `SecondSwingEnd` if the strike cuts twice. It needs `PlayerMoves` |
 | `PlayerStance` | A loop for the time between the strikes of a fight, without root motion, optional. It needs `PlayerMoves`. Without it the figure holds the first moment of `PlayerStrikes` and sways a little |
 | `PlayerOutfit` | An actor class that dresses the player, optional: clothes, head or hair of its own. An actor of it hangs on the component that shows `PlayerMesh`, takes the pose from there and may hide that model; the weapon stays in the hand of `PlayerMesh`. The class can come from a code plugin on the same computer. The [portrait](#portrait) wears another actor of it |
 | `OpponentMesh` | A static mesh |
@@ -48,6 +48,7 @@ Decision 132 approved the strike with the fire blade and the reaction of the hit
 - **Sudden blows:** the first blow of an attack and an ability without a cast that did not have to wait hit at once. Their strike starts 0.06 s before its hit, so the blade lands that much later than the number. The sound and the effect of the hit and the reaction of the opponent wait for the blade. A killed opponent stands until then. Without a weapon in the hand nothing waits.
 - **Which strike:** the attack takes them in turn, an ability with the weapon always the last one, the big strike. Spells have none.
 - **Stance:** as long as the player or the opponent attacks the other, and for 3 s after, the figure stands in its fighting stance with the blade up instead of at ease. Who sits down or is defeated drops it at once. Who runs, runs as always.
+- **Two cuts:** a strike can cut twice (decision 151). Each cut has a trail of its own and none burns on the way back between them. It stays one attack with one damage at `Hit`; put that at the first cut, or a sudden blow leaves the first cut out.
 - **Stop:** at the hit the movement runs at 6% of its speed for `HoldSeconds`.
 - **Running:** the legs run on, everything from `spine_01` up strikes.
 - **Flinch:** the big strike throws the opponent back, any other hit moves it to about a third of that. A mesh without bones is pushed and tilted; a figure with bones gives way in body and head, its paws stay on the ground, and ears and tail swing on.
