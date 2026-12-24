@@ -103,6 +103,8 @@ public:
     // Where a hit shows on its target (RoadsOfJade::FindHitPoint), with the poses of this moment. Unset for a target
     // without a mesh. bWeapon: struck with the attacker's weapon, not with a spell.
     TOptional<FVector> FindHitPoint(int32 SourceId, int32 TargetId, bool bWeapon) const;
+    // Seconds until the blade of this player lands a blow the server has already reported (AArenaFigures::GetToHit).
+    float GetToHit(int32 Id) const;
     // Shows local models instead of the cylinder and the box; the fight does not change.
     void ShowStandIns(const UArenaStandIns& StandIns);
     const AArenaFigures* GetFigures() const { return Figures; }

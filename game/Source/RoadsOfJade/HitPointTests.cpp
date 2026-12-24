@@ -48,6 +48,26 @@ bool FHitPointTest::RunTest(const FString& Parameters)
     const FVector Through = At(Root, FVector::ZeroVector, FBladeLine{ FVector(200.0, 0.0, 50.0), FVector(300.0, 0.0, 50.0) });
     TestEqual(TEXT("also when the blade is inside"), FVector::Dist(Through, Middle), 50.0, 1.0);
 
+    // What is seen counts: a hidden model gives way to the clothes over it, which may consist of several parts.
+    UStaticMeshComponent* Sleeve = NewObject<UStaticMeshComponent>(Actor);
+    Sleeve->SetupAttachment(Root);
+    Sleeve->SetStaticMesh(Shape->GetStaticMesh());
+    Sleeve->SetRelativeLocation(FVector(0.0, -200.0, 0.0));
+    Sleeve->RegisterComponent();
+    const FBladeLine AtSleeve{ FVector(300.0, -120.0, 60.0), FVector(300.0, -140.0, 60.0) };
+    TestTrue(TEXT("The nearest of several parts"), At(Root, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -151.0, 60.0), 12.0));
+    Sleeve->SetVisibility(false);
+    TestTrue(TEXT("but none that is hidden"), At(Root, FVector::ZeroVector, AtSleeve).Equals(Beside, 12.0));
+    Shape->SetVisibility(false);
+    TestTrue(TEXT("When nothing is seen any more, what was there"), At(Root, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -151.0, 60.0), 12.0));
+    AActor* Stranger = World->SpawnActor<AActor>();
+    UStaticMeshComponent* Weapon = NewObject<UStaticMeshComponent>(Stranger);
+    Weapon->SetStaticMesh(Shape->GetStaticMesh());
+    Weapon->RegisterComponent();
+    Weapon->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+    Weapon->SetRelativeLocation(FVector(0.0, -120.0, 0.0));
+    TestTrue(TEXT("What somebody else hangs on it is not the body"), At(Root, FVector::ZeroVector, AtSleeve).Equals(FVector(300.0, -151.0, 60.0), 12.0));
+
     // A body with bones, as it is posed now.
     USkeletalMeshComponent* Figure = NewObject<USkeletalMeshComponent>(Actor);
     Figure->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP")));

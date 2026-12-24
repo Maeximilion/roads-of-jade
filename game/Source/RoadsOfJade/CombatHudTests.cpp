@@ -788,11 +788,16 @@ bool FArenaKillTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("The opponent stands"), Mode->GetFigures()->GetOpponent()->IsVisible());
     TestTrue(TEXT("One cut kills it"), Mode->UseContent(Cut) == ECombatResult::Accepted && Foe.IsDefeated());
     Mode->Tick(0.016f);
+    Rig.Hud->Tick(Rig.Geometry, 0.0, 0.016f);
+    TestEqual(TEXT("The number waits for the blade like the sparks"), Rig.Hud->CountNumbers(), 0);
     TestTrue(TEXT("It stands while the blade is on its way"), Mode->GetFigures()->GetToHit() > 0.0f && Mode->GetFigures()->GetOpponent()->IsVisible());
     for (int32 Frame = 0; Frame < 4; ++Frame)
     {
         Mode->Tick(0.016f);
     }
+    Rig.World->TimeSeconds += 0.08;
+    Rig.Hud->Tick(Rig.Geometry, 0.0, 0.016f);
+    TestEqual(TEXT("and comes when it has landed"), Rig.Hud->CountNumbers(), 1);
     TestFalse(TEXT("and is gone when it has landed"), Mode->GetFigures()->GetOpponent()->IsVisible());
     return true;
 }
