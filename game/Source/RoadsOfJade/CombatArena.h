@@ -115,7 +115,7 @@ public:
 private:
     void StartFight(int32 Orbs);
     void SpawnOpponent();
-    // The figure of a player and which one they are; null for anybody else.
+    // The figure that shows this player; null for anybody else.
     const AArenaFigures* FindFigures(int32 Id) const;
     const USceneComponent* FindBody(int32 Id) const;
     void PlaceFigures(float DeltaSeconds);

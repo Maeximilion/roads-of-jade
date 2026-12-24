@@ -724,6 +724,43 @@ bool FArenaGrowthTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaBodyTest, "RoadsOfJade.CombatArena.HitPointOfBodies", TestFlags)
+
+bool FArenaBodyTest::RunTest(const FString& Parameters)
+{
+    // Hits on both sides sit on what is shown for them: the arena's primitives, and a model instead of either.
+    FHudRig Rig;
+    ACombatArenaMode* Mode = Rig.World->GetAuthGameMode<ACombatArenaMode>();
+    ACombatArenaPawn* Pawn = Rig.World->SpawnActor<ACombatArenaPawn>();
+    Rig.Controller->Possess(Pawn);
+    const FCombatEncounter& Fight = *Mode->GetEncounter();
+    const int32 Self = Mode->GetPlayerId();
+    const int32 Foe = Fight.Find(Self)->TargetId.Get(0);
+    const_cast<FCombatant*>(Fight.Find(Foe))->PositionCm = Fight.Find(Self)->PositionCm + FIntPoint(300, 0);
+    const auto Check = [&](const TCHAR* Shown)
+    {
+        Mode->Tick(0.016f);
+        for (const TPair<int32, int32>& Blow : { TPair<int32, int32>(Self, Foe), TPair<int32, int32>(Foe, Self) })
+        {
+            const FVector Middle = Mode->GetCombatantLocation(Blow.Value);
+            const TOptional<FVector> Point = Mode->FindHitPoint(Blow.Key, Blow.Value, false);
+            const FVector Towards = Mode->GetCombatantLocation(Blow.Key) - Middle;
+            TestTrue(FString::Printf(TEXT("%s: a hit on %s is on the side of the attacker"), Shown, Blow.Value == Self ? TEXT("the player") : TEXT("the enemy")),
+                Point && ((*Point - Middle) | Towards.GetSafeNormal()) > 5.0);
+        }
+    };
+    Check(TEXT("Primitives"));
+    UArenaStandIns* StandIns = NewObject<UArenaStandIns>();
+    StandIns->OpponentMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    Mode->ShowStandIns(*StandIns);
+    Check(TEXT("A model for the enemy only"));
+    StandIns->PlayerMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Engine/Tutorial/SubEditors/TutorialAssets/Character/TutorialTPP.TutorialTPP"));
+    Mode->ShowStandIns(*StandIns);
+    Check(TEXT("Models for both"));
+    TestFalse(TEXT("Nobody unknown has a body"), Mode->FindHitPoint(Self, 999, false).IsSet());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArenaKillTest, "RoadsOfJade.CombatArena.KillMeetsBlade", TestFlags)
 
 bool FArenaKillTest::RunTest(const FString& Parameters)

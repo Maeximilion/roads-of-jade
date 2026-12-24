@@ -378,21 +378,36 @@ const AArenaFigures* ACombatArenaMode::FindFigures(const int32 Id) const
 
 const USceneComponent* ACombatArenaMode::FindBody(const int32 Id) const
 {
+    // The local model that is shown, or else the arena's primitive.
+    const AActor* Shape = nullptr;
     if (const AArenaFigures* Player = FindFigures(Id); Player && Player->HasPlayer())
     {
         return Player->GetPlayerMesh();
     }
-    if (Id == OpponentId)
+    if (Id == PlayerId)
+    {
+        const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+        Shape = Controller ? Controller->GetPawn() : nullptr;
+    }
+    else if (Id == OpponentId)
     {
         // Another family than the local model's keeps the box.
-        return Figures && Figures->HasOpponent() && OpponentFamily == Ershu ? Figures->GetOpponent() : Opponent ? Opponent->GetRootComponent() : nullptr;
+        if (Figures && Figures->HasOpponent() && OpponentFamily == Ershu)
+        {
+            return Figures->GetOpponent();
+        }
+        Shape = Opponent;
     }
-    const int32 Index = Others.Get().IndexOfByPredicate([Id](const FArenaOthers::FOther& Other) { return Other.TargetId == Id; });
-    if (!OtherFigures.IsValidIndex(Index))
+    else if (const int32 Index = Others.Get().IndexOfByPredicate([Id](const FArenaOthers::FOther& Other) { return Other.PlayerId == Id || Other.TargetId == Id; }); OtherFigures.IsValidIndex(Index))
     {
-        return nullptr;
+        const bool bPlayer = Others.Get()[Index].PlayerId == Id;
+        if (!bPlayer && OtherFigures[Index]->HasOpponent())
+        {
+            return OtherFigures[Index]->GetOpponent();
+        }
+        Shape = OtherShapes[2 * Index + (bPlayer ? 0 : 1)];
     }
-    return OtherFigures[Index]->HasOpponent() ? OtherFigures[Index]->GetOpponent() : OtherShapes[2 * Index + 1]->GetRootComponent();
+    return Shape ? Shape->GetRootComponent() : nullptr;
 }
 
 TOptional<FVector> ACombatArenaMode::FindHitPoint(const int32 SourceId, const int32 TargetId, const bool bWeapon) const
