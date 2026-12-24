@@ -111,7 +111,7 @@ public:
     void FollowOpponent(const TOptional<FVector>& Ground, FVector LookAt, float DeltaSeconds);
 
     const USceneComponent* GetPlayer() const { return PlayerRoot; }
-    const USkeletalMeshComponent* GetPlayerMesh() const { return Player; }
+    USkeletalMeshComponent* GetPlayerMesh() const { return Player; }
     // Null when the model wears nothing of its own.
     const AActor* GetOutfit() const { return Outfit; }
     const USceneComponent* GetOpponent() const { return OpponentRoot; }

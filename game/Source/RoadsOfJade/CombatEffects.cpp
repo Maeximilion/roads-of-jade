@@ -310,7 +310,7 @@ void ACombatEffects::PlaceHits()
 {
     for (const FFreshHit& Fresh : FreshHits)
     {
-        const TOptional<FVector> Point = HitPoints ? HitPoints(Fresh.SourceId, Fresh.TargetId, Fresh.bWeapon) : TOptional<FVector>();
+        const TOptional<FVector> Point = HitPoints && !Fresh.bHeld ? HitPoints(Fresh.SourceId, Fresh.TargetId, Fresh.bWeapon) : TOptional<FVector>();
         const FVector Cut = Fresh.bWeapon ? GetBladeMotion(Fresh.SourceId).Cut : FVector::ZeroVector;
         for (const TWeakObjectPtr<UFXSystemComponent>& Effect : Fresh.Effects)
         {
@@ -421,7 +421,7 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
 }
 
 void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons, const int32 Stage,
-    const USkeletalMeshComponent* Figure, TFunction<FBladeStrike()> Strike)
+    USkeletalMeshComponent* Figure, TFunction<FBladeStrike()> Strike)
 {
     FWorn& Worn = Weapons.FindOrAdd(PlayerId);
     Worn.Blade = Blade;
@@ -523,6 +523,7 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
         const bool bDecor = Layer.Key == EEffectLayer::Decor || Layer.Key == EEffectLayer::Extra;
         FCombatPart& Part = Parts.AddDefaulted_GetRef();
         Part.Effect = Layer.Value->Effect;
+        Part.Entry = Entry;
         Part.Stage = Worn ? static_cast<float>(Worn->Stage) : 0.0f;
         Part.Route = bDecor ? &Set->Decor : IsDanger(Cue.Cue) ? &Set->Danger : bOwn ? &Set->Own : &Set->Others;
         Part.Volume = Part.Route->Volume;
@@ -534,6 +535,39 @@ TArray<FCombatPart> ACombatEffects::Choose(const FCombatCue& Cue, const bool bOw
         }
     }
     return Parts;
+}
+
+FName RoadsOfJade::FindAnchor(const USceneComponent* Figure, const ECombatAnchor Anchor)
+{
+    // A figure without a socket for the shield wears it on the forearm.
+    const TArray<FName> Names = Anchor == ECombatAnchor::Hip ? TArray<FName>{ TEXT("pelvis") } : Anchor == ECombatAnchor::Hand ? TArray<FName>{ TEXT("hand_r") }
+        : Anchor == ECombatAnchor::Shield ? TArray<FName>{ TEXT("Shield"), TEXT("lowerarm_l") } : TArray<FName>();
+    const FName* Found = Figure ? Names.FindByPredicate([Figure](const FName Name) { return Figure->DoesSocketExist(Name); }) : nullptr;
+    return Found ? *Found : NAME_None;
+}
+
+void RoadsOfJade::HoldOn(USceneComponent& Effect, const USceneComponent& Figure, const FRotator Facing)
+{
+    Effect.SetUsingAbsoluteRotation(true);
+    // Before it turns: a component that faces there already, but by way of the bone, would keep the turn to the bone.
+    Effect.UpdateComponentToWorld();
+    Effect.SetWorldRotation(Facing);
+    Effect.SetRelativeScale3D(FVector::OneVector / Figure.GetRelativeScale3D());
+}
+
+void RoadsOfJade::SetEffectValues(UNiagaraComponent& Effect, const FCombatEffect& Entry)
+{
+#if !UE_SERVER
+    Effect.SetUserParametersToDefaultValues();
+    for (const TPair<FName, float>& Value : Entry.Numbers)
+    {
+        Effect.SetVariableFloat(FName(TEXT("User.") + Value.Key.ToString()), Value.Value);
+    }
+    for (const TPair<FName, FLinearColor>& Value : Entry.Colors)
+    {
+        Effect.SetVariableLinearColor(FName(TEXT("User.") + Value.Key.ToString()), Value.Value);
+    }
+#endif
 }
 
 bool ACombatEffects::WaitsForBlade(const FCombatCue& Cue) const
@@ -562,6 +596,14 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
     {
         return;
     }
+    // On the figure instead: all parts belong to one entry.
+    const FWorn* Holder = bGlow ? nullptr : Weapons.Find(Cue.SourceId);
+    const FName Bone = Holder ? FindAnchor(Holder->Figure.Get(), Parts[0].Entry->Anchor) : NAME_None;
+    if (!Bone.IsNone())
+    {
+        Carrier = Holder->Figure.Get();
+        Place.At = Carrier->GetSocketLocation(Bone);
+    }
     FRunning Lasting{ Cue.Cue, Cue.SourceId, Cue.Subject };
     for (const FCombatPart& Part : Parts)
     {
@@ -583,7 +625,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             Sound->RegisterComponent();
             if (Carrier)
             {
-                Sound->AttachToComponent(Carrier, FAttachmentTransformRules::KeepWorldTransform);
+                Sound->AttachToComponent(Carrier, FAttachmentTransformRules::KeepWorldTransform, Bone);
             }
             Sound->Play();
             UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, playing %d"), *UEnum::GetValueAsString(Cue.Cue), *Part.Sound->GetName(), Sound->IsPlaying());
@@ -603,14 +645,14 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             // Moments come from the pool; what lasts is destroyed once it has faded.
             const ENCPoolMethod Pool = bLasting ? ENCPoolMethod::None : ENCPoolMethod::AutoRelease;
             UNiagaraComponent* Effect = Carrier
-                ? UNiagaraFunctionLibrary::SpawnSystemAttached(System, Carrier, NAME_None, Place.At, Place.Facing, EAttachLocation::KeepWorldPosition, true, false, Pool)
+                ? UNiagaraFunctionLibrary::SpawnSystemAttached(System, Carrier, Bone, Place.At, Place.Facing, EAttachLocation::KeepWorldPosition, true, false, Pool)
                 : UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, Place.At, Place.Facing, FVector::OneVector, true, false, Pool);
             if (Effect && bGlow)
             {
                 // It grows and shrinks with the figure, also when it starts while the figure is large.
                 Effect->SetRelativeScale3D(FVector::OneVector);
             }
-            if (Effect && (bGlow || Cue.Cue == ECombatCue::UnleashAura || Cue.Cue == ECombatCue::Hit))
+            if (Effect && (bGlow || !Bone.IsNone() || Cue.Cue == ECombatCue::UnleashAura || Cue.Cue == ECombatCue::Hit))
             {
                 // After the pose of the figure and Tick; before them the flames would trail the blade by a frame, the aura
                 // the body, and a hit would begin in the middle of its target.
@@ -619,12 +661,19 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
             }
             if (Effect)
             {
+                SetEffectValues(*Effect, *Part.Entry);
+                // What the game knows goes last.
                 Effect->SetVariableFloat(TEXT("User.Seconds"), Cue.Seconds);
                 Effect->SetVariableFloat(TEXT("User.Length"), Place.LengthCm);
                 Effect->SetVariableFloat(TEXT("User.Width"), Place.WidthCm);
                 // Always, also 0: moments come from the pool and may still carry the stage of somebody else.
                 Effect->SetVariableFloat(TEXT("User.Stufe"), Part.Stage);
                 Effect->Activate();
+                if (!Bone.IsNone())
+                {
+                    // Last, because a system attaches itself again when it is activated.
+                    HoldOn(*Effect, *Carrier, Place.Facing);
+                }
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
                 Lasting.Effects.Add(Effect);
                 if (!bOwn)
@@ -637,7 +686,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
     }
     if (Cue.Cue == ECombatCue::Hit)
     {
-        FreshHits.Add({ Cue.SourceId, Cue.TargetId, !Cue.Weapon.IsNone(), Lasting.Effects });
+        FreshHits.Add({ Cue.SourceId, Cue.TargetId, !Cue.Weapon.IsNone(), !Bone.IsNone(), Lasting.Effects });
     }
     if (bLasting)
     {
