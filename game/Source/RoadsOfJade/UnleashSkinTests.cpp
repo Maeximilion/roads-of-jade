@@ -52,6 +52,30 @@ bool FUnleashLightTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A new channel begins from the start"), After(EUnleashState::Channel, 0.0).Load == 0.0f && !Times.End.IsSet());
     TestFalse(TEXT("The abort is over soon"), After(EUnleashState::None, 0.4).IsSeen() || Times.Channel.IsSet());
 
+    FHairView Hair;
+    const FSkinLight Dark;
+    FSkinLight Lit;
+    Lit.On = 1.0f;
+    Hair.Advance(Dark, true);
+    TestTrue(TEXT("Only its own hair before the change"), Hair.bOwn && !Hair.bLit);
+    for (int32 Picture = 0; Picture < 3; ++Picture)
+    {
+        Hair.Advance(Lit, true);
+        TestTrue(TEXT("Both at first, because the lit one is drawn later"), Hair.bOwn && Hair.bLit);
+    }
+    Hair.Advance(Lit, true);
+    TestTrue(TEXT("then the lit one alone"), !Hair.bOwn && Hair.bLit);
+    Hair.Advance(Lit, false);
+    TestFalse(TEXT("No lit strands while the figure wears other hair"), Hair.bLit);
+    Hair.Advance(Lit, true);
+    TestTrue(TEXT("and both again when the strands come back"), Hair.bOwn && Hair.bLit);
+    Lit.Rest = 0.5f;
+    for (int32 Picture = 0; Picture < 5; ++Picture)
+    {
+        Hair.Advance(Lit, true);
+    }
+    TestTrue(TEXT("Both while the light fades"), Hair.bOwn && Hair.bLit);
+
     const TArray<TPair<int32, double>> Crowd = { { 1, 900.0 }, { 2, 500.0 }, { 3, 100.0 }, { 4, 300.0 }, { 5, 200.0 } };
     TestEqual(TEXT("At Ultra the player and the three nearest others"), ChooseSkins(Crowd, 1, EEffectLevel::Ultra), TArray<int32>({ 3, 5, 4, 1 }));
     TestEqual(TEXT("below it only the player"), ChooseSkins(Crowd, 1, EEffectLevel::Standard), TArray<int32>({ 1 }));
