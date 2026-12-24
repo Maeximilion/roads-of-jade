@@ -549,6 +549,8 @@ FName RoadsOfJade::FindAnchor(const USceneComponent* Figure, const ECombatAnchor
 void RoadsOfJade::HoldOn(USceneComponent& Effect, const USceneComponent& Figure, const FRotator Facing)
 {
     Effect.SetUsingAbsoluteRotation(true);
+    // Before it turns: a component that faces there already, but by way of the bone, would keep the turn to the bone.
+    Effect.UpdateComponentToWorld();
     Effect.SetWorldRotation(Facing);
     Effect.SetRelativeScale3D(FVector::OneVector / Figure.GetRelativeScale3D());
 }
@@ -669,7 +671,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 Effect->Activate();
                 if (!Bone.IsNone())
                 {
-                    // Only now: the system attaches itself again when it is activated and takes the turn of the bone.
+                    // Last, because a system attaches itself again when it is activated.
                     HoldOn(*Effect, *Carrier, Place.Facing);
                 }
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());

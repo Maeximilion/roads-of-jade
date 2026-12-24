@@ -704,6 +704,8 @@ bool FCombatEffectValuesTest::RunTest(const FString& Parameters)
     Held->SetupAttachment(Figure, Hand);
     Held->RegisterComponent();
     const FRotator Facing(0.0, 30.0, 0.0);
+    // The engine places it so already, and turns it with the bone from then on.
+    Held->SetWorldRotation(Facing);
     HoldOn(*Held, *Figure, Facing);
     TestTrue(TEXT("In the hand, in its own size and direction"), Held->GetComponentLocation().Equals(Figure->GetSocketLocation(Hand), 0.1)
         && Held->GetComponentScale().Equals(FVector::OneVector, 0.01) && Held->GetComponentRotation().Equals(Facing, 0.1));
