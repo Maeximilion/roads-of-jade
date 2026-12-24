@@ -87,6 +87,8 @@ public:
     double GetMapMetres() const { return MapMetres; }
     // The cast whose interruption is on screen, none if there is none.
     FName GetInterruptedCast() const;
+    // Damage and healing numbers on screen; one that still waits for its blade does not count.
+    int32 CountNumbers() const { return Numbers.FilterByPredicate([](const FFloatingNumber& Number) { return Number.Offset.IsSet(); }).Num(); }
 
 private:
     static constexpr int32 AbilityColumns = 2;
@@ -138,8 +140,10 @@ private:
         int64 StartMs;
         float Jitter;
         bool bOthers;
-        // From the combatant's place, where the hit met the body.
-        FVector Offset = FVector(0.0, 0.0, 60.0);
+        int32 SourceId = 0;
+        bool bWeapon = false;
+        // From the combatant's place, where the hit met the body; unset until the number begins, with the blade.
+        TOptional<FVector> Offset;
     };
 
     static constexpr int64 FlightMs = 750;

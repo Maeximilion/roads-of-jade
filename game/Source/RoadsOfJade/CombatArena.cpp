@@ -424,6 +424,12 @@ TOptional<FVector> ACombatArenaMode::FindHitPoint(const int32 SourceId, const in
     return RoadsOfJade::FindHitPoint(FindBody(TargetId), GetCombatantLocation(SourceId), Line);
 }
 
+float ACombatArenaMode::GetToHit(const int32 Id) const
+{
+    const AArenaFigures* Attacker = FindFigures(Id);
+    return Attacker ? Attacker->GetToHit() : 0.0f;
+}
+
 void ACombatArenaMode::Tick(const float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);

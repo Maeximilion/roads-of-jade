@@ -291,11 +291,10 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
             Numbers.Add({ Event.TargetId, FText::AsNumber(bOnPlayer ? -Event.Amount : Event.Amount),
                 bOthers ? OthersNumber : bOnPlayer ? FLinearColor(1.0f, 0.34f, 0.2f) : bUnleashed ? FLinearColor(1.0f, 0.74f, 0.25f) : FLinearColor(0.95f, 0.92f, 0.85f),
                 Now, FMath::FRandRange(-12.0f, 12.0f), bOthers });
-            if (const ACombatArenaMode* Arena = Controller->GetArena())
-            {
-                const TOptional<FVector> Point = Arena->FindHitPoint(Event.SourceId, Event.TargetId, !GetStrikingWeapon(Source, Event.AbilityId).IsNone());
-                Numbers.Last().Offset = Point ? *Point - Arena->GetCombatantLocation(Event.TargetId) : Numbers.Last().Offset;
-            }
+            FFloatingNumber& Number = Numbers.Last();
+            Number.SourceId = Event.SourceId;
+            Number.bWeapon = !GetStrikingWeapon(Source, Event.AbilityId).IsNone();
+            Number.StartMs += Number.bWeapon ? FMath::RoundToInt64(Controller->GetArena()->GetToHit(Event.SourceId) * 1000.0f) : 0;
             break;
         }
         case ECombatEventType::Healed:
@@ -343,6 +342,14 @@ void SCombatHud::Tick(const FGeometry& Geometry, const double CurrentTime, const
         InterruptedCast = NAME_None;
     }
     Numbers.RemoveAll([Now](const FFloatingNumber& Number) { return Now - Number.StartMs > NumberMs; });
+    for (FFloatingNumber& Number : Numbers)
+    {
+        if (!Number.Offset && Now >= Number.StartMs)
+        {
+            const TOptional<FVector> Point = Number.SourceId != 0 ? Controller->GetArena()->FindHitPoint(Number.SourceId, Number.CombatantId, Number.bWeapon) : TOptional<FVector>();
+            Number.Offset = Point ? *Point - Controller->GetArena()->GetCombatantLocation(Number.CombatantId) : FVector(0.0, 0.0, 60.0);
+        }
+    }
     Flights.RemoveAll([Now](const FOrbFlight& Flight) { return Now - Flight.StartMs > FlightMs; });
 
     Health.Step(Self->Id, Self->Health, Self->MaxHealth, DeltaTime);
