@@ -14,8 +14,9 @@ constexpr uint32 FewestPoints = 500;
 // Always on the surface, a few centimetres farther from the blade than the nearest point, and cheap enough for a crowd.
 constexpr uint32 MostPoints = 1200;
 
-// The meshes of what stands there: of the body itself or of everything its actor hangs on it. What is hidden, such as a
-// model under the clothes that replace it, counts only when nothing is seen, as for an opponent that has just fallen.
+// The meshes of what stands there. The root of an actor stands for the whole of it, and so does a body that is no mesh; a
+// mesh inside an actor is the body alone, because a player's model carries the weapon. What is hidden counts only when
+// nothing is seen, as for an opponent that has just fallen.
 TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
 {
     TArray<USceneComponent*> Parts;
@@ -31,7 +32,7 @@ TArray<const UMeshComponent*> FindMeshes(const USceneComponent& Body)
         }
     };
     Take(&Body);
-    if (Meshes.IsEmpty())
+    if (Meshes.IsEmpty() || Body.GetOwner()->GetRootComponent() == &Body)
     {
         for (const USceneComponent* Part : Parts)
         {
