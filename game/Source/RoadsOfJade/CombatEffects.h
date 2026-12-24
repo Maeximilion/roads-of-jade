@@ -4,6 +4,7 @@
 #include "ArenaStrike.h"
 #include "CombatRules.h"
 #include "EffectLevels.h"
+#include "UnleashSkin.h"
 #include "Engine/DataAsset.h"
 #include "GameFramework/Actor.h"
 #include "CombatEffects.generated.h"
@@ -11,6 +12,7 @@
 class UFXSystemAsset;
 class UFXSystemComponent;
 class UAudioComponent;
+class UMaterialInterface;
 class UNiagaraComponent;
 class USkeletalMeshComponent;
 class USoundAttenuation;
@@ -140,6 +142,19 @@ struct FCombatSoundRoute
 };
 
 // All sounds and effects of a fight. The asset and everything it names may live outside the repository.
+// The light on the slots of a figure whose names begin like this, all without a name; without a material they stay dark.
+USTRUCT(BlueprintType)
+struct FCombatSkin
+{
+    GENERATED_BODY()
+
+    UPROPERTY(EditAnywhere, Category = "Unleash")
+    FString Slot;
+
+    UPROPERTY(EditAnywhere, Category = "Unleash")
+    TObjectPtr<UMaterialInterface> Material;
+};
+
 UCLASS()
 class UCombatEffectSet : public UDataAsset
 {
@@ -170,6 +185,14 @@ public:
     // The Decor and Extra layers of every cue.
     UPROPERTY(EditAnywhere, Category = "Sound")
     FCombatSoundRoute Decor;
+
+    // The light on the body of who unleashes; none without entries. The first that fits a slot counts.
+    UPROPERTY(EditAnywhere, Category = "Unleash")
+    TArray<FCombatSkin> Skins;
+
+    // The light on hair of strands, which takes no overlay.
+    UPROPERTY(EditAnywhere, Category = "Unleash")
+    TObjectPtr<UMaterialInterface> SkinHair;
 };
 
 namespace RoadsOfJade
@@ -244,6 +267,8 @@ FName FindAnchor(const USceneComponent* Figure, ECombatAnchor Anchor);
 void HoldOn(USceneComponent& Effect, const USceneComponent& Figure, FRotator Facing);
 // Gives the system the values of this entry and nothing else: systems are used again, also by other entries.
 void SetEffectValues(UNiagaraComponent& Effect, const FCombatEffect& Entry);
+// The joints of a figure from a place, in the world's axes, in the order of User.G0 to User.G14.
+TArray<FVector> GetJoints(const USceneComponent& Figure, FVector From);
 
 // How a blade moves, for the effects on it.
 struct FBladeMotion
@@ -387,6 +412,18 @@ private:
         TArray<TWeakObjectPtr<UFXSystemComponent>> Effects;
     };
     TArray<FFreshHit> FreshHits;
+
+    // Who unleashes, and the light on them.
+    struct FUnleashing
+    {
+        RoadsOfJade::FUnleashTimes Times;
+        RoadsOfJade::FUnleashSkin Skin;
+    };
+    TMap<int32, FUnleashing> Unleashings;
+    void FollowSkins(const RoadsOfJade::FCombatEncounter& Fight, int32 OwnId, const RoadsOfJade::FEffectLevels& Levels, FVector CameraAt);
+    // Effects of the unleashing, and whose joints they follow. One entry each, because the pool may give an effect to
+    // somebody else before it is seen to have ended.
+    TMap<TWeakObjectPtr<UFXSystemComponent>, int32> Jointed;
     TFunction<TOptional<FVector>(int32, int32, bool)> HitPoints;
     void PlaceHits();
 };

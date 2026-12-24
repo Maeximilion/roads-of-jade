@@ -63,6 +63,25 @@ Three more describe the strike of a [figure](combat-arena.md#strikes-and-flinche
 
 Every system of `UnleashAura` gets `User.Leib` in every frame, optional: the way from its origin on the ground to the bone `pelvis` of the figure in centimetres, in the world's axes and always level. In a lunge the body leaves the place of the feet, and the aura can follow it. A figure without that bone or without a weapon sets nothing.
 
+The systems of `UnleashChannel`, `UnleashSuccess` and `UnleashAura` also get fifteen joints of the figure in every frame, optional: `User.G0` to `User.G14`, the way from the origin of the system in centimetres and in the world's axes. In this order: `upperarm`, `lowerarm`, `hand` on the left, then on the right, `thigh`, `calf`, `foot` on the left, then on the right, `pelvis`, `spine_05`, `head`.
+
+## The light on the body
+
+Who unleashes can glow (`UnleashSkin.h`). The set names the materials; without `Skins` and `SkinHair` nothing changes, so a set decides whether this look is used. It is show only and follows the state the server tells.
+
+- **`Skins`:** the start of a slot's name and a material, which lies as an overlay on that slot of everything seen on the figure except its weapon. The first entry that fits counts, an empty name fits all, and an entry without a material keeps its slots dark, for example eyelashes. All slots with the same material share one, because each costs its values in every frame.
+- **`SkinHair`:** strands take no overlay. A copy of them with this material is made when the channel begins, which takes about 25 ms once, and takes the place of the hair while the light is on. Hair that is a mesh goes through `Skins`.
+- **Who:** the player always. Others only at `Ultra`, the three nearest to the camera. The effects of the cues do not depend on this.
+- **When:** the materials get five values. A channel that is aborted lets go of the light in 0.3 s; after the end it is gone in 0.8 s.
+
+| Value | Meaning |
+|---|---|
+| `Lad` | What is loaded, 0 to 1: the feet to the trunk in the first 0.9 s of the channel, then arms and head |
+| `Herz` | The glow in the chest, highest at the success |
+| `Glimm` | How bright the loaded light shines; it dims before the success |
+| `An` | The change that begins with the success, 0 to 1 in 0.2 s |
+| `Rest` | What is left of it after the end, 1 to 0 |
+
 ## The set
 
 - **`Effects`:** the first entry that fits is played, so special entries stand before general ones. `Subject` is an attack, ability or weapon, for `WeaponGlow` its reason, `Surface` what is hit, `bUnleashed` an attack during the unleashing, `Reason` a `Hit` with a weapon that glows for it, for example `Fire`, so that an enemy or a plain weapon strikes no fire; left empty they fit everything. Nothing that fits means silence.
@@ -100,6 +119,8 @@ Run them like the [combat signal tests](combat-signals.md#reproduce-the-checks) 
 | `WeaponGlow` | The glow of two reasons at once, its other version while unleashed, a plain blade, its end when put away, at death and on leaving, its new start in the next fight, and another player's weapon with the level for others |
 | `Blade` | The stage at the blade and at hits with the weapon, not at spells; the movement of a blade at rest, running, after a restart, turning in the hand and carried by the arm; the way from the feet to the body for the aura; the strength of the trail in the time of the clip, and that a blade far away keeps its layers |
 | `Values` | An entry gives its values, the next one with the same system keeps none of them, and one without values has the defaults of the system; the bones of the anchors, and that an effect there moves and grows with the figure without turning |
+| `UnleashLight` | The five values through the channel, the success, the time after it and the end, an abort without a change, a new channel right after; the player and at Ultra the three nearest others |
+| `UnleashSkin` | The overlay on the figure and its clothes with one shared material, not on the weapon and on what is hidden; slots kept dark; nothing left afterwards, also when clothes went first; the joints for the effects |
 | `HitWaitsForBlade` | A sudden hit plays when the blade has landed and only once, a foreseen one at once; an ability that takes the blade releases the hit before it; another fight forgets what waited |
 | `Voices` | The five limits count apart, what lasts on the player has none and fit into the engine's voices, the set may bring its own, and how the level of a recording is measured |
 | `Lasting` | What lasts starts and ends with its cue, leaves with its player, and another fight begins in silence. That a sound really stops is only checked with an audio device: run this test once without `-NoSound` |

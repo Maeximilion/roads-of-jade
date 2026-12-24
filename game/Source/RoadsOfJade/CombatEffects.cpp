@@ -19,6 +19,10 @@ DEFINE_LOG_CATEGORY_STATIC(LogCombatEffects, Log, All);
 
 namespace
 {
+// User.G0 to User.G14 of the effects of an unleashing.
+constexpr const TCHAR* JointBones[] = { TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"),
+    TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r"), TEXT("pelvis"), TEXT("spine_05"), TEXT("head") };
+
 constexpr double HitHeightCm = 100.0;
 // Short, so that an aborted build-up does not run into the sound of the abort.
 constexpr float FadeSeconds = 0.03f;
@@ -241,6 +245,30 @@ void ACombatEffects::Tick(const float DeltaSeconds)
             }
         }
     }
+    static const TArray<FName> JointNames = []
+    {
+        TArray<FName> Names;
+        for (int32 Index = 0; Index < UE_ARRAY_COUNT(JointBones); ++Index)
+        {
+            Names.Add(*FString::Printf(TEXT("User.G%d"), Index));
+        }
+        return Names;
+    }();
+    for (auto Entry = Jointed.CreateIterator(); Entry; ++Entry)
+    {
+        UNiagaraComponent* Effect = Cast<UNiagaraComponent>(Entry.Key().Get());
+        const FWorn* Worn = Weapons.Find(Entry.Value());
+        if (!Effect || !Effect->IsActive() || !Worn || !Worn->Figure.IsValid())
+        {
+            Entry.RemoveCurrent();
+            continue;
+        }
+        const TArray<FVector> Joints = GetJoints(*Worn->Figure, Effect->GetComponentLocation());
+        for (int32 Joint = 0; Joint < Joints.Num(); ++Joint)
+        {
+            Effect->SetVariableVec3(JointNames[Joint], Joints[Joint]);
+        }
+    }
 #endif
     for (TPair<int32, FWorn>& Weapon : Weapons)
     {
@@ -373,6 +401,11 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
         {
             Weapon.Value.Glow = FGlow();
         }
+        for (TPair<int32, FUnleashing>& Player : Unleashings)
+        {
+            Player.Value.Skin.TakeOff();
+        }
+        Unleashings.Reset();
     }
     // The hit shows and sounds when the blade lands, not when a sudden blow is reported.
     for (int32 Index = 0; Index < Awaited.Num();)
@@ -418,6 +451,44 @@ void ACombatEffects::Follow(const FCombatEncounter& Fight, const int32 OwnId, co
         }
     }
     FollowWeapons(Fight, OwnId, Levels, CameraAt, GroundZ);
+    FollowSkins(Fight, OwnId, Levels, CameraAt);
+}
+
+void ACombatEffects::FollowSkins(const FCombatEncounter& Fight, const int32 OwnId, const FEffectLevels& Levels, const FVector CameraAt)
+{
+    if (Set->Skins.IsEmpty() && !Set->SkinHair)
+    {
+        return;
+    }
+    TArray<TPair<int32, double>> Seen;
+    for (const TPair<int32, FWorn>& Weapon : Weapons)
+    {
+        const FCombatant* Player = Fight.Find(Weapon.Key);
+        FUnleashTimes& Times = Unleashings.FindOrAdd(Weapon.Key).Times;
+        Times.Advance(Player && !Player->bGone ? Player->UnleashState : EUnleashState::None, GetWorld()->GetDeltaSeconds());
+        if (Times.Channel && Weapon.Value.Figure.IsValid())
+        {
+            Seen.Emplace(Weapon.Key, FVector::Dist(CameraAt, Weapon.Value.Figure->GetComponentLocation()));
+        }
+    }
+    const TArray<int32> Chosen = ChooseSkins(Seen, OwnId, Levels[EEffectSource::Others]);
+    for (TPair<int32, FUnleashing>& Player : Unleashings)
+    {
+        FUnleashSkin& Skin = Player.Value.Skin;
+        if (!Chosen.Contains(Player.Key))
+        {
+            if (Skin.IsOn())
+            {
+                Skin.TakeOff();
+            }
+            continue;
+        }
+        if (!Skin.IsOn())
+        {
+            Skin.PutOn(*Weapons[Player.Key].Figure, *Set);
+        }
+        Skin.Show(GetSkinLight(Player.Value.Times));
+    }
 }
 
 void ACombatEffects::SetWeapon(const int32 PlayerId, USceneComponent* Blade, const float BladeCm, const TArray<FName>& Reasons, const int32 Stage,
@@ -546,6 +617,16 @@ FName RoadsOfJade::FindAnchor(const USceneComponent* Figure, const ECombatAnchor
     return Found ? *Found : NAME_None;
 }
 
+TArray<FVector> RoadsOfJade::GetJoints(const USceneComponent& Figure, const FVector From)
+{
+    TArray<FVector> Joints;
+    for (const TCHAR* Bone : JointBones)
+    {
+        Joints.Add(Figure.GetSocketLocation(Bone) - From);
+    }
+    return Joints;
+}
+
 void RoadsOfJade::HoldOn(USceneComponent& Effect, const USceneComponent& Figure, const FRotator Facing)
 {
     Effect.SetUsingAbsoluteRotation(true);
@@ -581,6 +662,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
 {
     const bool bOwn = Cue.SourceId == OwnId;
     const bool bLasting = IsLasting(Cue.Cue);
+    const bool bJointed = Cue.Cue == ECombatCue::UnleashChannel || Cue.Cue == ECombatCue::UnleashSuccess || Cue.Cue == ECombatCue::UnleashAura;
     // What lasts on the own character moves with it; everything else stays where it happened.
     const bool bGlow = Cue.Cue == ECombatCue::WeaponGlow;
     const FWorn* Worn = bGlow ? Weapons.Find(Cue.SourceId) : nullptr;
@@ -652,7 +734,7 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 // It grows and shrinks with the figure, also when it starts while the figure is large.
                 Effect->SetRelativeScale3D(FVector::OneVector);
             }
-            if (Effect && (bGlow || !Bone.IsNone() || Cue.Cue == ECombatCue::UnleashAura || Cue.Cue == ECombatCue::Hit))
+            if (Effect && (bGlow || !Bone.IsNone() || bJointed || Cue.Cue == ECombatCue::Hit))
             {
                 // After the pose of the figure and Tick; before them the flames would trail the blade by a frame, the aura
                 // the body, and a hit would begin in the middle of its target.
@@ -676,6 +758,11 @@ void ACombatEffects::Start(const FCombatCue& Cue, const FCombatEncounter& Fight,
                 }
                 UE_LOG(LogCombatEffects, Verbose, TEXT("%s: %s, active %d"), *UEnum::GetValueAsString(Cue.Cue), *System->GetName(), Effect->IsActive());
                 Lasting.Effects.Add(Effect);
+                Jointed.Remove(Effect);
+                if (bJointed)
+                {
+                    Jointed.Add(Effect, Cue.SourceId);
+                }
                 if (!bOwn)
                 {
                     Foreign.Add(Effect);
