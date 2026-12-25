@@ -7,12 +7,16 @@
 
 class UCombatEffectSet;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UMeshComponent;
 class USkeletalMeshComponent;
 
 // The light on the body of who unleashes (docs/combat-effects.md, "The light on the body"). Show only.
 namespace RoadsOfJade
 {
+// On the lit copy of strands: a part of the light, not of what the figure wears.
+inline const FName UnleashLightTag(TEXT("UnleashLight"));
+
 // Seconds since each part of an unleashing began, unset where it has not.
 struct FUnleashTimes
 {
@@ -62,8 +66,8 @@ private:
     int32 LitPictures = 0;
 };
 
-// The light on one figure: an overlay on what is seen of it. All slots of a kind share one material, because each costs
-// its values in every frame.
+// The light on one figure: an overlay on everything but the weapon, also on what is hidden now. All slots of a kind share one
+// material, because each costs its values in every frame.
 class FUnleashSkin
 {
 public:
@@ -79,9 +83,13 @@ private:
         TWeakObjectPtr<UMeshComponent> Lit;
         FHairView View;
     };
+    void LightStrands(FHair& Hair);
+
     TArray<TPair<TWeakObjectPtr<UMeshComponent>, int32>> Slots;
     TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Lights;
     TArray<FHair> Hairs;
+    TWeakObjectPtr<UMaterialInterface> StrandsMaterial;
+    TWeakObjectPtr<UMaterialInstanceDynamic> StrandsLight;
     bool bOn = false;
 };
 }
