@@ -7,7 +7,7 @@ Status: design, 2026-12-25. The section "Decided" records owner decisions 124, 1
 - **By agreement.** From level 20 a trader sells capes in five colours. Wearers of different colours can fight, wearers of the same colour cannot. Two players can also agree on a duel. Nobody loses coins or experience, and the defeated player may stand up on the spot after 10 s.
 - **Without agreement (raid).** Attacker and victim are at least level 20. The attacker selects the player with Alt and a left click. Safe places stay safe.
 - **What a death costs.** In a raid experience and 5% of the coins carried, coins in storage are safe. With an active job and by a player, coins and cargo, no experience. By an enemy, experience.
-- **Leaving the world.** Nobody can log out in combat. After a fight against enemies the character stays 10 s, with an active job one minute after the last hit, after a fight against players 10 minutes. A lost connection counts the same. The character can be attacked during that time, and states run on.
+- **Leaving the world.** Nobody can log out in combat. After a fight against enemies the character stays 10 s, with an active job one minute after the last hit, after a raid or a fight between the jobs 10 minutes. A lost connection counts the same. The character can be attacked during that time, and states run on.
 - **Outlaws.** Whoever kills too often loses the towns and finds a dear trader in a hideout. Warnings come before that line. Hunting enemies brings karma back.
 
 ## Proposal: karma
@@ -20,7 +20,7 @@ One number from -1,000 to +300, starting at 0. The victim's consent decides, not
 | attack | The name turns pink for 20 s. Everyone may fight back without losing karma. |
 | bystander killed | -300, with more than ten levels between the two -600. |
 | below 0 | The name is red, everyone may attack. Guards do nothing yet. |
-| -600 | A window warns that one more kill closes the towns and starts a bounty. The karma bar shows the line at all times. |
+| before -900 | The attack itself opens a warning as soon as the next kill would cross the line: it closes the towns and starts a bounty. Nobody becomes an outlaw without that warning. The karma bar shows the line at all times. |
 | -900 | Outlaw: guards attack, towns are closed, the hideout is open. |
 | back above -600 | The towns open again. |
 
@@ -53,9 +53,10 @@ A percentage always means the experience the current level needs. The loss stops
 
 - The server decides consent, colours, levels, safe places, karma, losses and sightings. A client only asks to attack.
 - One death is settled once: a second killing blow in the same moment, a reconnect or a zone change never charges twice.
-- Cases to test: attacker or victim at level 19; a cape changed in combat; a kill that crosses -900; death at 0% experience; logout 1 s before the time runs out; an outlaw standing in a town when the line is crossed; a hint for a player who has left the region.
+- Cases to test: attacker or victim at level 19; a cape changed in combat; a kill that crosses -900, also from -300 against a much weaker player, and only after the warning; death at 0% experience; logout 1 s before the time runs out; an outlaw standing in a town when the line is crossed; a hint for a player who has left the region.
 
 ## Open for the owner
 
 1. The karma lines above, or the rules of Silkroad Online, or closed towns after the first kill.
 2. The percentages above, or those of Silkroad Online, or experience lost only to enemies.
+3. How long a character stays in the world after a cape fight or a duel. Proposed are 10 s, as after a fight against enemies, because the 10 minutes were decided for raids and fights between the jobs.
