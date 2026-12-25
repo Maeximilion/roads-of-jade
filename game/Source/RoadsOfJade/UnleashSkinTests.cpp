@@ -121,9 +121,10 @@ bool FUnleashSkinTest::RunTest(const FString& Parameters)
     const UMaterialInstanceDynamic* Shown = Cast<UMaterialInstanceDynamic>(Overlay(Figure));
     TestTrue(TEXT("The light lies on the figure"), Skin.IsOn() && Shown && Shown->Parent == Light);
     TestTrue(TEXT("and with the same material on what it wears"), Overlay(Belt) == Shown);
-    TestTrue(TEXT("not on the weapon and what is hidden"), !Overlay(Weapon) && !Overlay(Hidden));
+    TestTrue(TEXT("also on what is hidden now, so that it shines when the figure changes to it"), Overlay(Hidden) == Shown);
+    TestNull(TEXT("not on the weapon"), Overlay(Weapon));
     Skin.TakeOff();
-    TestTrue(TEXT("Nothing stays"), !Skin.IsOn() && !Overlay(Figure) && !Overlay(Belt));
+    TestTrue(TEXT("Nothing stays"), !Skin.IsOn() && !Overlay(Figure) && !Overlay(Belt) && !Overlay(Hidden));
 
     Set->Skins[0].Material = nullptr;
     Skin.PutOn(*Figure, *Set);

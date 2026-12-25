@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
+#include "UnleashSkin.h"
 
 namespace RoadsOfJade::ArenaPortraitTests
 {
@@ -90,6 +91,13 @@ bool FArenaPortraitTest::RunTest(const FString& Parameters)
     Portrait->GetComponents(Copies);
     TestTrue(TEXT("and keeps its place"), Copies.ContainsByPredicate([](const UStaticMeshComponent* Copy)
         { return Copy->GetRelativeLocation().Equals(FVector(10.0, 0.0, 130.0), 0.1); }));
+    UStaticMeshComponent* Light = NewObject<UStaticMeshComponent>(Actor);
+    Light->SetStaticMesh(Mask->GetStaticMesh());
+    Light->ComponentTags.Add(UnleashLightTag);
+    Light->SetupAttachment(Figure);
+    Light->RegisterComponent();
+    Portrait->Follow(*Figure, Outfit);
+    TestEqual(TEXT("The light of the unleashing is none of the clothes"), Portrait->GetTaken(), Settles);
     Feather->SetHiddenInGame(true);
     TestEqual(TEXT("A hidden part is not shown"), Changes(TEXT("Without the feather")), 1);
     Mask->SetVisibility(false);

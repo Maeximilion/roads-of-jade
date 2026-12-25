@@ -10,6 +10,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UnleashSkin.h"
 #if WITH_EDITOR
 #include "ShaderCompiler.h"
 #endif
@@ -37,7 +38,7 @@ TArray<const UMeshComponent*> PartsOf(const USkeletalMeshComponent& Figure)
     for (const USceneComponent* Child : Children)
     {
         const UMeshComponent* Part = Cast<UMeshComponent>(Child);
-        if (Part && Part->GetVisibleFlag() && !Part->bHiddenInGame)
+        if (Part && Part->GetVisibleFlag() && !Part->bHiddenInGame && !Part->ComponentHasTag(RoadsOfJade::UnleashLightTag))
         {
             Found.Add(Part);
         }

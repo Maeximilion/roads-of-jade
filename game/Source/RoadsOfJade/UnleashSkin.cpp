@@ -15,6 +15,8 @@ constexpr double EndSeconds = 0.8;
 constexpr double AbortSeconds = 0.3;
 // Strands that were hidden are drawn a picture later than they are shown; two more for safety.
 constexpr int32 HairPictures = 3;
+// From here on the light fades.
+constexpr float FadingRest = 0.6f;
 
 float Smooth(const double From, const double To, const double At)
 {
@@ -112,7 +114,7 @@ void RoadsOfJade::FHairView::Advance(const FSkinLight& Light, const bool bStrand
     bLit = bStrands && Light.On > 0.001f;
     LitPictures = bLit ? LitPictures + 1 : 0;
     // Both at first, so that the figure is never bald, and while the light fades, so that the colour does not jump.
-    bOwn = LitPictures <= HairPictures || Light.Rest < 0.6f;
+    bOwn = LitPictures <= HairPictures || Light.Rest < FadingRest;
 }
 
 TArray<int32> RoadsOfJade::ChooseSkins(TArray<TPair<int32, double>> Unleashing, const int32 OwnId, const EEffectLevel OthersLevel)
@@ -151,8 +153,9 @@ void RoadsOfJade::FUnleashSkin::PutOn(USkeletalMeshComponent& Figure, const UCom
     for (USceneComponent* Part : Parts)
     {
         UMeshComponent* Mesh = Cast<UMeshComponent>(Part);
+        // What is hidden takes the light too: a figure may change to it before the light is gone, as to simpler hair far away.
         // The weapon belongs to the arena's figure and has its own glow.
-        if (!Mesh || !Mesh->IsVisible() || (Mesh->IsA<UStaticMeshComponent>() && Mesh->GetOwner() == Figure.GetOwner()))
+        if (!Mesh || (Mesh->IsA<UStaticMeshComponent>() && Mesh->GetOwner() == Figure.GetOwner()))
         {
             continue;
         }
@@ -160,18 +163,8 @@ void RoadsOfJade::FUnleashSkin::PutOn(USkeletalMeshComponent& Figure, const UCom
         {
             if (Set.SkinHair)
             {
-                // Strands take no overlay, and another material builds them anew, bald for a picture. So a lit copy waits from the
-                // channel on, where the 25 ms it takes to make fall on a figure that stands still.
-                UMeshComponent* Lit = DuplicateObject<UMeshComponent>(Mesh, Mesh->GetOwner());
-                Lit->SetupAttachment(Mesh->GetAttachParent(), Mesh->GetAttachSocketName());
-                Lit->SetCastShadow(false);
-                Lit->RegisterComponent();
-                ShowStrands(*Lit, false);
-                for (int32 Slot = 0; Slot < Lit->GetNumMaterials(); ++Slot)
-                {
-                    Lit->SetMaterial(Slot, Share(Set.SkinHair));
-                }
-                Hairs.Add({ Mesh, Lit, {} });
+                StrandsMaterial = Set.SkinHair;
+                Hairs.Add({ Mesh, nullptr, {} });
             }
             continue;
         }
@@ -188,8 +181,41 @@ void RoadsOfJade::FUnleashSkin::PutOn(USkeletalMeshComponent& Figure, const UCom
     }
 }
 
+// Strands take no overlay, and another material builds them anew, bald for a picture. So a lit copy waits from the channel on,
+// where the 25 ms it takes to make fall on a figure that stands still. Strands that are hidden then, as far away, get theirs
+// when they come back; those of a figure that never shows them cost nothing.
+void RoadsOfJade::FUnleashSkin::LightStrands(FHair& Hair)
+{
+    UMeshComponent* Own = Hair.Own.Get();
+    if (!Own || !Own->IsVisible() || Hair.Lit.IsValid() || !StrandsMaterial.IsValid())
+    {
+        return;
+    }
+    if (!StrandsLight.IsValid())
+    {
+        StrandsLight = UMaterialInstanceDynamic::Create(StrandsMaterial.Get(), Own);
+        Lights.Add(StrandsLight);
+    }
+    UMeshComponent* Lit = DuplicateObject<UMeshComponent>(Own, Own->GetOwner());
+    Lit->SetupAttachment(Own->GetAttachParent(), Own->GetAttachSocketName());
+    Lit->SetCastShadow(false);
+    Lit->ComponentTags.Add(UnleashLightTag);
+    Lit->RegisterComponent();
+    ShowStrands(*Lit, false);
+    for (int32 Slot = 0; Slot < Lit->GetNumMaterials(); ++Slot)
+    {
+        Lit->SetMaterial(Slot, StrandsLight.Get());
+    }
+    Hair.Lit = Lit;
+}
+
 void RoadsOfJade::FUnleashSkin::Show(const FSkinLight& Light)
 {
+    // Not for the last moments of the light, when both kinds of hair are seen anyway.
+    for (int32 Index = 0; Light.Rest >= FadingRest && Index < Hairs.Num(); ++Index)
+    {
+        LightStrands(Hairs[Index]);
+    }
     for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Material : Lights)
     {
         if (Material.IsValid())
