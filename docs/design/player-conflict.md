@@ -1,6 +1,6 @@
 # Player conflict outside the jobs
 
-Status: design, 2026-12-29. Decisions 124, 147, 159–163 and 170–172 are recorded in [content research](../content-research.md). [#40](https://github.com/Maeximilion/roads-of-jade/issues/40) covers implementation of player conflict. [#52](https://github.com/Maeximilion/roads-of-jade/issues/52) covers progression simulations, including experience lost on death. The numbers are starting values for playtests.
+Status: design, 2026-12-30. Decisions 124, 147, 159–163 and 170–175 are recorded in [content research](../content-research.md). [#40](https://github.com/Maeximilion/roads-of-jade/issues/40) covers implementation of player conflict. [#52](https://github.com/Maeximilion/roads-of-jade/issues/52) covers progression simulations, including experience lost on death. The numbers are starting values for playtests.
 
 ## Starting a fight
 
@@ -23,16 +23,17 @@ The current proposal keeps this protection for five minutes after the attacking 
 
 ## Karma and outlaw status
 
-Karma starts at zero. A monster of the character's level gives 30 karma before group sharing and credit scaling. Duels, cape fights and legitimate job fights leave karma alone. The first unlawful kill in a streak costs 30,000 karma. Each later kill in the streak costs 10,000 more than the previous one, with no price cap. The red timer has a separate cap. The proposal keeps the streak across characters on the same account and reduces it by one step for every 24 hours without an unlawful kill.
+Karma starts at zero. A monster of the character's level gives 3 karma before group sharing. Duels, cape fights and legitimate job fights leave karma alone. The first unlawful kill costs 3,000 karma. Each subsequent unlawful kill while the killer's name is still red adds 1,000 to the previous kill price, regardless of the victim's level. When red expires, the streak ends. A kill at or after expiry starts a fresh streak at 3,000, even if the killer is still an outlaw. Karma already lost carries forward. The red timer keeps its separate 45-minute cap.
 
-- Positive karma pays for the first kill. Immediately before charging the second kill, halve any remaining positive balance. Before charging the third or any later kill, remove any positive balance. Negative balances carry forward. The monster reward tapers above +1,000,000 karma without a hard cap. In a group, split the monster reward by contribution.
-- Outlaw status begins at or below −1,000,000 and ends strictly above −700,000. Warn the attacker before a pending kill can cross the outlaw threshold or forfeit positive credit.
-- At zero karma, the first kill costs as much as hunting 1,000 same-level monsters. Eleven uninterrupted kills at the base streak prices leave −880,000. The twelfth leaves −1,020,000 and triggers outlaw status. Recovering from that balance takes 10,667 same-level monsters to reach −699,990. A character already outlawed at −700,030 stays outlawed after one monster and clears the threshold after the second.
-- A separate surcharge for killing a player more than ten levels lower is open for playtesting and owner choice. One proposal adds 30,000 to the applicable streak price. Its price rises by the same 10,000 per streak step.
+- Positive karma has no hard cap. In a group, split the monster reward by contribution. The handling of large positive balances remains open. One proposal would charge half of the part above +100,000 before charging the ordinary kill price. For example, a first kill at +120,000 would leave +107,000. This would replace the earlier proposal to halve the whole positive balance on the second kill and wipe it on later kills. Whether high positive balances should also slow the gain from monsters remains open.
+- Outlaw status begins at or below −100,000 and ends strictly above −70,000. Warn the attacker before a pending kill can reach the entry threshold.
+- At zero karma, the first kill costs as much as hunting 1,000 same-level monsters. Eleven kills within the same red streak leave −88,000. The twelfth leaves −102,000 and triggers outlaw status. Recovering from that balance takes 10,667 same-level monsters to reach −69,999. A character already outlawed at −70,003 stays outlawed after one monster and clears the threshold after the second.
 
 ## Towns, guards and bounties
 
-Outlaws may enter towns and use ordinary merchants at the usual prices and terms. Existing city guards can respond to outlaws. At character level 60 or higher, existing NPC Hunters can respond from city posts and patrols or from caravans near the Jade Road. The character's presence does not spawn responders. Below level 60, ordinary town guards handle enforcement in towns.
+Outlaws may enter towns and use ordinary merchants at the usual prices and terms. Existing city guards can respond to outlaws. At character level 60 or higher, existing NPC Hunters can respond from city posts and patrols or from caravans near the Jade Road. Below level 60, ordinary town guards handle enforcement in towns.
+
+When a bounty prompts a search, existing NPC Hunters ride out from the nearest staffed guard post or town. They follow actual routes and spread out in the reported area. They do not appear next to the target. Patrol duration, search area and the timing and location of an outlaw's return after death remain open.
 
 Test sight loss, nearby-sector alerts, permanent core posts and bounded pursuit with the actual layouts. Test two simultaneous incidents and mobile distractions. Preserve the active-Thief rules in #40 for the marked city, gate and guard belt. A protected town raid by an active Thief does not cost the victim their own experience, coins, equipment or legal cargo. Existing recovery rights for previously stolen cargo persist.
 
@@ -45,13 +46,13 @@ Experience percentages are shares of the experience needed for the current level
 | Death | Experience | Coins carried | Equipment |
 | --- | --- | --- | --- |
 | By a monster | 2% | None | None |
-| In a raid | 1% | 5% | None |
+| In a raid | 5% | 5% | None |
 | With an active job, by a player | None | 5%, plus cargo under the job rules | None |
 | In a cape fight or duel | None | None | None |
 | With a red name | 4% | 5% | Proposed rare loss of one worn item |
 | As an outlaw | 6% | 10% | Proposed higher chance of losing one worn item |
 
-Apply the governing protected town, job, duel or cape rules before settling a death. For an ordinary death outside those rules, apply the outlaw row before the red row, then the ordinary cause. The rows never stack. Settle the death once, including its experience, coins, equipment and cargo. A cargo item cannot also be debited as a lost equipment item. Exact chances, eligible worn items and remaining job-cargo edge cases must be tested before implementation.
+Apply the governing protected town, job, duel or cape rules before settling a death. Outside those rules, the outlaw row takes precedence over the red row, and both normally take precedence over the cause of death. The experience rate for a victim who is red during a raid remains open because the red rate is lower than the new raid rate. One proposal uses the raid rate as the minimum experience loss for a raid. The rows never stack. Settle the death once, including its experience, coins, equipment and cargo. A cargo item cannot also be debited as a lost equipment item. Exact chances, eligible worn items and remaining job-cargo edge cases must be tested before implementation.
 
 ## Leaving combat and server checks
 
