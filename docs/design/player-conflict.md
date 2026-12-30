@@ -35,7 +35,7 @@ Outlaws may enter towns and use ordinary merchants at the usual prices and terms
 
 When a bounty prompts a search, existing NPC Hunters ride out from the nearest staffed guard post or town. They follow actual routes and spread out in the reported area. They do not appear next to the target. Patrol duration and search area remain playtest parameters.
 
-After each death, an outlaw can choose a protected point outside town or a usable regional outlaw hideout. The outdoor point remains available if the region has no usable hideout. Return timing, eligible sites and hideout access remain open. The proposed access rule is to admit only characters who are currently outlawed. Thief job hideouts have their own rules in [#39](https://github.com/Maeximilion/roads-of-jade/issues/39), including how cargo can reach them. Returning after death does not move stolen cargo.
+After each death, an outlaw can choose a protected point outside town or a usable regional outlaw hideout. The outdoor point remains available if the region has no usable hideout. Only characters who are currently outlawed can enter or respawn in an outlaw hideout. A red name alone does not grant access. Check current outlaw status when the server admits or respawns a character. Eligible sites and return timing remain for playtests. Thief job hideouts have their own rules in [#39](https://github.com/Maeximilion/roads-of-jade/issues/39), including how cargo can reach them. Returning after death does not move stolen cargo.
 
 Test sight loss, nearby-sector alerts, permanent core posts and bounded pursuit with the actual layouts. Test two simultaneous incidents and mobile distractions. Preserve the active-Thief rules in #40 for the marked city, gate and guard belt. A protected town raid by an active Thief does not cost the victim their own experience, coins, equipment or legal cargo. Existing recovery rights for previously stolen cargo persist.
 
@@ -48,13 +48,13 @@ Experience percentages are shares of the experience needed for the current level
 | Death | Experience | Coins carried | Equipment |
 | --- | --- | --- | --- |
 | By a monster | 2% | None | None |
-| In a raid | Open between 1% and 2% of the current level's full bar | 5% | None |
+| In a raid | 1% of the current level's full bar | 5% | None |
 | With an active job, by a player | None | 5%, plus cargo under the job rules | None |
 | In a cape fight or duel | None | None | None |
 | With a red name | 4% | 5% | Proposed rare loss of one worn item |
 | As an outlaw | 6% | 10% | Proposed higher chance of losing one worn item |
 
-For an ordinary raid, compare 1% and 2% of the full current-level requirement. At 20% progress they leave 19% and 18%; at 99% they leave 98% and 97%. Calculating from earned progress would instead leave 19.8% and 19.6% at 20%, or 98.01% and 97.02% at 99%. The table uses the full bar for both candidates. The final choice remains open.
+An ordinary raid death deducts one percentage point from the full current-level bar. At 20% progress the character keeps 19%, and at 99% they keep 98%. A character below 1% progress reaches an empty bar and keeps their level and skills.
 
 Apply the governing protected town, job, duel or cape rules before settling a death. Outside those rules, the outlaw row takes precedence over the red row, and both normally take precedence over the cause of death. The overlapping experience rate for a red victim in a raid remains open. The former proposal for a 5% minimum no longer applies. The rows never stack. Settle the death once, including its experience, coins, equipment and cargo. A cargo item cannot also be debited as a lost equipment item. Exact chances, eligible worn items and remaining job-cargo edge cases must be tested before implementation.
 
@@ -62,4 +62,4 @@ Apply the governing protected town, job, duel or cape rules before settling a de
 
 A character cannot log out during combat. After a fight against enemies the character stays for 10 seconds, with an active job for one minute after the last hit, and after a raid or job fight for 10 minutes. A lost connection counts the same. While the character remains in the world, attacks and timers follow the applicable rules. The delay after a cape fight or duel is still open, with 10 seconds proposed.
 
-The server resolves consent, targeting, flags, karma, visibility, job eligibility and death settlement. Playtests should cover a level-19 participant, cape or job changes in combat, lawful retaliation, an unaffiliated player attacking a pink protected victim, group changes and alternate finishers, delayed hits, threshold warnings, patrol response at levels 59 and 60, a remote outlaw, protected town raids, death at 0% experience, repeated settlement, and logging out just before a timer expires. The progression simulation in #52 should apply the experience loss to partial bars and test a replayed reward separately.
+The server resolves consent, targeting, flags, karma, visibility, job eligibility and death settlement. Playtests for #40 should cover a level-19 participant, cape or job changes in combat, lawful retaliation, an unaffiliated player attacking a pink protected victim, group changes and alternate finishers, delayed hits, threshold warnings, patrol response at levels 59 and 60, a remote outlaw, protected town raids, repeated settlement, and logging out just before a timer expires. Test hideout entry with an outlaw, a red character without outlaw status and an unflagged character. Test declining the hideout or losing access before return, and verify that stolen cargo stays governed by the job rules. The progression simulation in #52 should apply the 1% loss to partial and empty bars and test a replayed reward separately.
