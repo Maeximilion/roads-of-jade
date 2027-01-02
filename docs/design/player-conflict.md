@@ -48,13 +48,13 @@ Experience percentages are shares of the experience needed for the current level
 | Death | Experience | Coins carried | Equipment |
 | --- | --- | --- | --- |
 | By a monster | 2% | None | None |
-| In a raid | 1% of the current level's full bar | 5% | None |
+| In a raid | 2% of the current level's full bar | 5% | None |
 | With an active job, by a player | None | 5%, plus cargo under the job rules | None |
 | In a cape fight or duel | None | None | None |
 | With a red name | 4% | 5% | Proposed rare loss of one worn item |
 | As an outlaw | 6% | 10% | Proposed higher chance of losing one worn item |
 
-An ordinary raid death deducts one percentage point from the full current-level bar. At 20% progress the character keeps 19%, and at 99% they keep 98%. A character below 1% progress reaches an empty bar and keeps their level and skills.
+An ordinary raid death costs two percentage points of the current level's full experience bar. The bar spans the experience needed to advance from the current level to the next. At 20% progress the character keeps 18%, and at 99% they keep 97%. At 2% or less the bar empties. The character keeps their level and skills.
 
 Apply the governing protected town, job, duel or cape rules before settling a death. Outside those rules, the outlaw row takes precedence over the red row, and both normally take precedence over the cause of death. The overlapping experience rate for a red victim in a raid remains open. The former proposal for a 5% minimum no longer applies. The rows never stack. Settle the death once, including its experience, coins, equipment and cargo. A cargo item cannot also be debited as a lost equipment item. Exact chances, eligible worn items and remaining job-cargo edge cases must be tested before implementation.
 
@@ -62,4 +62,4 @@ Apply the governing protected town, job, duel or cape rules before settling a de
 
 A character cannot log out during combat. After a fight against enemies the character stays for 10 seconds, with an active job for one minute after the last hit, and after a raid or job fight for 10 minutes. A lost connection counts the same. While the character remains in the world, attacks and timers follow the applicable rules. The delay after a cape fight or duel is still open, with 10 seconds proposed.
 
-The server resolves consent, targeting, flags, karma, visibility, job eligibility and death settlement. Playtests for #40 should cover a level-19 participant, cape or job changes in combat, lawful retaliation, an unaffiliated player attacking a pink protected victim, group changes and alternate finishers, delayed hits, threshold warnings, patrol response at levels 59 and 60, a remote outlaw, protected town raids, repeated settlement, and logging out just before a timer expires. Test hideout entry with an outlaw, a red character without outlaw status and an unflagged character. Test declining the hideout or losing access before return, and verify that stolen cargo stays governed by the job rules. The progression simulation in #52 should apply the 1% loss to partial and empty bars and test a replayed reward separately.
+The server resolves consent, targeting, flags, karma, visibility, job eligibility and death settlement. Playtests for #40 should cover a level-19 participant, cape or job changes in combat, lawful retaliation, an unaffiliated player attacking a pink protected victim, group changes and alternate finishers, delayed hits, threshold warnings, patrol response at levels 59 and 60, a remote outlaw, protected town raids, repeated settlement, and logging out just before a timer expires. Test hideout entry with an outlaw, a red character without outlaw status and an unflagged character. Test declining the hideout or losing access before return, and verify that stolen cargo stays governed by the job rules. The progression simulation in #52 should test the 2% loss at 0%, 1%, 2%, 20% and 99% progress and test a replayed reward separately.
