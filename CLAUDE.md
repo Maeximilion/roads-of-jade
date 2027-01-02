@@ -76,12 +76,12 @@ Start on the model the work needs; only the owner can switch it. Mixed work take
 
 | Work | Model | Effort |
 |---|---|---|
-| `docs/`, README, governance text drafts, tests for existing automation, review-comment fixes, status notes | Sonnet 5.5 (`claude-sonnet-5-5`) | `medium` |
-| `game/Source/` gameplay, networking, server authority, persistence, visibility, PvP and karma rules | Opus 5.5 (`claude-opus-5-5`) | `high` |
-| Anything that grants or moves value: cargo and trade prices, currencies, rewards, event drops, shop entitlements, duplication prevention | Opus 5.5 | `high` |
-| `automation/` gate, review and budget code, `.github/workflows/`, `.claude/hooks/` (they guard authority and money) | Opus 5.5 | `high` |
-| Content and live-ops design, research and option catalogs (`/content`) | Opus 5.5 | `high` |
-| A stall: the same failure survived two fix attempts on the routed setting | Opus 5.5 | `xhigh` |
+| `docs/`, README, governance text drafts, tests for existing automation, review-comment fixes, status notes | Sonnet 5.6 (`claude-sonnet-5-6`) | `medium` |
+| `game/Source/` gameplay, networking, server authority, persistence, visibility, PvP and karma rules | Opus 5.6 (`claude-opus-5-6`) | `high` |
+| Anything that grants or moves value: cargo and trade prices, currencies, rewards, event drops, shop entitlements, duplication prevention | Opus 5.6 | `high` |
+| `automation/` gate, review and budget code, `.github/workflows/`, `.claude/hooks/` (they guard authority and money) | Opus 5.6 | `high` |
+| Content and live-ops design, research and option catalogs (`/content`) | Opus 5.6 | `high` |
+| A stall: the same failure survived two fix attempts on the routed setting | Opus 5.6 | `xhigh` |
 | Search, reading, counting and summaries by an agent that returns only its conclusion | Haiku 5.5 agent or an Explore subagent | default |
 | Fable 5.2 (`claude-fable-5-2`): only on the owner's word, for a stall consult, the design of a new subsystem the owner names, or the verdict stage of a gate review | Fable 5.2 | `high` |
 
